@@ -23,9 +23,20 @@ test.describe('mutation testing guide', () => {
     await expect(page.locator('.ec-line.mark').first()).toContainText('amountCents < MAX_SINGLE_TRANSFER_CENTS');
   });
 
+  test('says the new test exposes the bug, not that it kills a mutant on buggy code', async ({ page }) => {
+    const row = page.locator('table tr', { hasText: '€2,000.00 is allowed' });
+    await expect(row).toContainText('exposes the bug');
+    await expect(row).not.toContainText('killed');
+  });
+
+  test('the Vitest example shows its imports', async ({ page }) => {
+    await expect(page.locator('figure', { hasText: 'single-transfer-limit.test.ts' }).first()).toContainText("import { describe, expect, it } from 'vitest'");
+  });
+
   test('follows the guide skeleton', async ({ page }) => {
     const h2 = await page.locator('article h2').allTextContents();
-    const order = ['Why it matters', 'How it works', 'Code', 'What changes with AI', 'See it in the lab'];
+    // Spec 5.7: concept pages end with the lab, then what changes with AI.
+    const order = ['Why it matters', 'How it works', 'Code', 'See it in the lab', 'What changes with AI'];
     const idx = order.map((h) => h2.indexOf(h));
     expect(idx.every((i) => i >= 0), `missing one of ${order.join(', ')} in ${h2.join(' | ')}`).toBe(true);
     expect(idx.every((v, i) => i === 0 || v > idx[i - 1]), `wrong order: ${h2.join(' | ')}`).toBe(true);

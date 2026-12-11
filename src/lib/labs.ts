@@ -55,9 +55,13 @@ export async function loadLabFile(
   let text: string;
   try {
     const token = process.env.GITHUB_TOKEN;
-    const res = await fetchImpl(rawUrl(lab, path), token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
+    const res = await fetchImpl(rawUrl(lab, path), {
+      signal: AbortSignal.timeout(15_000),
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     text = await res.text();
+    if (text.trim() === '') throw new Error('the file is empty');
   } catch (e) {
     throw new LabFetchError(`could not load lab snippet ${where} and no cached copy exists: ${(e as Error).message}`);
   }

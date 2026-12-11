@@ -1,9 +1,11 @@
 name: deploy
 
+# Deploys only after the ci workflow has passed on main.
 on:
-  push:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
     branches: [main]
-  workflow_dispatch:
 
 concurrency:
   group: deploy
@@ -14,16 +16,16 @@ permissions:
 
 jobs:
   deploy:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CF_ANALYTICS_TOKEN }}
-      GITHUB_TOKEN: ${{ github.token }}
-      # Production builds never set FIXTURES or INCLUDE_DRAFTS: drafts and fixtures must not ship.
+    timeout-minutes: 20
+    # No secrets at job level: the build runs dependency code. Production builds never set FIXTURES or INCLUDE_DRAFTS.
     steps:
       - name: Skip when Cloudflare is not set up yet
         id: gate
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is missing; skipping deploy. See docs/OWNER-SETUP.md."
@@ -33,6 +35,8 @@ jobs:
           fi
       - if: steps.gate.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - if: steps.gate.outputs.ready == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -44,14 +48,26 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/labs
-          key: labs-${{ hashFiles('data/labs.yaml') }}
+          key: labs-${{ hashFiles('data/labs.yaml', 'src/content/**', 'src/pages/**') }}
+          restore-keys: labs-
       - if: steps.gate.outputs.ready == 'true'
-        name: Check no draft flags leak into the production build
-        run: test -z "$FIXTURES$INCLUDE_DRAFTS"
-      - if: steps.gate.outputs.ready == 'true'
-        run: npm run build
+        name: Build (production, no drafts or fixtures)
+        env:
+          PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CF_ANALYTICS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          test -z "$FIXTURES$INCLUDE_DRAFTS"
+          npm run build
+          ! grep -rlq "fixture" dist --include=*.html
       - if: steps.gate.outputs.ready == 'true'
         name: Create the Pages project on first deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler pages project create qa-in-the-ai-era --production-branch main || true
       - if: steps.gate.outputs.ready == 'true'
+        name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler pages deploy dist --project-name qa-in-the-ai-era --branch main

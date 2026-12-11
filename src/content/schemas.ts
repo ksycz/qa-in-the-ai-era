@@ -68,6 +68,8 @@ export const labSchema = z.object({
   commit: z.string().regex(/^[0-9a-f]{40}$/, 'commit must be a full 40-character SHA'),
   description: z.string(),
   listed: z.boolean().default(true),
+  /** false when pinned to a pull request on purpose; check:labs then never says it is behind. */
+  followsBranch: z.boolean().default(true),
 });
 export type Lab = z.infer<typeof labSchema>;
 

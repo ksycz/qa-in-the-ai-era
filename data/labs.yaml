@@ -27,3 +27,4 @@
   commit: 0d6bbc3e727ab0c85a9dc7cc7fc4a0c77e7c4067
   description: "Pull request 9, kept open on purpose: a coding agent's single transfer maximum with a < where the rule needs <=."
   listed: false
+  followsBranch: false

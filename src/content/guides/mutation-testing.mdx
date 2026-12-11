@@ -24,6 +24,7 @@ import MutantGrid from '../../components/viz/MutantGrid.astro';
 import GateBar from '../../components/ui/GateBar.astro';
 import LabSnippet from '../../components/code/LabSnippet.astro';
 import LocalSnippet from '../../components/code/LocalSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
 
 ## Why it matters
 
@@ -47,9 +48,9 @@ Here is what happened on the agent's pull request, test by test. The rule is *at
 |---|---|---|---|
 | €100 is allowed | pass | pass | Both behave the same |
 | €5,000 is rejected | pass | pass | Both the same, so the mutant survives |
-| €2,000.00 is allowed *(new, from the requirement)* | **fails** | pass | Mutant killed, and the real bug found |
+| €2,000.00 is allowed *(new, from the requirement)* | **fails** | pass | Only this test tells the two apart: it exposes the bug |
 
-The surviving mutant pointed at the exact line with the bug. The agent's tests never tried the boundary, so they couldn't tell `<` from `<=`.
+The surviving mutant pointed at the exact line with the bug. The agent's tests never tried the boundary, so they couldn't tell `<` from `<=`. A test written from the requirement fails on the agent's code: that is the bug. Once the code is fixed to `<=`, the same test kills the mutant that turns it back into `<`.
 
 <div class="viz-row">
   <div>
@@ -63,7 +64,7 @@ A green run doesn't hide its survivors. On PR 25 the score was 95.92%, above the
 
 ### Why 80% and not 100%
 
-Some mutants behave exactly like the original code (*equivalent mutants*), so no test can ever kill them. A 100% bar would make people write tests for nothing, or switch the gate off. 80% on **changed** code keeps the bar meaningful and the run fast. Old code is gated the first time a pull request touches it.
+Some mutants behave exactly like the original code (*equivalent mutants*), so no test can ever kill them. A 100% bar would make people write tests for nothing, or switch the gate off. 80% on **changed** code keeps the bar meaningful and the run fast: on a pull request, pass only the changed files to Stryker with `--mutate`. Old code is gated the first time a pull request touches it.
 
 ## Code
 
@@ -73,7 +74,7 @@ The agent's version, pinned at pull request 9. The highlighted line is the bug:
 
 The fix starts from the requirement, not the code: test both sides of the limit.
 
-<LocalSnippet path="mutation/single-transfer-limit.test.ts" lines="4-16" title="single-transfer-limit.test.ts · Vitest" />
+<LocalSnippet path="mutation/single-transfer-limit.test.ts" lines="3-16" title="single-transfer-limit.test.ts · Vitest" />
 
 The same idea guards the daily limit on `main`. The comment names the line the gate protects:
 
@@ -93,7 +94,9 @@ A minimal Stryker setup for TypeScript and Vitest:
 
 ### What it costs
 
-Mutation testing runs your tests many times, so it costs CI time. Keep it affordable: mutate only changed code on pull requests, run the full suite nightly, and cancel superseded runs, since agents push often. The data pays back too: **a test that kills no unique mutant is a candidate for deletion.**
+Mutation testing runs your tests many times, so it costs CI time. Keep it affordable: pass only the changed files to `--mutate` on pull requests, run the full set nightly, and cancel superseded runs, since agents push often. The data pays back too: **a test that kills no unique mutant is a candidate for deletion.**
+
+<LabLinks labs={frontmatter.labs} />
 
 ## What changes with AI
 

@@ -6,7 +6,7 @@ import {
   parseLines, extractLines, rawUrl, blobUrl, loadLabFile, LabLineRangeError, LabFetchError,
 } from './labs';
 
-const lab = { id: 'quality-golden-path', repo: 'https://github.com/ksycz/quality-golden-path', commit: 'a'.repeat(40), description: '', listed: true };
+const lab = { id: 'quality-golden-path', repo: 'https://github.com/ksycz/quality-golden-path', commit: 'a'.repeat(40), description: '', listed: true, followsBranch: true };
 
 describe('parseLines', () => {
   it('parses a range', () => expect(parseLines('10-24')).toEqual({ start: 10, end: 24 }));
@@ -59,6 +59,11 @@ describe('loadLabFile', () => {
     const p = loadLabFile(lab, 'src/x.ts', { fetchImpl, cacheDir });
     await expect(p).rejects.toThrow(LabFetchError);
     await expect(loadLabFile(lab, 'src/x.ts', { fetchImpl, cacheDir })).rejects.toThrow(/quality-golden-path.*src\/x\.ts.*aaaaaaa/);
+  });
+
+  it('treats an empty file as a failure so no empty code block ships', async () => {
+    const fetchImpl = (async () => new Response('', { status: 200 })) as typeof fetch;
+    await expect(loadLabFile(lab, 'src/empty.ts', { fetchImpl, cacheDir })).rejects.toThrow(/empty/);
   });
 
   it('treats a 404 as a failure and does not cache it', async () => {

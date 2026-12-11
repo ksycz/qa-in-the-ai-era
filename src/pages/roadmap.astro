@@ -14,7 +14,7 @@ const columns = [
 ] as const;
 ---
 <BaseLayout title="Roadmap" description="What this site covers today, what comes next, and what is left out on purpose.">
-  <div class="container wrap">
+  <div class="container wrap" data-pagefind-body>
     <h1>Roadmap</h1>
     <p class="muted">The site grows about one page a week. This page is built from <a href="https://github.com/ksycz/qa-in-the-ai-era/blob/main/ROADMAP.md">ROADMAP.md</a>.</p>
     <ol class="timeline">
@@ -36,6 +36,6 @@ const columns = [
   .col h2 { display: flex; gap: 8px; align-items: center; font-size: 1.1rem; margin: 0 0 10px; }
   .col ul { padding-left: 18px; margin: 0; font-size: 0.9rem; color: #c9d3ce; }
   .col li { margin: 6px 0; }
-  .col[data-state='leftOut'], .col[data-state='fail'] ul { color: var(--muted); }
+  .col[data-state='fail'] ul { color: var(--muted); }
   @media (max-width: 900px) { .timeline { grid-template-columns: 1fr; } .timeline::before { display: none; } .col { margin-top: 0; } }
 </style>

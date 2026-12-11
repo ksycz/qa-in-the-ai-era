@@ -13,6 +13,9 @@ const { entry } = Astro.props;
 const d = entry.data;
 const siblings = (await getGuides()).filter((g) => g.data.section === d.section);
 const current = `/guides/${entry.id}`;
+// Spec 5.7: a guide places <LabLinks labs={frontmatter.labs} /> before "What changes with AI".
+// Guides that don't place it get the lab links at the end, so they are never lost.
+const placesLabLinks = /<LabLinks\b/.test(entry.body ?? '');
 ---
 <BaseLayout title={d.title} description={d.description}>
   <div class="container page">
@@ -22,7 +25,7 @@ const current = `/guides/${entry.id}`;
       <h1>{d.title}</h1>
       <Tldr>{d.tldr}</Tldr>
       <div class="prose"><slot /></div>
-      <LabLinks labs={d.labs} />
+      {!placesLabLinks && <LabLinks labs={d.labs} />}
       <p class="byline mono">By {d.author} · reviewed {formatReviewed(d.reviewed)}</p>
     </article>
   </div>

@@ -20,3 +20,13 @@ test('Control+K opens search', async ({ page }) => {
   await page.keyboard.press('Control+K');
   await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible();
 });
+
+test('search finds news items and radar entries', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Search' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Search' });
+  await dialog.getByRole('textbox').fill('Fixture news item');
+  await expect(dialog.locator('a[href*="/news"]').first()).toBeVisible();
+  await dialog.getByRole('textbox').fill('Stryker');
+  await expect(dialog.locator('a[href*="/radar"]').first()).toBeVisible();
+});

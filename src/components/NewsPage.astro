@@ -10,7 +10,7 @@ const items = await getNews(category);
 const title = category ? `News · ${CATEGORY_LABEL[category]}` : 'News';
 ---
 <BaseLayout title={title} description="Curated news on AI-assisted testing, testing agents and quality engineering, summarised by AI and reviewed by a person.">
-  <div class="container wrap">
+  <div class="container wrap" data-pagefind-body>
     <h1>News</h1>
     <p class="muted">Found by a daily search, summarised by AI, approved by a person before it appears here.</p>
     <nav aria-label="News categories" class="filter">

@@ -3,10 +3,11 @@
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
   testRunner: 'vitest',
-  mutate: ['src/**/*.ts'],
+  mutate: ['src/**/*.ts', '!src/**/*.test.ts'],
   reporters: ['clear-text', 'progress', 'html'],
   // Fail the run below 80%: the bar for code where money moves.
   thresholds: { high: 90, low: 80, break: 80 },
-  // On pull requests, mutate only what changed: npx stryker run --incremental
-  incremental: true,
 };
+
+// On a pull request, mutate only the files it changed, for example:
+//   npx stryker run --mutate "$(git diff --name-only origin/main -- 'src/*.ts' ':!*.test.ts' | paste -sd, -)"
