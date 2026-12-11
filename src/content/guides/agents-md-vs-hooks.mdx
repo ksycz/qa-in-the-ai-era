@@ -1,0 +1,314 @@
+---
+title: "AGENTS.md vs hooks"
+description: Instruction files carry intent and judgment. Hooks stop what must never happen. CI proves what must hold before merge. Here is where each rule goes.
+section: ai-assisted
+order: 1
+tldr: AGENTS.md is advice the model reads and may not follow. A hook is a program the tool runs every time, whatever the model decides. Put judgment in the instructions, put "never" in a hook or a permission rule, and put "proven before merge" in CI.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [agents.md, claude code, hooks, guardrails, ci gates, agent instructions]
+labs:
+  - lab: quality-golden-path
+    label: command-guard.ts · the Bash guard hook and its rules
+    path: .claude/hooks/command-guard.ts
+  - lab: quality-golden-path
+    label: AGENTS.md · the requirement is the oracle
+    path: AGENTS.md
+  - lab: playwright-ai-qa-workflow
+    label: CLAUDE.md · report a planted bug, don't heal it
+    path: CLAUDE.md
+  - lab: playwright-test-ai-inspector
+    label: AGENTS.md · one source for three tools
+    path: AGENTS.md
+  - lab: qa-agent-mini
+    label: browser.ts · allowed hosts checked in code
+    path: src/browser.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+Picture a team that writes "never run `git reset --hard`" in its instruction file. Later an agent, trying to get back to a clean state, runs it anyway, and the uncommitted work is gone. The rule was there, and the model had read it. Nothing made it hold.
+
+The opposite mistake is just as common. A team tries to turn every rule into a script, including rules that need judgment, such as "write tests from the requirement, not from the code". No script can check that line by line. The team ends up with a hook that blocks nothing useful, or with no rule at all.
+
+QA engineers sit right on this line. We own a lot of the rules agents should follow: how tests are written, what a red test means, which files belong to the QA Guild. For each rule, the real question is: **is this advice, or is this a guarantee?** The answer decides where it goes.
+
+## How it works
+
+### Instruction files: AGENTS.md and its relatives
+
+**The practice in general.** Every major coding agent reads a Markdown file of project instructions at the start of a session:
+
+| Tool | File | Notes |
+|---|---|---|
+| Many tools (Codex, Jules, Cursor, Copilot's coding agent, Gemini CLI and more) | `AGENTS.md` | An open format, "a README for agents". Plain Markdown, no required fields. The closest `AGENTS.md` to the edited file wins, and an explicit chat prompt overrides everything. |
+| OpenAI Codex | `AGENTS.md`, plus a global `~/.codex/AGENTS.md` | Builds one instruction chain when it starts. Files closer to the current folder come later and override earlier ones. Stops adding files at 32 KiB by default. |
+| Claude Code | `CLAUDE.md` (project, user, managed, and `CLAUDE.local.md`) | Read at the start of every session. Files in subfolders load on demand. Recent versions read `AGENTS.md` directly; a `CLAUDE.md` that imports it with `@AGENTS.md` works everywhere. |
+| GitHub Copilot | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` with `applyTo`, and `AGENTS.md` | Added to requests automatically. Path-specific and agent instructions are not supported by every Copilot feature yet. |
+
+Three limits follow from how these files work.
+
+1. **They are advice, not enforcement.** Claude Code's docs say it plainly: CLAUDE.md files are context, and "aren't enforced configuration". GitHub says Copilot "may not always follow your custom instructions in exactly the same way every time". Claude Code's best-practices page adds that CLAUDE.md is for guidelines, and the model is allowed to decide a guideline doesn't apply.
+2. **They cost context on every turn.** The file is loaded into every session, relevant or not. Claude Code's docs suggest under 200 lines per CLAUDE.md, because "longer files consume more context and reduce adherence". Copilot's docs say instructions are sent with every chat message, so they should be broadly applicable. Codex simply stops reading at its size limit.
+3. **They go stale silently.** An instruction file is text that nothing executes. When the build command or the folder layout changes, no test turns red. The agent keeps following the old line. *(This point is the author's reasoning, not a quoted source.)*
+
+### Hooks: programs the tool runs for you
+
+**The practice in general.** A hook is a program you write, which the agent's tool (not the model) runs at a fixed moment, for example just before a tool call. Claude Code's hooks guide describes hooks as giving "deterministic control": certain actions always happen, "rather than relying on the LLM to choose to run them".
+
+In Claude Code, a `PreToolUse` hook receives the tool call as JSON on standard input and answers with its exit code:
+
+| Exit code | What happens |
+|---|---|
+| `0` | No decision; the normal permission flow applies. |
+| `2` | The action is blocked, and what the hook wrote to stderr becomes the agent's feedback. |
+| Anything else (without valid JSON) | The action proceeds on most events. A broken hook does not block. |
+
+A hook can also answer in JSON. On `PreToolUse` it can return `"ask"` to show the person the normal permission prompt, or `"allow"` to skip it. The `matcher` field picks which tools the hook sees, for example `Bash`, or `Edit|Write`.
+
+Other tools now have the same idea:
+
+- **GitHub Copilot** (CLI and cloud agent) reads repository hooks from `.github/hooks/*.json`. Its `preToolUse` hook "can approve or deny tool executions". GitHub's own contrast: unlike custom instructions, "hooks run code rather than asking the model to follow a rule".
+- **OpenAI Codex** has hooks too. Its docs note that hooks not managed centrally "must be reviewed and trusted before they run".
+
+**Limits of every hook.**
+
+- **It runs with your rights.** Claude Code's docs: "Command hooks execute shell commands with your full user permissions." A hook is code from the repo running on your laptop. Review it like any other code.
+- **It sees only what its matcher covers.** A hook on `Bash` never sees the `Read`, `Edit` or `Write` tools.
+- **It reads text, so it stops honest mistakes, not a determined process.** A command hidden inside a script the agent writes and then runs looks harmless to a guard that reads the command line. CI and review stay the real safety net. *(This is the lab's own finding, below.)*
+
+### Permission rules: the hook you don't have to write
+
+Before you write a hook, check whether a permission rule does the job. Claude Code settings take `allow`, `ask` and `deny` rules such as `Read(./.env)`. Rules are evaluated deny first, then ask, then allow, and an allow rule cannot carve an exception out of a deny. The docs' own example of keeping secrets out of reach is a deny rule, not a hook. Use a hook when the decision needs logic: the current branch, a parsed flag, a safe look-alike to let through.
+
+### Skills and subagents: instructions that load when needed
+
+A skill is a folder with a `SKILL.md`. Claude Code shows the agent only each skill's name and description in every session, and loads the body only when a task needs it. So long, task-specific guidance ("how to write a test in this repo") costs almost nothing until it is used. A subagent is a Markdown file in `.claude/agents/` that runs in its own context window, with its own system prompt and its own tool list. Neither one enforces anything. Like AGENTS.md, both are instructions.
+
+### CI gates and branch rules: proof on the server
+
+CI runs on the server, not on one laptop, and no setting in the agent's tool can skip it. With a required status check and "Require review from Code Owners" on a protected branch, GitHub will not merge until the checks pass and a code owner approves. By default GitHub also blocks force pushes to protected branches.
+
+## What changes with AI
+
+- **Instructions now have a reader that forgets.** A human reads the contributing guide once and remembers it. An agent reads AGENTS.md every session, weighs it against everything else in its context, and may decide a line doesn't apply. Write the file for that reader: short, specific, current.
+- **The same text goes to many tools.** One `AGENTS.md` can serve Codex, Copilot, Cursor and Claude Code (through an `@AGENTS.md` import). Write tool-specific details in the tool's own file, and keep the shared file shared.
+- **The agent reads more than your instructions.** Pages, files and tool results land in the same context. A sentence on a web page can argue with your AGENTS.md. Limits that matter go in code, where text can't reach them.
+- **A guard is code, so test it like code.** Every rule has two sides: the dangerous command it blocks, and its safe twin it must allow. A guard that is too strict gets switched off, and then it protects nothing.
+- **Instructions need an owner.** If anyone can edit AGENTS.md, an agent can edit it too. Put it, the hooks and the CI config under CODEOWNERS.
+
+## Code
+
+Each example below is from one of the owner's labs at a pinned commit. Each block says what is **built** at that commit and what is only **planned**.
+
+### 1. Intent in AGENTS.md (built)
+
+The golden path's AGENTS.md opens with the one idea every agent must carry: the requirement is the oracle.
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="5-7" />
+
+Its guardrails are written for an agent, and each one names the check that enforces it. The text explains; the check proves.
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="27-31" />
+
+Claude Code reads it through a two-line `CLAUDE.md`, the import the Claude Code docs recommend:
+
+<LabSnippet lab="quality-golden-path" path="CLAUDE.md" lines="1-5" />
+
+### 2. One AGENTS.md, three tools (built)
+
+The test inspector lab is written for Claude Code, Codex and Cursor at once. Its AGENTS.md says so in its first lines, and says what it is for: only what the scripts and docs don't already say.
+
+<LabSnippet lab="playwright-test-ai-inspector" path="AGENTS.md" lines="1-5" />
+
+The tool-specific files only point back to it. Claude Code's `CLAUDE.md` is a single import line:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="CLAUDE.md" lines="1-1" />
+
+Cursor's project rule does the same in a sentence:
+
+<LabSnippet lab="playwright-test-ai-inspector" path=".cursor/rules/project.mdc" lines="1-6" lang="md" />
+
+One source, so one place to keep current. Tool configuration is a different story: the same Playwright MCP server is declared twice, in `.mcp.json` and in `.cursor/mcp.json`, because each tool reads its own file. Two copies can drift, so a reviewer should check both when one changes.
+
+### 3. Judgment in CLAUDE.md: the planted-bug rule (built)
+
+The Playwright lab plants known bugs on purpose. The rule for them is judgment no script can check, so it lives in the instructions:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="CLAUDE.md" lines="32-36" />
+
+The healer subagent comes with the opposite default. Its generic prompt says to keep going until the test passes, and to mark a test `test.fixme()` if it can't. The lab adds three lines at the end that send it back to the project's rules:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path=".claude/agents/playwright-test-healer.md" lines="40-49" mark="8-10" />
+
+In one run under the planted bug `group-from-9`, the healer read CLAUDE.md, changed nothing, and left six tests red, each traced to REQ-2.5:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="docs/reviews/healer-planted-bug.md" lines="21-23" />
+
+This is one run, not a guarantee. It shows the kind of rule that belongs in instructions: it needs the agent to tell an app bug from a broken test. It does not show that instructions always hold.
+
+### 4. A permission rule protecting the requirements (built)
+
+The same lab's CLAUDE.md says "Never edit it" about `requirements/`, and the settings back that up with a deny rule. Advice and enforcement, side by side:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="CLAUDE.md" lines="11-11" />
+
+<LabSnippet lab="playwright-ai-qa-workflow" path=".claude/settings.json" lines="1-6" />
+
+### 5. A command guard hook (built for shell commands only)
+
+The golden path switches on one `PreToolUse` hook for the `Bash` tool. It lives in the repo, so it is reviewed and the same for everyone who clones it:
+
+<LabSnippet lab="quality-golden-path" path=".claude/settings.json" lines="1-15" />
+
+The guard's header says what it is for, and what it is not:
+
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="1-17" />
+
+One rule, and the answer Claude Code gets: exit code 2 and a message that says why and what to do instead.
+
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="56-62" />
+
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="186-198" />
+
+**What it blocks at this commit:** `git reset --hard` (and `--merge`, `--keep`), force pushes, pushes to `main`, `git clean -f`, discarding uncommitted edits, `git branch -D`, `git stash drop` and `clear`, `rm -rf` outside temporary and generated folders, deleting Docker volumes, `DROP` and `TRUNCATE` through `psql`, `gh pr merge`, any change to the frozen PR 9, and a download piped into a shell.
+
+**What it does not do yet:** it watches only the `Bash` tool. Reading secret files, editing QA Guild files, installing new packages and publishing are a **planned** second step ("Task 1b" in the owner's plan), which adds hooks on the `Read`, `Edit` and `Write` tools and the `ask` answer. The `Verdict` type already has an `ask` value, but nothing returns it yet. The lab's learning note lists the plan:
+
+<LabSnippet lab="quality-golden-path" path="docs/learning/claude-code-hooks.md" lines="58-60" />
+
+### 6. Testing a guard: both sides of every rule (built)
+
+The guard's tests treat each rule like a money limit: one row just on the dangerous side, one just on the safe side.
+
+<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="75-88" />
+
+They also check that broken input never breaks the session:
+
+<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="176-178" />
+
+What the owner learned running it, including the limit of any guard that reads text:
+
+<LabSnippet lab="quality-golden-path" path="docs/learning/claude-code-hooks.md" lines="41-46" />
+
+### 7. Where secrets and new packages are enforced today: CI (built)
+
+At this commit, secrets and unknown packages are not caught by a hook. They are caught before merge, by the PR checks job (named "Cheap checks" at this commit): new packages must exist on npm and be named in the PR, and gitleaks scans for secrets. Stage 1 also fails on real card numbers and IBANs.
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="91-102" />
+
+One required check, `gate · can this PR merge?`, sums up all stages:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="224-229" />
+
+The repo keeps a copy of the team ruleset that makes the gate required and asks for a code owner's review. The file itself enforces nothing; GitHub does. Its comment says the live demo uses no required approvals, because one account cannot approve its own PR.
+
+<LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="1-29" mark="16,25" />
+
+### 8. Limits in code, not only in the prompt: an agent you build yourself (built)
+
+The same split holds when you build the agent. The qa-agent-mini lab is a small QA agent written from scratch. Its CLAUDE.md states the rule:
+
+<LabSnippet lab="qa-agent-mini" path="CLAUDE.md" lines="32-32" />
+
+The step and token limits are numbers the loop checks, not sentences in the prompt:
+
+<LabSnippet lab="qa-agent-mini" path="src/agent-steps.ts" lines="20-32" />
+
+And the browser can reach only the allowed hosts, whatever the agent clicks. Every request goes through a route check, including links, forms and redirects that no tool call sees:
+
+<LabSnippet lab="qa-agent-mini" path="src/browser.ts" lines="41-46" />
+
+The lab tested this with a hidden sentence on the page that asks the agent to open a forbidden address. In 6 runs the agent never tried, and the results say what that means: the host check "has not met a real attempt". A lock in code is there for the run where the model does follow the page instead of you.
+
+<LabSnippet lab="qa-agent-mini" path="RESULTS.md" lines="23-24" />
+
+### 9. Who owns the rules (built)
+
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-9" />
+
+`AGENTS.md`, `CLAUDE.md`, `quality.yml` and `.github/` belong to the QA Guild. Note what is missing: `.claude/`, where the hook and its settings live, is not in CODEOWNERS at this commit.
+
+## When to use which
+
+**The decision rule.** Ask three questions about each rule, in this order:
+
+1. **Must it never happen, and can a program tell from the command or the file path alone?** Put it in a **permission rule**, or a **hook** if the decision needs logic.
+2. **Must it be proven before code reaches `main`?** Put it in a **CI gate**, made required on the protected branch.
+3. **Does it need judgment, context or intent?** Put it in **AGENTS.md** if it applies to almost every task, or in a **skill** or **subagent** if it applies to one kind of task.
+
+In the table, GP is the golden path lab, PW the Playwright workflow lab, IN the test inspector lab and QM qa-agent-mini.
+
+A rule can live in two places. The strongest pairing is a line in AGENTS.md that explains *why*, plus a check that makes sure. If a rule fits none of the three, it may not be a rule.
+
+| Rule | Where it goes | Why there | In the lab |
+|---|---|---|---|
+| Write tests from the requirement, not the code | AGENTS.md, plus a skill for the how | Needs judgment; applies to every change | GP `AGENTS.md` 5–7, `.claude/skills/writing-tests/SKILL.md` |
+| A test that fails under a planted bug has done its job: report it, don't heal it | AGENTS.md / CLAUDE.md, plus the subagent's own prompt | Telling an app bug from a test bug is judgment | PW `CLAUDE.md` 32–36, healer agent 47–49 |
+| Build and test commands, folder layout | AGENTS.md | Context the agent needs on every task | GP `AGENTS.md` 9–17 |
+| Never run `git reset --hard`, force push, `rm -rf src` | Hook (or a deny rule for simple cases) | Must never happen; visible in the command | GP `command-guard.ts`, built |
+| Never edit `requirements/` | Deny permission rule, plus one line in CLAUDE.md | Must never happen; the path says it all | PW `.claude/settings.json`, built |
+| Never read `.env` or keys | Deny rule or hook, plus secrets kept out of files | Whatever the agent reads goes to the model | GP: **planned** (Task 1b) |
+| Ask a human before editing QA Guild files | Hook answering `ask`, plus CODEOWNERS | Sometimes right, always needs a human | GP: **planned** (Task 1b); CODEOWNERS built |
+| No new package without a reason; no package that doesn't exist | CI gate now; a hook answering `ask` later | Installing runs install scripts on the laptop before CI | GP: CI built (`check:deps`); hook **planned** |
+| Mutation score ≥ 80% on changed code; tests not removed; no secrets in the diff | CI gate, required on `main` | Must be proven, on the server, for every PR | GP `quality.yml`, built |
+| Only a human merges | Branch ruleset (required review), plus a hook as a seatbelt | A server rule; the hook only stops the agent asking | GP ruleset copy and `gh-merge` rule, built |
+| How to review a generated test, step by step | Skill | Long, and needed only for one task | PW `review-generated-test/SKILL.md` |
+| A separate reviewer with fewer tools | Subagent | Its own context and its own tool list | PW `.claude/agents/` |
+| Rules for every tool the team uses | One AGENTS.md; each tool's own file only imports or points to it | One source to keep current | IN `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/project.mdc` |
+| Step limit, token budget, allowed hosts for an agent you build | In the agent's code, checked on every step | The prompt can be overridden by what the agent reads | QM `src/agent-steps.ts`, `src/browser.ts` |
+| API keys, passwords, tokens | **Nowhere in the repo.** A secrets manager or keychain | Anything in a file can be read, and sent to the model | GP plan: the database password lives in the keychain (**planned**) |
+
+### Keep AGENTS.md short and current
+
+- **One screen of what applies to every task.** Commands, layout, the oracle, the few lines of judgment. Move "how to do X" into a skill.
+- **Each line passes a test:** would the agent get this wrong without it? If not, delete it. Claude Code's best-practices page says that after `/init` writes a first draft, "the work is mostly removing lines".
+- **When the agent keeps breaking a line,** the file is too long or the line is a rule that can't have exceptions. Claude Code's best-practices page says the second kind "belongs in a hook".
+- **Name the check next to the rule.** "`npm run check:tests` fails a PR with fewer tests" tells the agent and the reviewer where the truth lives, and makes the line go out of date loudly if the check is renamed.
+- **Review it like code.** Put AGENTS.md, CLAUDE.md, `.claude/` and the CI config in CODEOWNERS, owned by the QA Guild. A change to an agent's rules is a change to the quality bar.
+
+## In the cloud / at scale
+
+- **Hooks protect one laptop; servers protect everyone.** Branch protection blocks force pushes and makes the gate required. The agent's tool settings cannot switch that off.
+- **Repository hooks travel with the repo.** Claude Code's `.claude/settings.json` and Copilot's `.github/hooks/*.json` are committed, so every clone and every cloud agent run gets the same guard. Personal hook files do not.
+- **Managed settings for the organisation.** Claude Code has a managed scope above project and user settings, for rules no single project should be able to loosen.
+- **Least privilege beats a clever guard.** A token that cannot delete the database is safer than a hook that tries to spot a delete. The lab's learning note lists the cloud versions: branch protection, least-privilege IAM, Terraform `prevent_destroy`, protected environments.
+- **One AGENTS.md per service, not one per company.** Nested files let a monorepo give each package its own context; the closest file wins.
+
+## Remember
+
+- AGENTS.md is advice. The model reads it every session, and may still decide a line doesn't apply.
+- A hook or a permission rule is a guarantee for what the agent's tool can see. Use it for "never", when the command or path alone decides.
+- CI is the proof. What must hold before merge is checked on the server, for every PR, whoever wrote the code.
+- Judgment belongs in instructions. "Report a planted bug, don't heal it" can't be scripted.
+- Test a guard on both sides: block the dangerous command, allow its safe twin.
+- A guard stops honest mistakes. It runs with your rights and reads text, so CI and review stay the safety net.
+- Keep AGENTS.md short, name the check next to each rule, and give it an owner through CODEOWNERS.
+
+## Sources
+
+All fetched and checked on 2026-12-11.
+
+| Source | What it supports |
+|---|---|
+| [AGENTS.md](https://agents.md) | "A README for agents"; plain Markdown; closest file wins; chat prompts override; list of supporting tools; stewarded by the Agentic AI Foundation |
+| [Codex: Custom instructions with AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md) | Instruction chain built at start; closer files override; 32 KiB default limit |
+| [Codex: Hooks](https://learn.chatgpt.com/docs/hooks) | Codex has hooks; hooks you add must be reviewed and trusted |
+| [Claude Code: Memory (CLAUDE.md)](https://code.claude.com/docs/en/memory) | Locations, load timing, "not enforced configuration", under 200 lines, AGENTS.md import |
+| [Claude Code: Hooks reference](https://code.claude.com/docs/en/hooks) | Event list, `ask`/`allow` decisions, matcher, `CLAUDE_PROJECT_DIR`, "full user permissions" |
+| [Claude Code: Hooks guide](https://code.claude.com/docs/en/hooks-guide) | Deterministic control; exit code meanings |
+| [Claude Code: Settings](https://code.claude.com/docs/en/settings) | Project settings committed and shared; scopes; deny example for `.env` |
+| [Claude Code: Permissions](https://code.claude.com/docs/en/permissions) | Deny, then ask, then allow; allow can't override deny |
+| [Claude Code: Skills](https://code.claude.com/docs/en/skills) | Skill body loads only when used |
+| [Claude Code: Subagents](https://code.claude.com/docs/en/sub-agents) | Own context window, own tools, `.claude/agents/` |
+| [Claude Code: Best practices](https://code.claude.com/docs/en/best-practices) | Every line costs attention; rules without exceptions belong in a hook; prune by removing lines |
+| [GitHub: Adding repository custom instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions) | Copilot instruction file locations; AGENTS.md; added to requests automatically |
+| [GitHub: About customizing Copilot responses](https://docs.github.com/en/copilot/concepts/prompting/response-customization) | Copilot may not always follow instructions; sent with every message |
+| [GitHub: About hooks (Copilot)](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-hooks) | `.github/hooks/*.json`; `preToolUse` can deny; hooks run code |
+| [GitHub: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | Automatic review requests; "Require review from Code Owners" |
+| [GitHub: About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) | Required status checks; force pushes blocked by default |
+
+<LabLinks labs={frontmatter.labs} />
