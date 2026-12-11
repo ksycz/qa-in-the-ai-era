@@ -1,0 +1,10 @@
+---
+import NewsPage from '../../components/NewsPage.astro';
+import { NEWS_CATEGORIES } from '../../content/schemas';
+
+export function getStaticPaths() {
+  return NEWS_CATEGORIES.map((category) => ({ params: { category } }));
+}
+const { category } = Astro.params as { category: (typeof NEWS_CATEGORIES)[number] };
+---
+<NewsPage category={category} />

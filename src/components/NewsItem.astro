@@ -1,0 +1,24 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import Led from './ui/Led.astro';
+import { CATEGORY_LABEL } from '../lib/news';
+import { formatReviewed } from '../lib/links';
+
+interface Props { item: CollectionEntry<'news'>; }
+const d = Astro.props.item.data;
+---
+<article class="news-item">
+  <p class="meta mono"><Led state="info" />{CATEGORY_LABEL[d.category]} · {d.source} · <time datetime={d.date.toISOString().slice(0, 10)}>{formatReviewed(d.date)}</time></p>
+  <h2><a href={d.url} rel="noopener noreferrer" target="_blank">{d.title}</a></h2>
+  <p class="summary">{d.summary}</p>
+  <p class="label mono">AI summary</p>
+</article>
+<style>
+  .news-item { border-bottom: 1px solid var(--line); padding: 20px 0; }
+  .meta { display: flex; gap: 8px; align-items: center; font-size: 0.75rem; color: var(--muted); margin: 0 0 6px; }
+  h2 { font-size: 1.2rem; margin: 0 0 6px; }
+  h2 a { color: var(--txt); text-decoration: none; }
+  h2 a:hover { text-decoration: underline; }
+  .summary { color: #c9d3ce; margin: 0 0 6px; }
+  .label { display: inline-block; font-size: 0.68rem; color: var(--info); border: 1px solid #24425a; border-radius: 5px; padding: 1px 6px; margin: 0; }
+</style>
