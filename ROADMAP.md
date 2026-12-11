@@ -21,6 +21,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Release and branching strategies for testers: Gitflow, GitHub flow, trunk-based development, semantic versioning, versioning by commit SHA, release trains, feature flags and progressive delivery (research writer started)
 - The last two gate check pages: No tests removed or skipped, and No real payment data (research writers started)
 - Test types in the stages: a page each for API testing, contract testing, integration testing, smoke tests, end-to-end tests, property-based testing and boundary value testing. Each says what it is, when to use it, and where it runs in the golden path, and the Quality gates stages link to it
+- A faster quality gate: measure where the pipeline's time goes, then cut it without weakening the gate. Covers caching, running stages in parallel, sharding long suites, cheap checks first so a PR fails fast, running only what a change affects (path filters, affected tests, mutation testing on changed code only), time budgets per stage, and what not to cut. Uses the golden path's own timings as the example
 - Linters: why they matter more when agents write the code, and what else belongs in Stage 1 (formatting, unused code and dependencies, known-vulnerable dependencies, static security analysis, architecture rules)
 - A guard for the agent: the golden path's command guard hook, its rules, its two-sided tests and the mutation run on it
 - Test theory tab: test analysis, test strategy, and a good bug report template
