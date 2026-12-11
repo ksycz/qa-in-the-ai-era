@@ -12,6 +12,10 @@ export const NAV: readonly NavItem[] = [
   { label: 'Guides', href: '/guides' },
   { label: 'Test types', href: '/test-types' },
   { label: 'Tools radar', href: '/radar' },
+];
+
+/** Pages about the site itself, linked from the footer. */
+export const FOOTER_NAV: readonly NavItem[] = [
   { label: 'Roadmap', href: '/roadmap' },
   { label: 'About', href: '/about' },
 ];
