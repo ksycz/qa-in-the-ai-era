@@ -2,6 +2,7 @@
 import { getCollection, getEntry } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Led from '../components/ui/Led.astro';
+import PageTabs from '../components/nav/PageTabs.astro';
 import { groupRadar, dotPosition, RINGS, AREAS, RING_LABEL, AREA_LABEL, RADAR_SIZE } from '../lib/radar';
 import { visiblePages } from '../lib/content';
 
@@ -22,12 +23,18 @@ const list = await Promise.all(
     e, links: await Promise.all(e.pages.filter((p) => pages.has(p)).map(async (p) => ({ href: `/${p}`, title: await pageTitle(p) }))),
   })))),
 );
+// Section links jump to the first tool of each ring; the list is in ring order.
+const ringTabs = RINGS.flatMap((ring) => {
+  const first = list.find(({ e }) => e.ring === ring);
+  return first ? [{ id: first.e.id, label: RING_LABEL[ring] }] : [];
+});
 const C = RADAR_SIZE / 2;
 ---
 <BaseLayout title="Tools radar" description="Testing tools and frameworks in Adopt, Trial, Assess and Hold, with the reasons and the pages that use them.">
   <div class="container wrap" data-pagefind-body>
     <h1>Tools radar</h1>
     <p class="muted lede"><b class="adopt">Adopt</b>: use it by default. <b class="trial">Trial</b>: worth a real project. <b class="assess">Assess</b>: worth a look. <b class="hold">Hold</b>: don't start new work with it.</p>
+    <PageTabs items={ringTabs} />
     <div class="layout">
       <svg class="radar" viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`} role="group" aria-label="Radar chart of the tools; the same list follows below.">
         {[195, 160, 120, 70].map((r) => <circle cx={C} cy={C} r={r} />)}

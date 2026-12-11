@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageTabs from '../../components/nav/PageTabs.astro';
 import GateStages from '../../components/gate/GateStages.astro';
 import { getGuides, getTestTypes } from '../../lib/content';
 import { loadGate } from '../../lib/gate-load';
@@ -21,20 +22,27 @@ for (const t of types) for (const s of findStages(stages, t.data.gateJobs, t.id)
 const published = new Set(guides.map((g) => g.data.title));
 const planned = PLANNED_CHECKS.filter((c) => !published.has(c.title));
 findStages(stages, planned.map((c) => c.job), 'planned checks');
+const tabs = [
+  { id: 'gate', label: 'The gate' },
+  { id: 'checks', label: 'Gate checks' },
+  ...(readyMade.length > 0 ? [{ id: 'ready-made', label: 'Ready-made gates' }] : []),
+  { id: 'test-types', label: 'Test types' },
+];
 const stageTitle = (job: string) => stages.find((s) => s.job === job)?.title ?? job;
 ---
 <BaseLayout title="Quality gates" description="The checks every pull request must pass when agents write the code, from a running golden path.">
   <div class="container page">
     <h1>Quality gates</h1>
     <p class="muted lede">When agents write the code, a reviewer's "looks good" is not enough. A gate is a check that must pass before a change can merge. These are the gates of a running service, with a page for each check.</p>
+    <PageTabs items={tabs} />
 
-    <section>
+    <section id="gate">
       <h2>The gate in the golden path</h2>
       <p class="muted">Every pull request in the <a href={repo}>quality-golden-path</a> lab goes through these stages, read from its <a href={href}>quality.yml</a>. Stages 2 to 4 run side by side once stage 1 passes. Each stage links to its pages and to the test types that run in it.</p>
       <GateStages stages={stages} extra={byStage} />
     </section>
 
-    <section>
+    <section id="checks">
       <h2>Gate checks</h2>
       <ul class="checks" aria-label="Gate checks">
         {guides.map((g) => (
@@ -55,7 +63,7 @@ const stageTitle = (job: string) => stages.find((s) => s.job === job)?.title ?? 
     </section>
 
     {readyMade.length > 0 && (
-      <section>
+      <section id="ready-made">
         <h2>Ready-made gates</h2>
         <p class="muted">You don't have to build every check yourself. Platforms ship gates you can turn on.</p>
         <ul class="checks" aria-label="Ready-made gates">
@@ -69,7 +77,7 @@ const stageTitle = (job: string) => stages.find((s) => s.job === job)?.title ?? 
       </section>
     )}
 
-    <section>
+    <section id="test-types">
       <h2>Test types</h2>
       <p class="muted">Which test answers which question, where it sits in the pyramid and which stage runs it. <a href="/test-types">All test types</a></p>
     </section>

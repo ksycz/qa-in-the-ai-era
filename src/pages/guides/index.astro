@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageTabs from '../../components/nav/PageTabs.astro';
 import { getGuides, SECTION_LABEL } from '../../lib/content';
 import { SECTIONS } from '../../content/schemas';
 
@@ -11,9 +12,10 @@ const groups = SECTIONS.filter((s) => s !== 'quality-gates').map((s) => ({ s, it
   <div class="container" data-pagefind-ignore>
     <h1>Guides</h1>
     <p class="muted lede">Gate pages, such as mutation testing, are under <a href="/quality-gates">Quality gates</a>. The catalog of <a href="/test-types">test types</a> is there too.</p>
+    <PageTabs items={groups.map((g) => ({ id: g.s, label: SECTION_LABEL[g.s] }))} />
     {groups.length === 0 && <p class="muted">The first guides here are on their way.</p>}
     {groups.map((g) => (
-      <section>
+      <section id={g.s}>
         <h2>{SECTION_LABEL[g.s]}</h2>
         <ul class="cards">
           {g.items.map((i) => <li><a href={`/guides/${i.id}`}><b>{i.data.title}</b><span>{i.data.description}</span></a></li>)}
