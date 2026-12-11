@@ -1,0 +1,13 @@
+---
+interface Props { state: 'pass' | 'fail'; label: string; detail?: string; }
+const { state, label, detail } = Astro.props;
+---
+<div class="gate" data-state={state}>
+  <span>{`${state === 'pass' ? '✓' : '✗'} ${label}`}</span>
+  {detail && <span>{detail}</span>}
+</div>
+<style>
+  .gate { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-top: 14px; padding: 10px 12px; border-radius: var(--radius-sm); font: 600 0.78rem var(--font-mono); }
+  .gate[data-state='fail'] { background: var(--fail-bg); border: 1px solid var(--fail-border); color: var(--fail); }
+  .gate[data-state='pass'] { background: var(--pass-bg); border: 1px solid var(--pass-border); color: var(--pass); }
+</style>

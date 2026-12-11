@@ -1,0 +1,48 @@
+---
+import { mutationScore, gateState, cellOrder, type Cell } from './mutation';
+
+interface Props {
+  killed: number;
+  survived: number;
+  threshold?: number;
+  order?: Cell[];
+  caption: string;
+  columns?: number;
+}
+const { killed, survived, threshold = 80, order, caption, columns = 6 } = Astro.props;
+const { score, label } = mutationScore(killed, survived);
+const state = gateState(score, threshold);
+const cells = cellOrder(killed, survived, order);
+const verdict = state === 'none' ? 'no mutants' : `${label}, ${state === 'pass' ? 'meets' : 'below'} the ${threshold}% bar`;
+const summary = state === 'none' ? 'no mutants' : `${killed} killed, ${survived} survived, ${verdict}`;
+---
+<figure class="mutants" data-gate={state}>
+  <figcaption class="cap"><span class={`led ${state}`} aria-hidden="true"></span>{caption}</figcaption>
+  <p class="score" aria-hidden="true">{label}</p>
+  {score !== null && (
+    <div class="bar" aria-hidden="true">
+      <i style={`width:${score}%`} class={state}></i>
+      <u style={`left:${threshold}%`}></u>
+    </div>
+  )}
+  <ul class="grid" style={`--cols:${columns}`} aria-hidden="true">
+    {cells.map((c) => <li data-state={c === 's' ? 'survived' : 'killed'}></li>)}
+  </ul>
+  <p class="summary">{summary}</p>
+</figure>
+
+<style>
+  .mutants { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+  .cap { font: 600 0.72rem var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .led { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .led.pass { background: var(--pass); } .led.fail { background: var(--fail); }
+  .score { font: 800 2.2rem var(--font-head); margin: 6px 0 0; }
+  .bar { height: 8px; background: var(--line); border-radius: 9px; position: relative; margin: 10px 0 12px; }
+  .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: var(--pass); }
+  .bar i.fail { background: var(--fail); }
+  .bar u { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--txt); }
+  .grid { list-style: none; padding: 0; margin: 0 0 10px; display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 6px; }
+  .grid li { height: 28px; border-radius: 6px; background: var(--pass-bg); border: 1px solid var(--pass-border); }
+  .grid li[data-state='survived'] { background: var(--fail-bg); border-color: var(--fail); }
+  .summary { font: 0.85rem var(--font-mono); color: var(--muted); margin: 0; }
+</style>

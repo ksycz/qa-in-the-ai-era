@@ -1,0 +1,19 @@
+---
+import Led from './Led.astro';
+import type { State } from './states';
+interface Props { label: string; state?: State; href?: string; size?: 'normal' | 'big'; }
+const { label, state = 'pass', href, size = 'normal' } = Astro.props;
+const Tag = href ? 'a' : 'div';
+---
+<Tag class:list={['tile', size]} href={href}>
+  <p class="lbl"><Led state={state} />{label}</p>
+  <slot />
+</Tag>
+<style>
+  .tile { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; color: var(--txt); text-decoration: none; }
+  a.tile:hover { border-color: #34413b; }
+  .tile.big { grid-row: span 2; }
+  .lbl { font: 600 0.7rem var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; display: flex; gap: 8px; align-items: center; }
+  .tile :global(h3) { font: 800 1.25rem var(--font-head); margin: 0 0 6px; }
+  .tile :global(p) { font-size: 0.9rem; color: var(--muted); line-height: 1.5; }
+</style>

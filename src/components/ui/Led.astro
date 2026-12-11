@@ -1,0 +1,13 @@
+---
+import type { State } from './states';
+interface Props { state: State | 'muted'; }
+const { state } = Astro.props;
+---
+<span class="led" data-state={state} aria-hidden="true"></span>
+<style>
+  .led { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; background: var(--muted); }
+  .led[data-state='pass'] { background: var(--pass); }
+  .led[data-state='fail'] { background: var(--fail); }
+  .led[data-state='flaky'] { background: var(--flaky); }
+  .led[data-state='info'] { background: var(--info); }
+</style>

@@ -1,0 +1,11 @@
+---
+interface Props { before: string; deleted: string; inserted: string; after: string; level?: 1 | 2; }
+const { before, deleted, inserted, after, level = 1 } = Astro.props;
+const Tag = level === 1 ? 'h1' : 'h2';
+---
+<Tag class="diff-headline">{before}<del>{deleted}</del> <ins>{inserted}</ins>{after}</Tag>
+<style>
+  .diff-headline { font: 800 clamp(2.4rem, 6vw, 3.6rem)/1.04 var(--font-head); letter-spacing: -0.02em; max-width: 800px; margin: 0 0 18px; }
+  del { color: var(--fail); text-decoration-thickness: 3px; font-weight: 600; opacity: 0.9; }
+  ins { color: var(--pass); text-decoration: none; }
+</style>

@@ -1,0 +1,13 @@
+---
+import { GLYPH, type State } from './states';
+interface Props { items: { state: State; text: string }[]; }
+const { items } = Astro.props;
+---
+<p class="status-line">
+  {items.map((it) => <span data-state={it.state}>{`${GLYPH[it.state]} ${it.text}`}</span>)}
+</p>
+<style>
+  .status-line { display: inline-flex; flex-wrap: wrap; gap: 14px; font: 600 0.78rem var(--font-mono); padding: 7px 12px; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--line); margin: 0 0 20px; }
+  [data-state='pass'] { color: var(--pass); } [data-state='fail'] { color: var(--fail); }
+  [data-state='flaky'] { color: var(--flaky); } [data-state='info'] { color: var(--info); }
+</style>
