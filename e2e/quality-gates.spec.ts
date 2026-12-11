@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test('the quality gates tab shows the gate, its check pages and the test types', async ({ page }) => {
   await page.goto('/quality-gates');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quality gates');
-  await expect(page.locator('main h2')).toHaveText(['The gate in the golden path', 'Gate checks', 'Test types']);
+  await expect(page.locator('main h2')).toHaveText(['The gate in the golden path', 'Gate checks', 'Ready-made gates', 'Test types']);
 
   const stages = page.getByRole('list', { name: 'Quality gate stages' }).getByRole('listitem');
   await expect(stages).toHaveCount(6);
@@ -24,4 +24,13 @@ test('the Quality gates tab is current on gate pages and test types', async ({ p
     await expect(nav.getByRole('link', { name: 'Quality gates' }), path).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('link', { name: 'Guides' }), path).not.toHaveAttribute('aria-current', 'page');
   }
+});
+
+test('quality gates page shows SonarQube as a ready-made gate', async ({ page }) => {
+  await page.goto('/quality-gates');
+  await expect(page.getByRole('heading', { level: 2, name: 'Ready-made gates' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'SonarQube' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Quality gate for agentic AI' })).toHaveAttribute('href', /docs\.sonarsource\.com/);
+  await page.goto('/radar');
+  await expect(page.getByRole('heading', { level: 2, name: /SonarQube/ })).toContainText('Static analysis');
 });

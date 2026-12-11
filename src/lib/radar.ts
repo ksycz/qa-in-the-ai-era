@@ -15,6 +15,7 @@ export const AREA_LABEL: Record<Area, string> = {
   security: 'Security',
   'ai-agents': 'AI & agents',
   evals: 'Evals',
+  'static-analysis': 'Static analysis',
 };
 
 export function groupRadar<T extends Pick<RadarEntry, 'id' | 'ring' | 'area'>>(entries: T[]): Record<Ring, Partial<Record<Area, T[]>>> {
