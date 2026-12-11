@@ -1,0 +1,283 @@
+---
+title: "Risk-based testing and service tiers"
+description: Rate risk by likelihood and impact, give each service a tier, and let the tier set the gate's bar. Strict where money moves, light where it doesn't.
+section: quality-gates
+order: 2
+gateJobs: [fast, evidence, e2e]
+tldr: Risk-based testing spends test effort where a failure would hurt most. A tier names how much a service's failure would hurt, so the gate can ask more of Tier 1 code and less of the rest. When agents write the code, the tier and the risk list tell them, and the reviewer, what must be proven.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [risk-based testing, service tiers, quality gates, risk register, mutation testing, istqb]
+labs:
+  - lab: quality-golden-path
+    label: risks.yml · the tier and four risks, each linked to a requirement
+    path: risks.yml
+  - lab: quality-golden-path
+    label: quality.yml · the Tier 1 bar the gates read
+    path: quality.yml
+  - lab: quality-golden-path
+    label: risk-check.mjs · every risk has a test naming it
+    path: scripts/risk-check.mjs
+  - lab: quality-golden-path
+    label: risk-coverage.ts · a risk counts only if its tests catch mutants
+    path: src/risk-coverage.ts
+  - lab: quality-golden-path
+    label: AGENTS.md · the agent is told the tier
+    path: AGENTS.md
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+You can't test everything with the same care. There is never enough time, and with coding agents there is even less: they write more code, faster, than a team can review line by line.
+
+So the question is not "did we test it?" but "did we test the right things hardest?". A wrong label on a settings page is annoying. A wrong `<` in a transfer limit sends money it shouldn't, or blocks money it should send. The two changes should not face the same bar.
+
+Risk-based testing is the old, well-described answer to this. Service tiers are how a team writes that answer down once, per service, so a CI gate can act on it without a meeting for every pull request.
+
+## How it works
+
+### Risk: likelihood and impact
+
+The ISTQB Foundation syllabus defines a risk as a potential event or situation whose occurrence causes an adverse effect. It has two factors: **likelihood**, how probable it is, and **impact**, the harm if it happens. Together they give the **risk level**. The higher the level, the more important it is to deal with [1].
+
+You can score risk in numbers or in words. In the quantitative approach the risk level is likelihood multiplied by impact. In the qualitative approach a risk matrix does the job [1]. Security teams use the same model: OWASP's risk rating starts from "Risk = Likelihood * Impact" and says business impact matters more than technical impact [2]. NIST's risk assessment guide also describes risk as a function of likelihood and impact [3].
+
+### Product risk and project risk
+
+ISTQB separates two kinds [1]:
+
+| Kind | What it is about | Examples from the syllabus |
+|---|---|---|
+| **Product risk** | The quality of the thing you ship | Missing or wrong functionality, incorrect calculations, security vulnerabilities, poor response time |
+| **Project risk** | Managing and running the project | Delays, wrong estimates, missing skills, a supplier that fails |
+
+Testing reduces product risk. Project risk is real, but a gate can't test it away. This page is about product risk.
+
+### From risks to test effort
+
+Risk-based testing is the test approach in which test activities are "selected, prioritized, and managed" based on risk analysis and risk control [1]. In practice that is four steps:
+
+1. **Identify.** List what could go wrong, with the people who know: brainstorming, workshops, interviews [1].
+2. **Assess.** Give each risk a likelihood, an impact and a level, then rank them [1].
+3. **Decide the effort.** The result sets the test scope, the test levels and types, the techniques and the coverage to reach, the effort, and the order of testing, so the critical defects are found first [1].
+4. **Control.** Mitigate (by testing, among other options) and keep monitoring: is the mitigation working, and have new risks appeared? [1]
+
+The list of risks with their likelihood, impact and mitigation is the **risk register**, one of the work products of test planning [1].
+
+The ISO/IEC/IEEE 29119 testing standards take the same view. IEEE's catalogue describes the 2013 edition of Part 2 (test processes) as following "a risk-based approach to testing", and says risk-based testing is covered in Parts 1 and 2 [4]. Felderer and Schieferdecker note that 29119 treats risks as an integral part of test planning [5]. The standard itself is paywalled, so this page relies on those descriptions, not on its text.
+
+### Tiers: impact, decided once per service
+
+A risk is one specific failure. A **tier** is a label on a whole service (or component) that says how bad its failures can be. Think of it as the impact class of the service: the risks are the specific failures inside it.
+
+Teams that use tiers describe them in a similar way:
+
+- **Tier by business impact.** Microsoft's Well-Architected guidance asks teams to rate each user and system flow on a criticality scale based on business requirements. A high-criticality flow is "integral to core business functions". A low one, such as a nightly log transfer, has no direct or significant effect on them [6]. Higher criticality flows "require more stringent reliability targets" [7].
+- **Stricter expectations for Tier 1.** PagerDuty's ops guide says a Tier 1 service has the strictest expectations for latency, uptime and availability, while Tier 2 services may have weekday-only support [8].
+- **Not stricter than needed.** Google's SRE book argues a service should be reliable enough, but no more, because each extra step of reliability can cost far more than the last [9]. The same holds for test bars: a Tier 1 bar on Tier 3 code is cost without benefit.
+
+**Who decides.** The tier is a business decision with engineering input, not a developer's choice in a pull request. PagerDuty works with product owners and engineering leadership to define tiers [8]. Microsoft names a process owner for each flow, with authority over business requirements and priorities [6][7]. In Google's SRE model, product management defines the SLO [9]. For a quality gate the practical rule is: the people who own the quality standard (a QA guild, platform team or similar) own the file that holds the tier, and changing it needs their review.
+
+**Mixed services.** If a service holds both payment data and a help page, which tier is it? NIST's FIPS 199 answers the same question for security: a system takes the highest impact level of any information it holds, the "high water mark" [10]. Apply that to tiers: a component that touches Tier 1 behaviour is Tier 1, unless you split it.
+
+**Tiers drift.** Microsoft says to review flow criticality periodically, as business priorities, usage and dependencies change [6]. A tier set once and never revisited is a guess with a date on it.
+
+### How tiers drive the gate (the practice in general)
+
+Once the tier is written down in the repo, the gate can read it:
+
+- **Stricter bars for higher tiers.** A higher mutation score, more test types required (property-based, end to end), a code owner's review, and stricter deploy rules. ISTQB's list of ways to mitigate product risk by testing maps well onto gate bars: the right test techniques and coverage levels, reviews and static analysis, an appropriate level of independence, and regression testing [1].
+- **Lighter bars for low tiers.** Cheap checks still run everywhere. The slow evidence stages (mutation, end to end) can be smaller or skipped, so the gate stays fast where little is at stake.
+- **Every risk has a test.** Each risk in the register links to a requirement, and a test names the risk it proves. A check fails the build when a risk has no test. That keeps the register and the tests in step.
+- **A tier change is a reviewed change.** Moving code up a tier raises the bar on the next pull request. Moving it down lowers the bar, so it needs the owners' approval and a reason.
+
+## What changes with AI
+
+These points are the author's reasoning, grounded in the lab files shown under Code. None is a claim from an outside source.
+
+- **Effort must follow risk, because volume no longer limits you.** An agent writes code faster than people can read it. Reviewers can't give every line the same care, so the tier decides where the deep review and the slow gates go.
+- **Tell the agent the tier and the risks.** In the lab, `AGENTS.md` opens with "This repo is a Tier 1 service" and points the agent at `requirements/` and `risks.yml` before it writes a line. An agent can't take care it hasn't been told to take.
+- **The risk list is the review oracle.** A reviewer facing agent-written code can ask one concrete question per risk: which test proves this, and would it fail if the code were wrong? The lab's PR template asks for the requirement, the risks touched and the test intent on Tier 1 changes.
+- **Never let the agent lower a tier.** Lowering a tier is the cheapest way to make a red gate green. The tier file belongs to the quality owners, the agent is told to change it only when the task is about it and to say so, and code-owner review backs that up. In the lab, part of this is built and part is not: see below. Which rules belong in instructions and which in code is the subject of [AGENTS.md vs hooks](/guides/agents-md-vs-hooks).
+- **Naming a risk is not proving it.** An agent will happily put `RISK-TL-BOUNDARY` in a test name. Whether that test would catch a real bug is a separate question, which mutation testing answers. See [Mutation testing](/guides/mutation-testing).
+
+## Code
+
+All examples are from `quality-golden-path` at a pinned commit. It is a demo with one Tier 1 service, a synthetic daily transfer limit, and made-up data. Each block says what is **built** at that commit and what is only **planned**.
+
+### 1. The tier and the risk list (built)
+
+`risks.yml` names the service and its tier, and lists four risks, each linked to a requirement:
+
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-17" mark="3-4" />
+
+Note what it doesn't have: no likelihood or impact per risk. By the ISTQB definition it is a risk list rather than a full risk register. For one service whose risks all concern money, the owner chose not to score them. A team with many services of mixed impact would add the scores.
+
+The requirement carries the tier too:
+
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="3-4" />
+
+### 2. The bar lives in one file the QA Guild owns (numbers built, tier declared only)
+
+`quality.yml` holds the tier and the numbers the gates read:
+
+<LabSnippet lab="quality-golden-path" path="quality.yml" lines="1-12" mark="2-4" />
+
+Read lines 2 to 4 carefully. Only the numbers are wired: `mutation_score_min` and the PR size limits. `tier`, `risk_check` and `waivers` are declared for review, and no script reads them yet. At this commit, nothing switches a gate on or off by tier. The repo has one Tier 1 service, so every gate always runs.
+
+### 3. How the bar reaches the gate (built)
+
+Stryker reads `mutation_score_min` from `quality.yml` and uses it as the break threshold, so the number the Guild sets is the number CI enforces:
+
+<LabSnippet lab="quality-golden-path" path="stryker.config.mjs" lines="5-10" lang="js" />
+
+<LabSnippet lab="quality-golden-path" path="stryker.config.mjs" lines="21-22" lang="js" />
+
+In CI that is Stage 2, the `evidence` job, labelled with the tier:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="140-155" mark="15" />
+
+### 4. Every risk has a test naming it (built)
+
+Stage 1 (`fast`) runs `npm run check:risks`:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="127-128" />
+
+The script reads the risk IDs from `risks.yml` and fails if no test file mentions one:
+
+<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="10-21" lang="js" />
+
+Tests name the risk and the requirement in their `describe` or test name. The rule is in the writing-tests skill every agent reads:
+
+<LabSnippet lab="quality-golden-path" path=".claude/skills/writing-tests/SKILL.md" lines="36-41" lang="ts" />
+
+A real one, from the unit tests:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="29-35" />
+
+Know the check's limits. It looks only at `tests/**/*.test.ts`, it matches text (a comment with the ID would count), and it doesn't check the `requirement:` link. It answers "is every risk named?", not "is every risk proven?".
+
+### 5. Proven, not just named: Risk Coverage (built, run by hand)
+
+`src/risk-coverage.ts` answers the second question. A risk counts as covered only if the suite detects at least 80% of the mutants in the code its tests run:
+
+<LabSnippet lab="quality-golden-path" path="src/risk-coverage.ts" lines="1-5" />
+
+<LabSnippet lab="quality-golden-path" path="src/risk-coverage.ts" lines="48-54" mark="5" />
+
+It runs by hand (`npm run risk-coverage`) and is not a gate. The README says so in its commands table.
+
+### 6. At least one end-to-end test per Tier 1 risk (built)
+
+Stage 4 drives the transfer page in a real browser, with tests named after each risk:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="187-190" />
+
+<LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="22-22" />
+
+### 7. The agent is told the tier (built)
+
+`AGENTS.md` starts with it and makes the requirement the oracle:
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="1-7" mark="3" />
+
+Its Definition of Tested is the Tier 1 bar in words:
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="19-25" />
+
+### 8. The agent changes the tier only on purpose (instruction built, enforcement only in the team setup)
+
+`AGENTS.md` says the quality configuration, `risks.yml` tiers included, belongs to the QA Guild, and may change only when the task is about it and the PR says so:
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="30-30" />
+
+`CODEOWNERS` gives those files to the Guild:
+
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-5" lang="txt" />
+
+The team version of the branch ruleset requires a code owner's review (`.github/rulesets/main.json` lines 11 to 19). Its comment on line 2 says the live demo runs with no required approvals, because one account can't approve its own pull request. So in the demo, nothing in GitHub enforces the "don't lower the tier" rule. It rests on `AGENTS.md` and on human review. In the team setup, code-owner review on `risks.yml` and `quality.yml` enforces it.
+
+### 9. Reviewers get the risks on the PR (built)
+
+The template asks for them on Tier 1 changes:
+
+<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="7-11" />
+
+### Planned, not built at the pinned commit
+
+| Idea | Where it is written down |
+|---|---|
+| Switching gates on and off by tier. Today the repo has one Tier 1 service, so every gate always runs | `quality.yml` lines 3 and 4; README, "Built here, and only described" |
+| Tiering per change: pick the gates from the tier of the files touched, not of the whole repo | ROADMAP, "Later" |
+| Risk Coverage as a nightly job instead of by hand | README, "Built here, and only described"; `dashboard/risk-coverage.ts` lines 4 to 6 |
+
+Declared but not read by any script, with no plan written down to wire them: `risk_check` and `waivers` in `quality.yml` (lines 9 and 12). Out of scope on purpose: an AI reviewer that approves or merges on its own (ROADMAP, "Not planned").
+
+## Tiers in the gate
+
+The Tier 1 column is the lab's bar. Each cell says whether the lab builds it as a check, only states it as an instruction, or plans it. The Tier 2 and Tier 3 columns are **an example to adapt**, not taken from a source or from the lab. The bars follow ISTQB's list of mitigations (techniques and coverage, reviews and static analysis, independence, regression testing) [1], scaled to the impact.
+
+| Bar | Tier 1: money moves, customer data, access, safety | Tier 2 (example to adapt): important, not customer-critical | Tier 3 (example to adapt): internal, low impact |
+|---|---|---|---|
+| The PR checks job (named "Cheap checks" at this commit): title, size, secrets, new packages, tests kept | Every PR (lab: built) | Every PR | Every PR |
+| Lint, types, unit tests | Required (lab: built) | Required | Required |
+| Every risk has a test naming it | Required (lab: built) | Required for the risks listed | Optional |
+| Mutation score on changed code | At least 80% (lab: built, from `quality.yml`) | On the core logic only, bar set by the owners | Not run on PRs |
+| Property-based tests for rules with limits | Required (lab: instruction in `AGENTS.md` line 23, no check) | Where a rule has a limit | Not required |
+| Smoke and end-to-end | Smoke, plus at least one e2e test per risk (lab: built) | Smoke | Smoke if it has a UI or API |
+| Reviewers | One approval, never from the person who ran the agent. A code owner too when the quality configuration changes (lab: instruction in `AGENTS.md` line 39; enforced only in the team ruleset, not in the live demo) | One reviewer | One reviewer |
+| Changing the tier | QA Guild review (lab: `CODEOWNERS` and an instruction in `AGENTS.md`; review enforced only in the team ruleset, not in the live demo) | QA Guild review | QA Guild review |
+| Deploy | Gradual rollout with automatic rollback (lab: planned, ROADMAP "Later": canary release) | Normal deploy | Normal deploy |
+
+**When code changes tier.** Treat moving up and moving down differently. Moving up (a reporting service starts to decide payments) raises the bar from the next pull request, so the existing code may fail the stricter gate the first time it is touched. That is the point: old code is gated when a PR touches it, as with mutation testing on changed code. Moving down needs the owners' approval and a reason in the PR, because it lowers the bar for every change after it. And if one module serves two tiers, the high water mark applies [10]: it takes the higher tier, or you split it.
+
+## Pitfalls
+
+- **Everything becomes Tier 1.** If every service is critical, none is, and every pull request waits for the slowest gate. People then find ways around it. Ask for evidence of impact (money, customer data, access, safety, legal duty) before granting Tier 1. Google's SRE book makes the same case for reliability targets: more than the business needs is cost, not safety [9].
+- **Tiers nobody revisits.** A service that started as an internal tool may now take payments. Put a review date on the tier, and revisit it when a service gains new data, new users or new dependencies [6].
+- **Risk scores without tests behind them.** A register with "High / High" next to every risk and no test linked to any of them is paperwork. Link each risk to a requirement and to tests that name it, and fail the build when one is missing.
+- **Tests that name a risk but prove nothing.** The opposite failure: every risk has a test, and the tests assert what the code does. Measure whether the tests would catch a bug in that risk's code, as the lab's Risk Coverage does.
+- **The tier lives in a wiki.** A gate can't read a wiki page. Keep the tier in the repo, next to the code, in a file with owners.
+- **A tier the agent can edit freely.** If the same pull request can lower the tier and change the code, the gate is advice. Protect the file with code-owner review.
+
+## In the cloud / at scale
+
+- **A service catalog holds the tier.** With hundreds of services, the tier lives in a catalog entry per service, and the CI template reads it from there or from a file in each repo. One source of truth either way.
+- **One gate template, bars per tier.** A shared workflow reads the tier and picks the stages and thresholds. Teams don't copy and tune YAML by hand.
+- **Tier per change.** In a monorepo, choose the bar from the tier of the files a pull request touches. The lab lists this as "Later" in its ROADMAP.
+- **Tiers drive more than tests.** The same label sets on-call coverage, support hours and recovery plans [8], and reliability targets [7]. Keep one tier per service for all of them, so QA and SRE don't argue from two different lists.
+- **Audit the tiers.** Report how many services sit in each tier, and when each was last reviewed. A growing Tier 1 share is the first sign of the "everything is Tier 1" pitfall.
+
+## Remember
+
+- Risk level comes from likelihood and impact. Test effort follows the risk level.
+- Product risks are what testing reduces. Project risks need other answers.
+- A tier is the impact class of a service. It is a business decision, owned by the people who own the quality standard.
+- The tier lives in the repo and the gate reads it: strict bars for Tier 1, light bars for low tiers so the gate stays fast.
+- Every risk links to a requirement and to a test that names it, and the test must be able to fail.
+- Tell the agent the tier and the risks. Never let it lower the tier.
+- Revisit tiers. Code that changes tier gets the new bar from its next pull request.
+
+## Sources
+
+All fetched and checked on 2026-12-11.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Risk, likelihood, impact and risk level; product and project risk; risk-based testing; risk register; mitigations by testing (sections 1.4.3 and 5.2) |
+| 2 | [OWASP Risk Rating Methodology](https://community.owasp.org/OWASP_Risk_Rating_Methodology) | "Risk = Likelihood * Impact"; business impact matters more |
+| 3 | [NIST SP 800-30 Rev. 1, Guide for Conducting Risk Assessments](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-30r1.pdf) | Risk as a function of likelihood and impact |
+| 4 | [IEEE SA, IEEE/ISO/IEC 29119-2 catalogue page](https://standards.ieee.org/ieee/29119-2/7498/) | The 2013 edition of Part 2 follows a risk-based approach; risk-based testing is covered in Parts 1 and 2 |
+| 5 | [Felderer and Schieferdecker, A taxonomy of risk-based testing](https://arxiv.org/abs/1912.11519) | 29119 treats risks as an integral part of test planning |
+| 6 | [Azure Well-Architected, Identifying and rating flows (RE:02)](https://learn.microsoft.com/en-us/azure/well-architected/reliability/identify-flows) | Criticality scale from business requirements; high and low examples; process owners; review criticality periodically |
+| 7 | [Azure Well-Architected, Optimize workload design using flows](https://learn.microsoft.com/en-us/azure/well-architected/design-guides/optimize-workload-using-flows) | Higher criticality needs stricter reliability targets; process owner's authority |
+| 8 | [PagerDuty Ops Guides, Service Ownership Functions](https://docs.pagerduty.com/ops-guides/service-ownership/service-ownership-functions) | Tiers defined with product owners and engineering leadership; Tier 1 strictest; Tier 2 weekday support; on-call and recovery plans |
+| 9 | [Google, Site Reliability Engineering, Embracing Risk](https://sre.google/sre-book/embracing-risk/) | Reliable enough, but no more; each step costs more; product management defines the SLO |
+| 10 | [NIST FIPS 199, Standards for Security Categorization](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.199.pdf) | The high water mark: a system takes the highest impact level of the information it holds |
+
+Related guides on this site: [Mutation testing](/guides/mutation-testing) and [AGENTS.md vs hooks](/guides/agents-md-vs-hooks).
+
+<LabLinks labs={frontmatter.labs} />
