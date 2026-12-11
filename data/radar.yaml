@@ -25,4 +25,4 @@
   area: static-analysis
   what: Static analysis with its own quality gates; the built-in "Sonar way for agentic AI" gate is meant for code written by agents.
   why: One place for bugs, security issues, duplication and dependency risks on new code, shown on the pull request. Its coverage condition only proves the tests ran the code, so pair it with mutation testing.
-  pages: []
+  pages: [guides/sonarqube-quality-gates]

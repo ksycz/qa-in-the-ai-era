@@ -26,11 +26,13 @@ test('the Quality gates tab is current on gate pages and test types', async ({ p
   }
 });
 
-test('quality gates page shows SonarQube as a ready-made gate', async ({ page }) => {
+test('quality gates page links to SonarQube as a ready-made gate', async ({ page }) => {
   await page.goto('/quality-gates');
-  await expect(page.getByRole('heading', { level: 2, name: 'Ready-made gates' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 3, name: 'SonarQube' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Quality gate for agentic AI' })).toHaveAttribute('href', /docs\.sonarsource\.com/);
+  const ready = page.getByRole('list', { name: 'Ready-made gates' });
+  await ready.getByRole('link', { name: 'SonarQube quality gates' }).click();
+  await expect(page).toHaveURL(/\/guides\/sonarqube-quality-gates\/?$/);
+  await expect(page.getByRole('link', { name: 'Quality gate for agentic AI' }).first()).toHaveAttribute('href', /docs\.sonarsource\.com/);
+  await expect(page.locator('table tr', { hasText: 'Coverage' }).first()).toContainText('80%');
   await page.goto('/radar');
   await expect(page.getByRole('heading', { level: 2, name: /SonarQube/ })).toContainText('Static analysis');
 });

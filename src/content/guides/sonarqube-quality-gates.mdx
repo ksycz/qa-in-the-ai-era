@@ -1,0 +1,78 @@
+---
+title: SonarQube quality gates
+description: A ready-made gate for static analysis, security and duplication, including one built for agent-written code. What it proves, and what it does not.
+section: quality-gates
+order: 5
+tldr: A SonarQube quality gate is a set of conditions every analysis must meet, and it can block a pull request. Its built-in gate for agentic AI covers bugs, security, duplication and dependency risks well. Its coverage condition only shows which lines ran, so keep mutation testing next to it.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [sonarqube, static analysis, quality gates, code coverage]
+status: draft
+---
+
+## Why it matters
+
+The golden path builds every check itself: a script for the PR size, a script for new packages, a mutation run for test strength. Most teams don't start there. They start with a platform that already has rules for thousands of bug and security patterns, and turn on its gate.
+
+SonarQube is the common choice. It is worth knowing what its gate proves, so a green SonarQube badge is not read as "the tests are good".
+
+## How it works
+
+A SonarQube **quality gate** is a set of conditions the code is measured against at every analysis. It answers one question: is the project ready for release? ([Understanding quality gates](https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates/introduction-to-quality-gates))
+
+- **It focuses on new code.** The built-in gates hold the bar for what changes, instead of asking the team to fix all old code first.
+- **It shows on the pull request.** The gate status is added to the PR as a decoration, and it can block the merge when the gate fails.
+- **Two gates are built in.** *Sonar way* is the default. *Sonar way for agentic AI* is recommended for agent-centric development.
+
+### The gate for agent-written code
+
+*Sonar way for agentic AI* sets six conditions on new code ([Quality gate for agentic AI](https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/ai-code-assurance/quality-gate-for-agentic-ai)):
+
+| Condition | Bar on new code |
+|---|---|
+| Reliability | No new issues of low severity or above |
+| Security | No new issues of low severity or above |
+| Maintainability | No new issues of medium severity or above |
+| Dependency risks | No new risks of low severity or above |
+| Coverage | At least 80% |
+| Duplication | At most 3% |
+
+The dependency risk condition is part of SonarQube Advanced Security, a separate subscription. Without it, the gate skips that condition.
+
+### Where coverage comes from
+
+SonarQube does not run your tests. Your test tool writes a coverage report, and the scanner imports it during analysis ([test coverage overview](https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/test-coverage/overview)). So the coverage number is only as good as the tests that produced it.
+
+## What changes with AI
+
+- **More code, faster.** Agents write more lines per day than a reviewer can read. A gate that checks every analysis catches the patterns nobody had time to look for.
+- **Duplication grows.** Agents copy code that already works. A duplication limit on new code makes that visible.
+- **Coverage is easy to fake.** An agent that writes both the code and the tests can reach 80% with tests that only mirror the code. Coverage records that a line ran, not that a test would fail if the line were wrong.
+- **One status for the whole team.** The same gate applies whoever, or whatever, wrote the change.
+
+## What it covers, and what it does not
+
+| It covers well | It does not prove |
+|---|---|
+| Likely bugs, security issues and code smells, across many languages | That the tests would catch a wrong result |
+| Duplication on new code | That the code does what the requirement says |
+| Dependency risks, with Advanced Security | That a new package exists for a good reason, or is not a made-up name |
+| One dashboard and one PR status | That the change is small enough to review |
+
+## Next to the golden path
+
+The golden path splits the same jobs across stages: lint and types in Stage 1, a mutation score on changed code in Stage 2. If your team runs SonarQube:
+
+- run it next to Stage 1, on every pull request that changes code;
+- keep [mutation testing](/guides/mutation-testing) as the check on test strength, because coverage can't do that job;
+- keep the PR checks the platform does not do: PR size, tests removed or skipped, and new packages named with a reason.
+
+## Sources
+
+All fetched and checked on 2026-12-11.
+
+| Source | What it supports |
+|---|---|
+| [Understanding quality gates](https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates/introduction-to-quality-gates) | What a quality gate is; focus on new code; the two built-in gates; PR decoration that can block a merge |
+| [Quality gate for agentic AI](https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/ai-code-assurance/quality-gate-for-agentic-ai) | The six conditions; dependency risks need Advanced Security |
+| [Test coverage overview](https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/test-coverage/overview) | Coverage is imported from reports your test tools produce |
