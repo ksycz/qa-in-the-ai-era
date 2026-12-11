@@ -11,6 +11,7 @@ export const NAV: readonly NavItem[] = [
   { label: 'News', href: '/news', tag: 'AI + QA', ariaLabel: 'News on AI and QA' },
   { label: 'Guides', href: '/guides' },
   { label: 'Test types', href: '/test-types' },
+  { label: 'SRE for QA', href: '/sre' },
   { label: 'Tools radar', href: '/radar' },
 ];
 

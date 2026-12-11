@@ -9,11 +9,11 @@ test('footer discloses AI assistance and licenses', async ({ page }) => {
   await expect(footer).toContainText('Content licensed CC BY 4.0, code licensed MIT. Source on GitHub.');
 });
 
-test('nav has four sections, news first', async ({ page }) => {
+test('nav has five sections, news first', async ({ page }) => {
   await page.goto('/');
   const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
   await expect(links).toHaveText([
-    /^News\s*AI \+ QA$/, 'Guides', 'Test types', 'Tools radar',
+    /^News\s*AI \+ QA$/, 'Guides', 'Test types', 'SRE for QA', 'Tools radar',
   ]);
   await expect(links.first()).toHaveAccessibleName('News on AI and QA');
 });
