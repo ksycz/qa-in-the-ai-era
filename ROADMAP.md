@@ -33,6 +33,19 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - AI challenges in testing: one overview page linking the gate pages, once most of them exist
 
 ## Later
+- Reviewing an agent's pull request: a checklist for the person who approves it, covering what to read first, how to use provenance, and the red flags
+- Flaky tests in the AI era: agents "fix" flaky tests with retries and sleeps; how to spot that and what to do instead
+- Test data management: synthetic data, fixtures, and keeping real data out of tests
+- Testing the AI features you ship: prompt and eval testing, with the prompt-testing lab
+- Accessibility testing in the gate: automated checks in CI, and what automation misses
+- Dependency updates: Renovate and Dependabot, cooldowns and grouping
+- Security testing basics for testers: what static analysis, dynamic testing and dependency scanning each catch
+- Feature flags as a test concern: flag combinations, cleanup, and testing in production
+- Measuring QA without vanity metrics: escaped defects, change failure rate, time to restore, and why test counts mislead
+- Postmortems for testers: turning an incident into a new test and a change to the Definition of tested
+- Onboarding a team to agent-written code: the rules, the first week, and what to watch
+- A glossary: short definitions with links to the pages that use each term
+- Learning paths: suggested reading orders, such as "new QA lead" or "first agent in the team"
 - A shorter address: qawhenaicodes.pages.dev
 - A writer guide in the repo, so every research writer follows the same rules for sources and examples
 - Leaner CI: run only the checks a change needs, so a text-only edit does not wait for the full suite
