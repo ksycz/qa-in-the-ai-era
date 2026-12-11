@@ -47,7 +47,8 @@ export const testTypeSchema = z.object({
   whenYes: z.array(z.string()).min(1),
   whenNo: z.array(z.string()).min(1),
   tools: z.object({ primary: toolRefSchema, alternatives: z.array(toolRefSchema).default([]) }),
-  ai: z.string().min(1),
+  /** "What changes with AI": 2 to 4 short points, shown near the top of the page. */
+  ai: z.array(z.string().min(1)).min(2).max(4),
   ...authored,
 });
 

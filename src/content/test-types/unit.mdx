@@ -17,7 +17,10 @@ tools:
     - { name: Jest }
     - { name: node:test }
     - { name: fast-check (random inputs), radar: fast-check }
-ai: Agents produce unit tests quickly, but they often take the expected value from running the code instead of from the requirement. Keep the requirement next to the test, name the requirement in the test, and let the mutation gate check that the tests catch bugs.
+ai:
+  - Agents write unit tests fast, but often take the expected value from running the code instead of from the requirement.
+  - Keep the requirement next to the test and name it in the test, so the expected values come from the rule.
+  - Let the mutation gate check that the tests catch bugs, not only that they pass.
 author: Katarzyna Vaňous
 reviewed: 2026-12-11
 tags: [unit testing, vitest]

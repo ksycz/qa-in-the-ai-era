@@ -17,7 +17,10 @@ tools:
     - { name: PIT (Java) }
     - { name: mutmut (Python) }
     - { name: Infection (PHP) }
-ai: Agents write tests that mirror their own code, so coverage reaches 100% while the tests check nothing new. The mutation score on changed code is the gate that tells real tests from mirrors.
+ai:
+  - Agents write tests that mirror their own code, so coverage reaches 100% while the tests check nothing new.
+  - The mutation score on changed code is the gate that tells real tests from mirrors.
+  - Surviving mutants give a reviewer of agent code a concrete line to look at.
 author: Katarzyna Vaňous
 reviewed: 2026-12-11
 tags: [mutation testing, stryker]

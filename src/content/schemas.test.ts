@@ -31,7 +31,7 @@ describe('guideSchema', () => {
 describe('testTypeSchema', () => {
   it('requires a question and tools', () => {
     const tt = {
-      title: 'Unit', description: 'd', layer: 'unit', what: 'Tests one unit.', ai: 'Agents write many.', question: 'Does the logic work?',
+      title: 'Unit', description: 'd', layer: 'unit', what: 'Tests one unit.', ai: ['Agents write many.', 'Check the expected values.'], question: 'Does the logic work?',
       whenYes: ['pure logic'], whenNo: ['UI layout'],
       tools: { primary: { name: 'Vitest', radar: 'vitest' }, alternatives: [{ name: 'Jest' }] },
       author: 'K', reviewed: '2026-12-11', tags: [], labs: [], status: 'draft',
@@ -39,6 +39,16 @@ describe('testTypeSchema', () => {
     expect(testTypeSchema.safeParse(tt).success).toBe(true);
     const { question: _q, ...noQ } = tt;
     expect(testTypeSchema.safeParse(noQ).success).toBe(false);
+  });
+  it('needs 2 to 4 points on what changes with AI', () => {
+    const tt = {
+      title: 'Unit', description: 'd', layer: 'unit', what: 'w', question: 'q', whenYes: ['y'], whenNo: ['n'],
+      tools: { primary: { name: 'Vitest' } }, author: 'K', reviewed: '2026-12-11', status: 'draft',
+    };
+    expect(testTypeSchema.safeParse({ ...tt, ai: 'One paragraph.' }).success).toBe(false);
+    expect(testTypeSchema.safeParse({ ...tt, ai: ['Only one.'] }).success).toBe(false);
+    expect(testTypeSchema.safeParse({ ...tt, ai: ['a', 'b', 'c', 'd', 'e'] }).success).toBe(false);
+    expect(testTypeSchema.safeParse({ ...tt, ai: ['a', 'b'] }).success).toBe(true);
   });
 });
 
