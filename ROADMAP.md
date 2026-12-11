@@ -45,6 +45,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Postmortems for testers: turning an incident into a new test and a change to the Definition of tested
 - Onboarding a team to agent-written code: the rules, the first week, and what to watch
 - A glossary: short definitions with links to the pages that use each term
+- Useful agent skills for QA: what skills are (packaged instructions an agent loads when a task needs them), skills worth having in a QA workflow (test-driven development, systematic debugging, verification before saying "done", code and test review), how to write your own QA skill, and the risks of installing other people's skills
 - Learning paths: suggested reading orders, such as "new QA lead" or "first agent in the team"
 - A shorter address: qawhenaicodes.pages.dev
 - A writer guide in the repo, so every research writer follows the same rules for sources and examples
