@@ -9,29 +9,28 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Quality gates tab: the golden path gate stages, a page per gate check, and the test type catalog
 - Test types split into functional and non-functional, each showing its place in the test pyramid and in the gate
 - News pipeline built: daily search, AI summaries, one rolling pull request for review, duplicate links skipped
+- Sub-navigation in every tab, so the sections are visible without scrolling
+- Gate check pages published: AGENTS.md vs hooks, Pull request size, New packages and slopsquatting, Secrets and customer data, plus SonarQube quality gates as a ready-made gate
+- Regression test type published
+- Risk-based testing and service tiers, and How to set up a quality gate in GitHub Actions: published
+- Lab drift check: before a lab's pinned commit is bumped, it lists every code excerpt whose lines moved or changed
+- Draft preview: the real site with draft pages shown, to see them in the final design before publishing
 
 ## Next
-- Risk-based testing and service tiers: how to rate risk, assign tiers, and set stricter gate bars for higher tiers (first in line; research writer started)
-- Gate check pages, drafted by research writers with cited sources: AGENTS.md vs hooks, Pull request size, New packages and slopsquatting, Secrets and customer data, then No tests removed or skipped and No real payment data
-- Audits tab, for testers who audit or are audited: ISO/IEC 27001 (information security), ISO 9001 (quality management) and ISO/IEC 42001 (AI management systems). What each standard asks for, what evidence an auditor looks for, and how a team's tests, gates and logs can serve as that evidence. Worked example: the ai-provenance-action lab, which records which changes were AI-assisted, checks them against a policy and keeps a versioned report as audit evidence
-- How to set up a quality gate in GitHub Actions: stages as jobs, one required check that sums them up, branch rules, skipping what a change doesn't need, and keeping it fast
-- Playwright MCP: letting an agent drive a real browser, what it is good for in testing, and its risks
-- Test theory tab: test analysis, test strategy, and a good bug report template
+- Definition of tested: what must be true before a change counts as tested, which items a gate checks and which a person checks, and why quality does not end with the release (research writer started)
+- Release and branching strategies for testers: Gitflow, GitHub flow, trunk-based development, semantic versioning, versioning by commit SHA, release trains, feature flags and progressive delivery (research writer started)
+- The last two gate check pages: No tests removed or skipped, and No real payment data
 - Linters: why they matter more when agents write the code, and what else belongs in Stage 1 (formatting, unused code and dependencies, known-vulnerable dependencies, static security analysis, architecture rules)
 - A guard for the agent: the golden path's command guard hook, its rules, its two-sided tests and the mutation run on it
-- Sub-navigation in every tab, so the sections are visible without scrolling
-- AI challenges in testing: slopsquatting, big pull requests and the other risks that come with agent-written code
-- Page ideas from the news: once a week an agent reads the approved news and the existing pages and suggests two or three new pages, each with a reason and sources, in one GitHub issue. It suggests only; a person decides
-- Regression test type: reviewed and published
+- Test theory tab: test analysis, test strategy, and a good bug report template
+- Audits tab, for testers who audit or are audited: ISO/IEC 27001 (information security), ISO 9001 (quality management) and ISO/IEC 42001 (AI management systems). What each standard asks for, what evidence an auditor looks for, and how a team's tests, gates and logs can serve as that evidence. Worked example: the ai-provenance-action lab, which records which changes were AI-assisted, checks them against a policy and keeps a versioned report as audit evidence
+- Playwright MCP: letting an agent drive a real browser, what it is good for in testing, and its risks
+- The golden path's own checks on this site's repo: a secrets scan, the new-packages check, the command guard for coding agents, and the pull request size warning
 - News pipeline: first live run, once the API keys are added
-- More test types: property-based, contract, integration, end to end and synthetic checks
+- Page ideas from the news: once a week an agent reads the approved news and the existing pages and suggests two or three new pages, each with a reason and sources, in one GitHub issue. It suggests only; a person decides
 - SRE for QA: a page per metric (SLIs, SLOs, error budgets and more) and a page about tooling
-- The other v1 guides: The Golden Path, Quality metrics & dashboard, The AI-assisted workflow, Reviewing AI-written tests, Pitfalls of AI in testing, Building a QA agent, The test pyramid in the AI era, The QA lead playbook, SRE for QA, Testing money and transactions
-- The rest of the test-type catalog (19 types), each with code and tools
-- The tools radar, filled in
-- News pipeline: daily search, AI summaries, one rolling pull request for review
-- Contract testing guide with its own two-service lab
-- The remaining guides in AI-assisted testing, Testing agents, Quality gates and Foundations
+- The rest of the content: the remaining test types (property-based, contract, integration, end to end, synthetic checks and the rest of the 19), the other v1 guides (The Golden Path, Quality metrics & dashboard, The AI-assisted workflow, Reviewing AI-written tests, The test pyramid in the AI era, The QA lead playbook, Testing money and transactions, Building a QA agent), a contract testing guide with its own two-service lab, and the tools radar filled in
+- AI challenges in testing: one overview page linking the gate pages, once most of them exist
 
 ## Later
 - A shorter address: qawhenaicodes.pages.dev
