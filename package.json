@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run e2e"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run e2e",
+    "check:labs": "node scripts/check-labs.ts"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
