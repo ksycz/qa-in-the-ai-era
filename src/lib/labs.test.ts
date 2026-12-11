@@ -6,7 +6,7 @@ import {
   parseLines, extractLines, rawUrl, blobUrl, loadLabFile, LabLineRangeError, LabFetchError,
 } from './labs';
 
-const lab = { id: 'quality-golden-path', repo: 'https://github.com/ksycz/quality-golden-path', commit: 'a'.repeat(40), description: '' };
+const lab = { id: 'quality-golden-path', repo: 'https://github.com/ksycz/quality-golden-path', commit: 'a'.repeat(40), description: '', listed: true };
 
 describe('parseLines', () => {
   it('parses a range', () => expect(parseLines('10-24')).toEqual({ start: 10, end: 24 }));
