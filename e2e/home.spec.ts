@@ -3,8 +3,10 @@ import { test, expect } from '@playwright/test';
 test('home hero reads as a diff', async ({ page }) => {
   await page.goto('/');
   const h1 = page.getByRole('heading', { level: 1 });
-  await expect(h1.locator('del')).toHaveText('checked by hand');
-  await expect(h1.locator('ins')).toHaveText('proven by gates');
+  await expect(h1).toContainText(/^Tests that/);
+  await expect(h1.locator('del')).toHaveText('pass');
+  await expect(h1.locator('ins')).toHaveText('catch bugs');
+  await expect(h1).toContainText(/, when AI writes the code\.$/);
   await expect(page.locator('.status-line')).toContainText(/✓ \d+ guides?\b/);
 });
 
