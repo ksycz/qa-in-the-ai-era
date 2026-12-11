@@ -92,11 +92,11 @@ Put each stage in its own job. Use `needs` for real order ("mutation testing onl
 
 Stage 2 needs `changes` and `fast`, and only runs for code changes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="139-145" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="143-149" mark="6-7" />
 
 Stage 3 needs the same two jobs, so it runs beside Stage 2, not after it:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="164-170" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="168-174" mark="6-7" />
 
 In the lab, Stages 2, 3 and 4 all have `needs: [changes, fast]` (lines 144, 169, 193). The README says a full run takes about a minute.
 
@@ -106,11 +106,11 @@ The PR checks job has no `needs` (lines 52-58), so it runs in parallel with `cha
 
 The summary job needs every other job, runs even when one of them failed, and turns their results into one answer. `needs` lists all six jobs. `if: always()` makes it run when a stage failed, so it can report the failure instead of being skipped:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="224-231" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="228-235" mark="6-7" />
 
 Failed or cancelled fails the gate. Skipped passes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="272-279" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="276-283" />
 
 Three details worth copying:
 
@@ -158,7 +158,7 @@ The safer pattern: the workflow always runs. A first job looks at the changed fi
 
 The `changes` job fetches full history and runs `scripts/changes.mjs` against the base branch:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="35-50" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="36-51" />
 
 Docs-only means every changed file is documentation. Files that are policy (`requirements/`, `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.github/`) always count as code. No changed files at all also runs every gate, to be safe:
 
@@ -183,11 +183,11 @@ The PR checks job has no such `if`, so it runs on every PR, docs included (comme
 
 **Cancel superseded runs.** A new push to the same branch cancels the old run [1][10]. The group is per ref, so each PR has its own group, and a push to `main` doesn't cancel a PR run:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="29-32" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="30-33" />
 
 **Cache dependencies.** `actions/setup-node` with `cache: npm` creates and restores the npm cache for you [11]:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="116-120" mark="2" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="122-126" mark="2" />
 
 One detail from GitHub's caching reference: a cache created by a `pull_request` run is scoped to that PR's merge ref, and other PRs can't restore it. PR runs can restore caches from the base branch [11]. Running the gate on `push` to `main` too, as the lab does, keeps a fresh cache on `main` for every PR to start from. Caches not used for 7 days are removed [11].
 
@@ -214,11 +214,11 @@ jobs:
 
 **Least-privilege token.** Set the default `GITHUB_TOKEN` permission to read-only for contents and raise it only per job, where needed [7][12]. If you set any permission, every one you don't list becomes `none` [1]. No job in the lab's gate needs to write:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="20-22" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="21-23" />
 
 **Lock or pin actions.** GitHub's secure-use reference now calls a workflow dependency lockfile the strongest protection: it records the exact commit of every action, including the actions those actions use [7][13]. For repositories that can't adopt a lockfile, pin each action to a full-length commit SHA [7]. A tag can be moved if the action's repository is compromised; a SHA can't [7][13]. The lab pins every action in its workflows to a full SHA, with the version as a comment. **No lockfile in the lab** at the pinned commit.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="114-117" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="120-123" />
 
 **Use `pull_request`, not `pull_request_target`, for a gate that runs the PR's code.** `pull_request_target` runs in the context of the base repository's default branch, can have write access and secrets, and GitHub says to avoid it "if you need to build or run code from the pull request" [6][7]. On `pull_request` from a fork, secrets other than `GITHUB_TOKEN` are not passed, and the token is read-only [6]. The lab uses `pull_request` (lines 12-18).
 
@@ -256,7 +256,7 @@ Each stage also writes its own section, with an `if: always()` step so it report
 
 **Artifacts for failed test reports.** Upload the report only when a step failed, and keep it for a limited time with `retention-days` [17]. On failure, the lab keeps the Playwright HTML report and traces for 14 days:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="208-218" mark="4,11" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="212-222" mark="4,11" />
 
 ## Common traps
 

@@ -136,15 +136,15 @@ Before calling npm, the script checks each name against npm's own naming rule, s
 
 The step in CI, with the description passed as an environment variable and never pasted into the script:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="91-97" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="97-103" />
 
 Every job that needs packages installs exactly the lockfile, without install scripts. The same step is at lines 152-153, 177-178 and 201-202:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="118-120" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="124-126" />
 
 The rule the agent reads, in `AGENTS.md`:
 
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="31-31" />
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="38-38" />
 
 Every direct dependency in `package.json` has an exact version, with no `^` or `~`, and `package-lock.json` is committed. Only the two `overrides` use ranges:
 

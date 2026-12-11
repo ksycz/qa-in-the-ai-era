@@ -198,11 +198,11 @@ What the owner learned running it, including the limit of any guard that reads t
 
 At this commit, secrets and unknown packages are not caught by a hook. They are caught before merge, by the PR checks job (named "Cheap checks" at this commit): new packages must exist on npm and be named in the PR, and gitleaks scans for secrets. Stage 1 also fails on real card numbers and IBANs.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="91-102" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="97-108" />
 
 One required check, `gate · can this PR merge?`, sums up all stages:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="224-229" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="228-233" />
 
 The repo keeps a copy of the team ruleset that makes the gate required and asks for a code owner's review. The file itself enforces nothing; GitHub does. Its comment says the live demo uses no required approvals, because one account cannot approve its own PR.
 
