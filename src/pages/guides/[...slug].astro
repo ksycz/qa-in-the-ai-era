@@ -2,11 +2,13 @@
 import { render } from 'astro:content';
 import GuideLayout from '../../layouts/GuideLayout.astro';
 import { getGuides } from '../../lib/content';
+import { articleToc } from '../../lib/toc';
 
 export async function getStaticPaths() {
   return (await getGuides()).map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
 }
 const { entry } = Astro.props;
-const { Content } = await render(entry);
+const { Content, headings } = await render(entry);
+const toc = articleToc(headings, entry.body ?? '', (entry.data.labs ?? []).length > 0);
 ---
-<GuideLayout entry={entry}><Content /></GuideLayout>
+<GuideLayout entry={entry} toc={toc}><Content /></GuideLayout>

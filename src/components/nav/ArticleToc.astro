@@ -1,0 +1,56 @@
+---
+// "On this page" for a long article. Wide screens: a list in the side panel that stays on screen.
+// Phones: a folded list at the top of the article. Both mark the section you are reading.
+interface Props { items: { id: string; text: string }[]; variant: 'side' | 'top'; }
+const { items, variant } = Astro.props;
+---
+{items.length >= 3 && (
+  variant === 'side' ? (
+    <nav class="toc side" aria-label="On this page" data-article-toc>
+      <p class="head">On this page</p>
+      <ul>{items.map((i) => <li><a href={`#${i.id}`}>{i.text}</a></li>)}</ul>
+    </nav>
+  ) : (
+    <details class="toc top">
+      <summary>On this page</summary>
+      <nav aria-label="On this page" data-article-toc>
+        <ul>{items.map((i) => <li><a href={`#${i.id}`}>{i.text}</a></li>)}</ul>
+      </nav>
+    </details>
+  )
+)}
+<script>
+  function setup(nav: HTMLElement) {
+    const links = [...nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')];
+    const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+    let queued = false;
+    const update = () => {
+      queued = false;
+      const line = 120;
+      let current = -1;
+      targets.forEach((t, i) => { if (t && t.getBoundingClientRect().top <= line) current = i; });
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = targets.length - 1;
+      links.forEach((a, i) => (i === current ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+    };
+    const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
+    addEventListener('scroll', queue, { passive: true });
+    addEventListener('resize', queue);
+    update();
+  }
+  document.querySelectorAll<HTMLElement>('[data-article-toc]').forEach(setup);
+</script>
+<style>
+  .toc ul { list-style: none; padding: 0; margin: 0; }
+  .toc a { color: var(--muted); text-decoration: none; display: block; line-height: 1.35; padding: 4px 0 4px 10px; border-left: 2px solid var(--line); }
+  .toc a:hover { color: var(--txt); }
+  .toc a[aria-current='true'] { color: var(--txt); border-left-color: var(--info); }
+  .side { font-size: 0.82rem; margin-top: 28px; }
+  .side .head { font: 600 0.7rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
+  .top { display: none; margin: 18px 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 0.9rem; }
+  .top summary { cursor: pointer; padding: 10px 14px; font: 600 0.75rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .top nav { padding: 0 14px 12px; }
+  @media (max-width: 860px) {
+    .side { display: none; }
+    .top { display: block; }
+  }
+</style>
