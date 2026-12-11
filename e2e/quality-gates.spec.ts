@@ -13,7 +13,9 @@ test('the quality gates tab shows the gate, its check pages and the test types',
 
   const checks = page.getByRole('list', { name: 'Gate checks' }).getByRole('listitem');
   await expect(checks.filter({ hasText: 'Mutation testing' }).getByRole('link')).toHaveAttribute('href', '/guides/mutation-testing');
-  await expect(checks.filter({ hasText: 'Pull request size' })).toContainText('planned');
+  // The e2e build includes drafts, so the Pull request size guide replaces its planned entry.
+  await expect(checks.filter({ hasText: 'Pull request size' }).getByRole('link')).toHaveAttribute('href', '/guides/pull-request-size');
+  await expect(checks.filter({ hasText: 'New packages' })).toContainText('planned');
   await expect(page.getByRole('main').getByRole('link', { name: 'All test types' })).toHaveAttribute('href', '/test-types');
 });
 
