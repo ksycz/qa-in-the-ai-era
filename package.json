@@ -9,7 +9,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview --port 4321 --ignore-lock",
-    "typecheck": "astro check",
+    "typecheck": "astro check && tsc -p snippets",
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
