@@ -13,17 +13,33 @@ here=$(cd "$(dirname "$0")" && pwd)
 
 cd "$WORK/pending"
 git add src/content/news
+
+# The owner may have merged or closed the PR while this run was going. Then start a fresh branch
+# from main with just today's items, so they aren't pushed to a branch no PR uses.
+if [ -n "$OPEN" ] && ! git diff --cached --quiet; then
+  state=$(gh pr view "$OPEN" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+  if [ "$state" != "OPEN" ]; then
+    keep=$(mktemp -d)
+    git diff --cached --name-only --diff-filter=A -z | xargs -0 -I{} cp {} "$keep/"
+    git fetch -q origin main
+    git reset -q --hard origin/main
+    cp "$keep"/*.md src/content/news/
+    git add src/content/news
+    OPEN=
+  fi
+fi
+
 if ! git diff --cached --quiet; then
   count=$(git diff --cached --name-only --diff-filter=A | wc -l | tr -d ' ')
   git commit -q -m "news: $count new item(s) to review"
   if [ -n "$OPEN" ]; then
     git push -q "$PUSH_URL" HEAD:refs/heads/news/pending
-    gh pr comment "$OPEN" --repo "$GITHUB_REPOSITORY" --body-file "$WORK/report.md"
+    gh pr comment "$OPEN" --repo "$GITHUB_REPOSITORY" --body-file "$WORK/report.md" || echo "publish: couldn't add the report comment" >&2
   else
     git push -q --force "$PUSH_URL" HEAD:refs/heads/news/pending
     url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head news/pending \
       --title "News: items to review" --body-file "$here/PR_BODY.md")
-    gh pr comment "$url" --repo "$GITHUB_REPOSITORY" --body-file "$WORK/report.md"
+    gh pr comment "$url" --repo "$GITHUB_REPOSITORY" --body-file "$WORK/report.md" || echo "publish: couldn't add the report comment" >&2
   fi
 fi
 

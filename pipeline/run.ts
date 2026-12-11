@@ -20,15 +20,32 @@ export type PipelineDeps = {
   checkSource: (url: string) => Promise<NewsSourceCheck>;
 };
 
-/** failedSearches: queries whose search threw (all of them failing usually means a bad key). */
-export type PipelineResult = { items: NewsItem[]; seen: Seen; report: string; failedSearches: number };
+/**
+ * failedSearches: queries whose search threw. assessed / failedAssessments: candidates sent to the model, and how many
+ * of those got no usable answer. All of either failing usually means a bad key or model name.
+ */
+export type PipelineResult = {
+  items: NewsItem[];
+  seen: Seen;
+  report: string;
+  failedSearches: number;
+  assessed: number;
+  failedAssessments: number;
+};
 
 export const MIN_RELEVANCE = 4;
 export const MAX_ITEMS = 10;
 const WINDOW_DAYS = 7;
 const PARALLEL = 4;
+/** Spending cap: at most this many model calls per run. The rest wait for the next run. */
+export const MAX_ASSESS = 40;
 
-type Accepted = { item: NewsItem; key: string; reason: string };
+type Fresh = { c: Candidate; key: string; twins: string[] };
+
+/** Page-written text in a PR comment must not @mention anyone or embed images. */
+const defang = (t: string) => t.replace(/@/g, '@\u200b').replace(/!\[/g, '[');
+
+type Accepted = { item: NewsItem; entry: Fresh; reason: string };
 
 export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   const day = deps.now.toISOString().slice(0, 10);
@@ -36,10 +53,12 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   const seen: Seen = { ...deps.seen };
   const known = new Set([...Object.keys(seen), ...deps.existingUrls.map(normalizeUrl)]);
   const notes: string[] = [];
-  const remember = (key: string) => (seen[key] ??= day);
+  const remember = (e: Fresh) => {
+    for (const k of [e.key, ...e.twins]) seen[k] ??= day;
+  };
 
   // 1. Search, then drop what we've seen and duplicates within this run.
-  const fresh: { c: Candidate; key: string }[] = [];
+  const fresh: Fresh[] = [];
   let found = 0;
   let failedSearches = 0;
   for (const q of deps.queries) {
@@ -59,21 +78,25 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       } catch {
         continue;
       }
-      if (known.has(key) || fresh.some((f) => similarTitles(f.c.title, c.title))) continue;
+      if (known.has(key)) continue;
       known.add(key);
-      fresh.push({ c, key });
+      const twin = fresh.find((f) => similarTitles(f.c.title, c.title));
+      if (twin) twin.twins.push(key); // same story elsewhere: remembered together with it
+      else fresh.push({ c, key, twins: [] });
     }
   }
 
   // 2. Check each candidate: date, source, then the model.
   const accepted: Accepted[] = [];
-  const counts = { noDate: 0, sourceDown: 0, lowScore: 0, failed: 0 };
-  const check = async ({ c, key }: { c: Candidate; key: string }) => {
-    const date = c.publishedDate?.slice(0, 10);
+  const counts = { noDate: 0, sourceDown: 0, lowScore: 0, failed: 0, overCap: 0 };
+  let assessed = 0;
+  const check = async (e: Fresh) => {
+    const { c } = e;
+    const date = /^\d{4}-\d{2}-\d{2}/.exec(c.publishedDate ?? '')?.[0];
     const t = date ? Date.parse(date) : NaN;
     if (!date || Number.isNaN(t) || t > deps.now.getTime() || t < since.getTime() - 86_400_000) {
       counts.noDate++;
-      remember(key);
+      remember(e);
       return;
     }
     const src = await deps.checkSource(c.url);
@@ -82,6 +105,11 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       notes.push(`- Source didn't open, will retry: ${c.url} (${src.reason})`);
       return;
     }
+    if (assessed >= MAX_ASSESS) {
+      counts.overCap++;
+      return;
+    }
+    assessed++;
     let a: Assessment | null;
     try {
       a = await deps.assess(c);
@@ -96,11 +124,11 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     }
     if (a.relevance < MIN_RELEVANCE) {
       counts.lowScore++;
-      remember(key);
+      remember(e);
       return;
     }
     accepted.push({
-      key,
+      entry: e,
       reason: a.reason,
       item: { title: a.title, url: c.url, source: sourceLabel(c.url), date, category: a.category, score: a.relevance, summary: a.summary },
     });
@@ -112,9 +140,9 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
 
   // 3. Keep the best; the rest stay unseen so a later run can still pick them.
   const order = new Map(fresh.map((f, i) => [f.key, i]));
-  accepted.sort((a, b) => b.item.score - a.item.score || order.get(a.key)! - order.get(b.key)!);
+  accepted.sort((a, b) => b.item.score - a.item.score || order.get(a.entry.key)! - order.get(b.entry.key)!);
   const kept = accepted.slice(0, MAX_ITEMS);
-  for (const k of kept) remember(k.key);
+  for (const k of kept) remember(k.entry);
 
   const report = [
     kept.length ? `### ${kept.length} new item${kept.length === 1 ? '' : 's'}` : '### No new items',
@@ -122,9 +150,10 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     '',
     `Searched ${deps.queries.length} queries, ${found} results, ${fresh.length} new. ` +
       `No usable date: ${counts.noDate}. Source down: ${counts.sourceDown}. Below ${MIN_RELEVANCE}: ${counts.lowScore}. ` +
-      `Model gave no answer: ${counts.failed}. Over the limit of ${MAX_ITEMS}: ${accepted.length - kept.length}.`,
+      `Model gave no answer: ${counts.failed}. Left for the next run (over ${MAX_ASSESS} model calls): ${counts.overCap}. Over the limit of ${MAX_ITEMS}: ${accepted.length - kept.length}.`,
     ...(notes.length ? ['', ...notes] : []),
   ].join('\n');
+  const safeReport = defang(report);
 
-  return { items: kept.map((k) => k.item), seen, report, failedSearches };
+  return { items: kept.map((k) => k.item), seen, report: safeReport, failedSearches, assessed, failedAssessments: counts.failed };
 }

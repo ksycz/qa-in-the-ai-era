@@ -63,3 +63,7 @@ if (result.failedSearches === queries.length) {
   console.error('news: every search failed; check EXA_API_KEY');
   process.exit(1);
 }
+if (result.assessed > 0 && result.failedAssessments === result.assessed) {
+  console.error(`news: the model gave no answer for any of ${result.assessed} candidates; check ANTHROPIC_API_KEY and NEWS_MODEL`);
+  process.exit(1);
+}

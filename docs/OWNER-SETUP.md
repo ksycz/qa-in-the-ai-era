@@ -100,4 +100,4 @@ The `news` workflow runs every day at 6:00 UTC. Until these three secrets exist 
 
 **Expected cost:**
 - Exa: about $0.20 a day (12 searches plus the page text), within the free $10 a month.
-- Anthropic: about 1–2 cents per candidate, roughly $5–15 a month.
+- Anthropic: about 1–2 cents per candidate, at most 40 candidates a run, roughly $5–15 a month.

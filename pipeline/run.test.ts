@@ -134,4 +134,35 @@ describe('runPipeline', () => {
     expect(r.failedSearches).toBe(2);
     expect((await runPipeline(deps())).failedSearches).toBe(0);
   });
+
+  test('a near-duplicate URL is remembered with the story it duplicates, so it does not come back tomorrow', async () => {
+    const twin = cand(2, { title: 'Story number 1 about testing agents' });
+    const r = await runPipeline(deps({ search: async () => [cand(1), twin] }));
+    expect(Object.keys(r.seen).sort()).toEqual(['https://site1.example/post', 'https://site2.example/post']);
+  });
+
+  test('counts model failures, so a run where every assessment failed can be reported as broken', async () => {
+    const r = await runPipeline(deps({ search: async () => [cand(1), cand(2, { title: 'Other' })], assess: async () => { throw new Error('401'); } }));
+    expect(r.assessed).toBe(2);
+    expect(r.failedAssessments).toBe(2);
+  });
+
+  test('asks the model about at most 40 candidates per run; the rest stay unseen', async () => {
+    const many = Array.from({ length: 45 }, (_, i) => cand(i, { title: `Headline ${'q'.repeat(i + 1)}` }));
+    let calls = 0;
+    const r = await runPipeline(deps({ search: async () => many, assess: async () => (calls++, good(3)) }));
+    expect(calls).toBe(40);
+    expect(Object.keys(r.seen)).toHaveLength(40);
+  });
+
+  test('a date that is not a plain ISO date is treated as no date', async () => {
+    const r = await runPipeline(deps({ search: async () => [cand(1, { publishedDate: '../2026-12-09' }), cand(2, { title: 'Two', publishedDate: '2026/12/09' })] }));
+    expect(r.items).toEqual([]);
+  });
+
+  test('page-written text in the report cannot @mention people or embed images', async () => {
+    const r = await runPipeline(deps({ assess: async () => ({ ...good(), title: 'Hi @ksycz ![x](https://evil.example/p.png)', reason: 'cc @org/team' }) }));
+    expect(r.report).not.toMatch(/(^|[^\w])@\w/);
+    expect(r.report).not.toContain('![');
+  });
 });

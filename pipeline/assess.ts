@@ -32,12 +32,12 @@ Return:
 export async function assessWithClaude(c: Candidate, client: ParseClient, model = DEFAULT_MODEL): Promise<Assessment | null> {
   const res = await client.beta.messages.parse({
     model,
-    max_tokens: 16000,
+    max_tokens: 4000,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     system: SYSTEM,
     output_config: { effort: 'medium', format: betaZodOutputFormat(AssessmentSchema) },
-    messages: [{ role: 'user', content: `URL: ${c.url}\nTitle: ${c.title}\n\n<page>\n${c.text}\n</page>` }],
+    messages: [{ role: 'user', content: `URL: ${c.url}\nTitle: ${c.title}\n\n<page>\n${c.text.replace(/<\/?page>/gi, '')}\n</page>` }],
   });
   if (res.stop_reason === 'refusal') return null;
   const parsed = AssessmentSchema.safeParse(res.parsed_output);
