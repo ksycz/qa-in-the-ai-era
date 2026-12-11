@@ -13,6 +13,8 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 ## Next
 - Risk-based testing and service tiers: how to rate risk, assign tiers, and set stricter gate bars for higher tiers (first in line; research writer started)
 - Gate check pages, drafted by research writers with cited sources: AGENTS.md vs hooks, Pull request size, New packages and slopsquatting, Secrets and customer data, then No tests removed or skipped and No real payment data
+- Audits tab, for testers who audit or are audited: ISO/IEC 27001 (information security), ISO 9001 (quality management) and ISO/IEC 42001 (AI management systems). What each standard asks for, what evidence an auditor looks for, and how a team's tests, gates and logs can serve as that evidence
+- Playwright MCP: letting an agent drive a real browser, what it is good for in testing, and its risks
 - Test theory tab: test analysis, test strategy, and a good bug report template
 - Linters: why they matter more when agents write the code, and what else belongs in Stage 1 (formatting, unused code and dependencies, known-vulnerable dependencies, static security analysis, architecture rules)
 - A guard for the agent: the golden path's command guard hook, its rules, its two-sided tests and the mutation run on it
