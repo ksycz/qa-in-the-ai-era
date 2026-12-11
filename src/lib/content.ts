@@ -28,7 +28,11 @@ let integrity: Promise<void> | undefined;
 /** Fails the build when a radar id, lab id or radar page link points nowhere. Runs once per build. */
 export function assertContentIntegrity(): Promise<void> {
   integrity ??= (async () => {
-    const [guides, types, labs, radar] = await Promise.all([getGuides(), getTestTypes(), getCollection('labs'), getCollection('radar')]);
+    // Links are checked against every entry, drafts included: a link to a draft is not broken,
+    // it is hidden until the draft is published (see visiblePages()).
+    const [guides, types, labs, radar] = await Promise.all([
+      getCollection('guides'), getCollection('testTypes'), getCollection('labs'), getCollection('radar'),
+    ]);
     const known = new Set<string>([
       ...guides.map((g) => `guides/${g.id}`),
       ...types.map((t) => `test-types/${t.id}`),
@@ -47,4 +51,10 @@ export function assertContentIntegrity(): Promise<void> {
     assertLinksResolve(refs, known);
   })();
   return integrity;
+}
+
+/** Page slugs ("guides/x", "test-types/y") that are built in this build. */
+export async function visiblePages(): Promise<Set<string>> {
+  const [g, t] = await Promise.all([getGuides(), getTestTypes()]);
+  return new Set([...g.map((e) => `guides/${e.id}`), ...t.map((e) => `test-types/${e.id}`)]);
 }

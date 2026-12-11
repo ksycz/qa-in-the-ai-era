@@ -5,7 +5,7 @@ import SectionNav from '../components/nav/SectionNav.astro';
 import Breadcrumb from '../components/nav/Breadcrumb.astro';
 import Tldr from '../components/ui/Tldr.astro';
 import LabLinks from '../components/LabLinks.astro';
-import { getGuides } from '../lib/content';
+import { getGuides, SECTION_LABEL } from '../lib/content';
 import { readingMinutes, formatReviewed } from '../lib/links';
 
 interface Props { entry: CollectionEntry<'guides'>; }
@@ -16,7 +16,7 @@ const current = `/guides/${entry.id}`;
 ---
 <BaseLayout title={d.title} description={d.description}>
   <div class="container page">
-    <SectionNav label={d.section} current={current} items={siblings.map((g) => ({ title: g.data.title, href: `/guides/${g.id}` }))} />
+    <SectionNav label={SECTION_LABEL[d.section]} current={current} items={siblings.map((g) => ({ title: g.data.title, href: `/guides/${g.id}` }))} />
     <article data-pagefind-body>
       <Breadcrumb text={`guides / ${d.section} · ${readingMinutes(entry.body ?? '')} min`} />
       <h1>{d.title}</h1>

@@ -1,1 +1,21 @@
-[]
+- id: vitest
+  name: Vitest
+  ring: adopt
+  area: unit-integration
+  what: Fast test runner for TypeScript and JavaScript, compatible with the Jest API.
+  why: The default for unit and integration tests in TypeScript projects; native ESM and TypeScript, and Stryker runs it directly.
+  pages: [test-types/unit]
+- id: stryker
+  name: Stryker
+  ring: adopt
+  area: mutation
+  what: Mutation testing for JavaScript and TypeScript (Stryker.NET for C#).
+  why: The gate that tells real tests from tests that mirror the code; run it on changed code in pull requests.
+  pages: [guides/mutation-testing, test-types/mutation]
+- id: fast-check
+  name: fast-check
+  ring: adopt
+  area: property
+  what: Property-based testing for TypeScript; generates many random inputs and shrinks failures to the smallest case.
+  why: Finds the boundary and rounding cases that example tests and agents miss, especially around money.
+  pages: [test-types/unit]

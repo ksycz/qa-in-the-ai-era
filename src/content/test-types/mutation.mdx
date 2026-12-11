@@ -1,0 +1,34 @@
+---
+title: Mutation
+description: Tests your tests by planting small bugs and checking that a test notices each one.
+layer: meta
+what: A tool changes the code in small ways (a mutant), such as < into <= or true into false, and runs your tests against each change. A mutant that no test notices shows a line your tests don't really check. The score is killed mutants divided by all mutants.
+question: Would my tests notice if this line were wrong?
+whenYes:
+  - Code where money moves, identity is checked or access is decided
+  - Any change written by an agent, together with its tests
+  - Deciding which tests to delete (no unique mutant killed)
+whenNo:
+  - Code with no logic, such as wiring or generated code
+  - The whole codebase on every push (run it nightly instead)
+tools:
+  primary: { name: Stryker, radar: stryker }
+  alternatives:
+    - { name: PIT (Java) }
+    - { name: mutmut (Python) }
+    - { name: Infection (PHP) }
+ai: Agents write tests that mirror their own code, so coverage reaches 100% while the tests check nothing new. The mutation score on changed code is the gate that tells real tests from mirrors.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [mutation testing, stryker]
+labs:
+  - lab: quality-golden-path
+    label: PR 9 · mutation gate in CI
+    pr: 9
+status: draft
+---
+import LocalSnippet from '../../components/code/LocalSnippet.astro';
+
+<LocalSnippet path="mutation/stryker.config.mjs" lang="js" title="stryker.config.mjs" />
+
+Run it with `npx stryker run`. Read the [mutation testing guide](/guides/mutation-testing) for the full story of the €2,000 bug.

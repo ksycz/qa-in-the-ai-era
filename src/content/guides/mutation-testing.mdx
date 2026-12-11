@@ -1,0 +1,108 @@
+---
+title: Mutation testing
+description: Why 100% coverage and an all-green run can still ship a money bug, and the gate that catches it.
+section: quality-gates
+order: 1
+tldr: Coverage asks whether a line ran. Mutation testing asks whether a test would notice if the line were wrong. When agents write both the code and the tests, that is the question that matters.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [mutation testing, quality gates, stryker, vitest]
+labs:
+  - lab: quality-golden-path
+    label: PR 9 · the red gate on an all-green PR
+    pr: 9
+  - lab: quality-golden-path
+    label: PR 25 · what a green mutation run looks like
+    pr: 25
+  - lab: quality-golden-path
+    label: stryker.config.mjs · the bar comes from quality.yml
+    path: stryker.config.mjs
+status: draft
+---
+import StepFlow from '../../components/ui/StepFlow.astro';
+import MutantGrid from '../../components/viz/MutantGrid.astro';
+import GateBar from '../../components/ui/GateBar.astro';
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LocalSnippet from '../../components/code/LocalSnippet.astro';
+
+## Why it matters
+
+A coding agent was asked for one rule: *a single transfer may be at most €2,000.00*. It wrote `<` where the rule needs `<=`, then wrote tests that check what its own code does. Every test passed. Every new line ran. Coverage was 100%.
+
+A customer sending exactly €2,000.00 would still be rejected.
+
+Coverage can't see this. It only records that a line ran, not that any test would fail if the line were wrong. When agents write the code *and* the tests, tests that mirror the code are the normal case, not the exception. A test written from the code can only confirm what the code already does.
+
+## How it works
+
+<StepFlow steps={[
+  { title: '1 · Plant a bug', text: 'A tool such as Stryker changes one small thing in the code, such as < into <=. Each change is a mutant.' },
+  { title: '2 · Run the tests', text: 'If a test fails, the mutant is killed. If every test still passes, it survived: no test checks that line.' },
+  { title: '3 · Score', text: 'Killed ÷ all mutants. The gate needs 80% on the changed code where money moves.' },
+]} />
+
+Here is what happened on the agent's pull request, test by test. The rule is *at most €2,000*:
+
+| Test | Agent's code `<` | Mutant `<=` | What it tells us |
+|---|---|---|---|
+| €100 is allowed | pass | pass | Both behave the same |
+| €5,000 is rejected | pass | pass | Both the same, so the mutant survives |
+| €2,000.00 is allowed *(new, from the requirement)* | **fails** | pass | Mutant killed, and the real bug found |
+
+The surviving mutant pointed at the exact line with the bug. The agent's tests never tried the boundary, so they couldn't tell `<` from `<=`.
+
+<div class="viz-row">
+  <div>
+    <MutantGrid killed={9} survived={3} caption="PR 9 · mutation on changed code" />
+    <GateBar state="fail" label="gate · can this PR merge?" detail="75% / 80%" />
+  </div>
+  <MutantGrid killed={47} survived={2} columns={10} caption="PR 25 · a green run" />
+</div>
+
+A green run doesn't hide its survivors. On PR 25 the score was 95.92%, above the bar, and both surviving mutants were still listed on the run page for the reviewer: an emptied escape string and an empty list made non-empty.
+
+### Why 80% and not 100%
+
+Some mutants behave exactly like the original code (*equivalent mutants*), so no test can ever kill them. A 100% bar would make people write tests for nothing, or switch the gate off. 80% on **changed** code keeps the bar meaningful and the run fast. Old code is gated the first time a pull request touches it.
+
+## Code
+
+The agent's version, pinned at pull request 9. The highlighted line is the bug:
+
+<LabSnippet lab="quality-golden-path-pr9" path="src/single-transfer-limit.ts" lines="11-21" mark="3" title="PR 9 · src/single-transfer-limit.ts" />
+
+The fix starts from the requirement, not the code: test both sides of the limit.
+
+<LocalSnippet path="mutation/single-transfer-limit.test.ts" lines="4-16" title="single-transfer-limit.test.ts · Vitest" />
+
+The same idea guards the daily limit on `main`. The comment names the line the gate protects:
+
+<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="61-65" />
+
+A minimal Stryker setup for TypeScript and Vitest:
+
+<LocalSnippet path="mutation/stryker.config.mjs" lang="js" title="stryker.config.mjs" />
+
+### When to use it, and when not
+
+| Use it | Skip it or keep it light |
+|---|---|
+| Code where money moves, identity is checked or access is decided | Pure wiring with no logic, such as a server bootstrap |
+| Any code an agent wrote, together with its tests | Generated code nobody maintains |
+| On pull requests, only on the changed files | The whole codebase on every push: run that nightly |
+
+### What it costs
+
+Mutation testing runs your tests many times, so it costs CI time. Keep it affordable: mutate only changed code on pull requests, run the full suite nightly, and cancel superseded runs, since agents push often. The data pays back too: **a test that kills no unique mutant is a candidate for deletion.**
+
+## What changes with AI
+
+- **Coverage targets do harm.** Agents reach 100% with tests that assert nothing. Don't set a coverage target. Use the mutation score as the gate and report coverage only as information.
+- **The tests must come from the requirement.** An agent that reads the code writes tests that agree with the code. Point it at the requirement (in `AGENTS.md`) and ask for both sides of every limit.
+- **A red gate outranks "looks good".** Agent code reads cleanly, so reviewers trust it more than they should. Surviving mutants give the reviewer a concrete place to look.
+- **The agent can fix it.** Given one sentence, *"Fix the failing gate, follow AGENTS.md"*, an agent read the requirement, wrote the €2,000.00 and €2,000.01 tests, saw the first fail and changed `<` to `<=`. The mutation score went from 75% to 100%.
+
+<style>{`
+  .viz-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; margin: 0 0 24px; }
+  @media (max-width: 700px) { .viz-row { grid-template-columns: 1fr; } }
+`}</style>

@@ -1,0 +1,34 @@
+---
+title: Unit
+description: Fast tests for one piece of logic in isolation.
+layer: unit
+what: A unit test calls one function or module directly, with no network, database or browser, and checks its result. Because they are fast and precise, unit tests are where boundary values and business rules get tested in full.
+question: Does this piece of logic do what the requirement says?
+whenYes:
+  - Business rules, limits and calculations
+  - Every boundary the requirement names (at the limit, one cent over)
+  - Code an agent wrote, with expected values taken from the requirement
+whenNo:
+  - How services talk to each other (use contract or integration tests)
+  - Whether a customer can finish a journey (use end-to-end tests)
+tools:
+  primary: { name: Vitest, radar: vitest }
+  alternatives:
+    - { name: Jest }
+    - { name: node:test }
+    - { name: fast-check (random inputs), radar: fast-check }
+ai: Agents produce unit tests quickly, but they often take the expected value from running the code instead of from the requirement. Keep the requirement next to the test, name the requirement in the test, and let the mutation gate check that the tests catch bugs.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [unit testing, vitest]
+labs:
+  - lab: quality-golden-path
+    label: tests/transfer-limit.test.ts · the requirement's examples table
+    path: tests/transfer-limit.test.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+Every row of the requirement's examples table becomes its own test, so a failure names the exact row that broke:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="10-27" />
