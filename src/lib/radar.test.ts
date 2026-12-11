@@ -7,7 +7,7 @@ describe('groupRadar', () => {
   it('orders rings adopt → hold and entries alphabetically', () => {
     const g = groupRadar([e('zod', 'trial', 'e2e'), e('vitest', 'adopt', 'unit-integration'), e('ava', 'adopt', 'unit-integration')]);
     expect(Object.keys(g)).toEqual(['adopt', 'trial', 'assess', 'hold']);
-    expect(g.adopt['unit-integration'].map((x: { id: string }) => x.id)).toEqual(['ava', 'vitest']);
+    expect(g.adopt['unit-integration']?.map((x: { id: string }) => x.id)).toEqual(['ava', 'vitest']);
     expect(g.hold).toEqual({});
   });
 });
