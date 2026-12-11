@@ -4,6 +4,8 @@ import BaseLayout from './BaseLayout.astro';
 import SectionNav from '../components/nav/SectionNav.astro';
 import Breadcrumb from '../components/nav/Breadcrumb.astro';
 import ToolsBlock from '../components/ToolsBlock.astro';
+import { LAB_TOC_ITEM, type TocItem } from '../lib/toc';
+import ArticleToc from '../components/nav/ArticleToc.astro';
 import LabLinks from '../components/LabLinks.astro';
 import WhereItRuns from '../components/gate/WhereItRuns.astro';
 import { getTestTypes, LAYER_LABEL } from '../lib/content';
@@ -12,29 +14,34 @@ import { formatReviewed } from '../lib/links';
 interface Props { entry: CollectionEntry<'testTypes'>; }
 const { entry } = Astro.props;
 const d = entry.data;
+const toc: TocItem[] = [{ id: 'what', text: 'What it is' }, { id: 'question', text: 'The question it answers' }, { id: 'ai', text: 'What changes with AI' }, { id: 'when', text: 'When yes / when no' }, { id: 'code', text: 'Code' }, { id: 'tools', text: 'Tools' }, ...(d.labs.length ? [LAB_TOC_ITEM] : [])];
 const siblings = (await getTestTypes()).filter((t) => t.data.layer === d.layer);
 ---
 <BaseLayout title={`${d.title} testing`} description={d.description}>
   <div class="container page">
+    <aside class="side">
     <SectionNav label={d.layer === 'across' ? LAYER_LABEL[d.layer] : `${LAYER_LABEL[d.layer]} layer`} current={`/test-types/${entry.id}`} items={siblings.map((t) => ({ title: t.data.title, href: `/test-types/${t.id}` }))} />
+      <ArticleToc items={toc} variant="side" />
+    </aside>
     <article data-pagefind-body>
       <Breadcrumb text={`test-types / ${d.kind} / ${d.layer}`} />
       <h1>{d.title}</h1>
+      <ArticleToc items={toc} variant="top" />
       <WhereItRuns typeId={entry.id} layer={d.layer} kind={d.kind} gateJobs={d.gateJobs} />
-      <h2>What it is</h2>
+      <h2 id="what">What it is</h2>
       <p>{d.what}</p>
-      <h2>The question it answers</h2>
+      <h2 id="question">The question it answers</h2>
       <p class="question">{d.question}</p>
-      <h2>What changes with AI</h2>
+      <h2 id="ai">What changes with AI</h2>
       <ul class="ai" aria-label="What changes with AI">{d.ai.map((point) => <li>{point}</li>)}</ul>
-      <h2>When yes / when no</h2>
+      <h2 id="when">When yes / when no</h2>
       <div class="when">
         <ul class="yes" aria-label="When yes">{d.whenYes.map((w) => <li>{w}</li>)}</ul>
         <ul class="no" aria-label="When no">{d.whenNo.map((w) => <li>{w}</li>)}</ul>
       </div>
-      <h2>Code</h2>
+      <h2 id="code">Code</h2>
       <div class="prose"><slot /></div>
-      <h2>Tools</h2>
+      <h2 id="tools">Tools</h2>
       <ToolsBlock primary={d.tools.primary} alternatives={d.tools.alternatives} />
       <LabLinks labs={d.labs} />
       <p class="byline mono">By {d.author} · reviewed {formatReviewed(d.reviewed)}</p>
@@ -44,6 +51,8 @@ const siblings = (await getTestTypes()).filter((t) => t.data.layer === d.layer);
 <style>
   .page { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 40px; padding-top: 36px; }
   article { max-width: 780px; }
+  .side { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow-y: auto; }
+  @media (max-width: 860px) { .side { position: static; max-height: none; } }
   .question { font: 700 1.2rem var(--font-head); border-left: 3px solid var(--info); padding-left: 14px; }
   .ai { margin: 0; padding: 14px 16px 14px 36px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--pass); }
   .ai li { margin: 4px 0; }
