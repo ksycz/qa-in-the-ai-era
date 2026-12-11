@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Direction B v2 · own identity</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#e9e9ec;color:#1b1b1f;padding:32px 24px 80px}
+.intro{max-width:1180px;margin:0 auto 24px}
+.intro h1{font-size:26px;font-weight:800;margin-bottom:8px}
+.intro p{color:#55555f;font-size:15px;line-height:1.55;margin-bottom:6px}
+.intro ul{margin:8px 0 0 20px;color:#3d3d46;font-size:14.5px;line-height:1.7}
+.wrap{max-width:1180px;min-width:1100px;margin:0 auto}
+.frame{border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.14);margin-bottom:22px}
+.framebar{background:#d7d7dc;padding:8px 14px;font:500 12px Inter;color:#444}
+.pickrow{display:flex;gap:10px;margin:0 0 18px}
+.pick{font:700 14px Inter;padding:11px 18px;border-radius:10px;border:2px solid #1b1b1f;background:#fff;cursor:pointer}
+.pick.selected{background:#1b1b1f;color:#fff}
+
+/* palette from CI states */
+.V{--bg:#0d100f;--panel:#141917;--line:#232a27;--txt:#e8ece9;--mut:#93a09a;--pass:#3ddc97;--fail:#ff5c5c;--flaky:#ffb020;--info:#7cc7ff;background:var(--bg);color:var(--txt)}
+.V .nav{display:flex;justify-content:space-between;align-items:center;padding:16px 36px;border-bottom:1px solid var(--line)}
+.V .logo{font:800 19px 'Bricolage Grotesque';display:flex;gap:10px;align-items:center}
+.V .logo .dots{display:grid;grid-template-columns:repeat(3,6px);gap:2px}
+.V .logo .dots i{width:6px;height:6px;border-radius:1.5px;background:var(--pass)}
+.V .logo .dots i.f{background:var(--fail)}
+.V .nav ul{display:flex;gap:22px;list-style:none;font-size:14px;color:var(--mut)}
+.V .search{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font:13px 'JetBrains Mono';color:#66736d;width:220px}
+.V .hero{padding:54px 36px 30px;position:relative;overflow:hidden}
+.V .pattern{position:absolute;right:30px;top:36px;display:grid;grid-template-columns:repeat(14,14px);gap:5px;opacity:.55}
+.V .pattern i{width:14px;height:14px;border-radius:3px;background:#1d2a24}
+.V .pattern i.p{background:#1f4a37}.V .pattern i.f{background:#5a2424}
+.V .runline{display:inline-flex;gap:14px;font:600 12px 'JetBrains Mono';padding:7px 12px;border-radius:8px;background:var(--panel);border:1px solid var(--line);margin-bottom:20px}
+.V .runline .p{color:var(--pass)}.V .runline .f{color:var(--fail)}.V .runline .y{color:var(--flaky)}
+.V h3.big{font:800 54px/1.04 'Bricolage Grotesque';letter-spacing:-.02em;margin-bottom:18px;max-width:780px;position:relative}
+.V h3.big del{color:var(--fail);text-decoration-thickness:3px;opacity:.85;font-weight:600}
+.V h3.big ins{text-decoration:none;color:var(--pass)}
+.V .lede{font-size:17px;line-height:1.6;color:#aab6b0;max-width:600px;position:relative}
+.V .bento{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:14px;padding:10px 36px 36px}
+.V .tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;position:relative}
+.V .tile.big{grid-row:span 2}
+.V .tile .lbl{font:600 11px 'JetBrains Mono';letter-spacing:.06em;text-transform:uppercase;color:#7d8a84;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.V .led{width:7px;height:7px;border-radius:50%;display:inline-block}
+.V .tile b{font:800 20px 'Bricolage Grotesque';display:block;margin-bottom:6px}
+.V .tile p{font-size:13.5px;color:var(--mut);line-height:1.5}
+.V .ni{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
+.V .ni .c{font:600 10.5px 'JetBrains Mono';padding:3px 7px;border-radius:5px;background:#17242c;color:var(--info);height:fit-content;white-space:nowrap}
+.V .muts{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:14px 0}
+.V .m{height:30px;border-radius:6px;background:#173a2b;border:1px solid #2a6b4f}
+.V .m.s{background:#3a1818;border-color:var(--fail)}
+.V .layers{margin-top:14px;display:flex;flex-direction:column;gap:5px;font:600 11.5px 'JetBrains Mono'}
+.V .layers div{display:flex;justify-content:space-between;padding:6px 10px;border-radius:6px;background:#1a211e;border-left:3px solid var(--pass)}
+.V .layers div span{color:var(--mut);font-weight:400}
+.V .quad{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:12px;font:600 11px 'JetBrains Mono'}
+.V .quad div{padding:9px;border-radius:6px;background:#1a211e;color:var(--mut)}
+.V .quad .g{background:#173a2b;color:var(--pass)}
+.V .article{display:grid;grid-template-columns:210px 1fr;gap:34px;padding:34px 36px}
+.V .side{font-size:13px;color:#7d8a84;line-height:2.1}
+.V .side .on{color:#fff;border-left:2px solid var(--pass);padding-left:10px;margin-left:-12px}
+.V .crumb{font:12px 'JetBrains Mono';color:#7d8a84;margin-bottom:8px}
+.V .article h3{font:800 40px 'Bricolage Grotesque';letter-spacing:-.02em;margin-bottom:14px}
+.V .tldr{border:1px solid var(--line);border-left:3px solid var(--info);background:var(--panel);border-radius:10px;padding:14px 18px;font-size:15px;line-height:1.55;color:#c9d3ce;margin-bottom:22px}
+.V .tldr b{color:var(--info);font-family:'JetBrains Mono';font-size:12px;margin-right:6px}
+.V .flow{display:grid;grid-template-columns:1fr 30px 1fr 30px 1fr;align-items:center;margin-bottom:22px}
+.V .fbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px;color:#aab6b0;line-height:1.45}
+.V .fbox b{display:block;color:#fff;font:800 15px 'Bricolage Grotesque';margin-bottom:4px}
+.V .arrow{text-align:center;color:var(--pass);font:600 18px 'JetBrains Mono'}
+.V pre{font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:1.65;background:#0a0d0c;border:1px solid var(--line);color:#d6ddd9;padding:16px 18px;border-radius:12px;overflow:auto}
+.V .k{color:#ff9e64}.V .s{color:#a6e3a1}.V .cm{color:#5f6d66}.V .bad{background:#ff5c5c33;color:#ff8f8f;border-radius:3px;padding:0 2px}
+.V .row{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}
+.V .bar{height:8px;background:var(--line);border-radius:9px;position:relative;margin:10px 0 6px}
+.V .bar i{position:absolute;left:0;top:0;bottom:0;width:75%;border-radius:9px;background:var(--fail)}
+.V .bar u{position:absolute;left:80%;top:-5px;bottom:-5px;width:2px;background:#fff}
+.V .gate{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding:10px 12px;border-radius:8px;background:#2a1414;border:1px solid #5a2424;font:600 12px 'JetBrains Mono';color:var(--fail)}
+.V .lab{margin-top:10px;font:600 12.5px 'JetBrains Mono';color:var(--pass)}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Směr B v2: vlastní identita</h1>
+  <p>Tmavý směr B je dnes velmi rozšířený a fialovo-tyrkysový gradient má skoro každý tech web. Proto jsem B upravila tak, aby jeho vizuální jazyk vycházel <b>přímo z QA</b>:</p>
+  <ul>
+    <li><b>Barvy podle stavů CI:</b> zelená = pass, červená = fail, jantarová = flaky, modrá = info. Barva tu vždycky něco znamená, nejde jen o dekoraci.</li>
+    <li><b>Mutanti jako podpis webu:</b> mřížka zabitých a přeživších mutantů je v logu, v pozadí hero sekce i v diagramech.</li>
+    <li><b>Nadpis jako diff:</b> přeškrtnuté červeně, nové zeleně, jako v code review.</li>
+    <li><b>Stavové řádky</b> ve stylu výstupu CI místo běžných štítků a méně obvyklé písmo nadpisů (Bricolage Grotesque).</li>
+  </ul>
+</div>
+<div class="wrap">
+  <div class="pickrow">
+    <button class="pick" data-choice="B-v2-ok" onclick="toggleSelect(this)">Tohle se mi líbí</button>
+    <button class="pick" data-choice="B-original" onclick="toggleSelect(this)">Radši původní B</button>
+  </div>
+
+  <div class="frame"><div class="framebar">Home</div>
+  <div class="V">
+    <div class="nav"><div class="logo"><span class="dots"><i></i><i></i><i class="f"></i><i></i><i></i><i></i></span>QA in the AI Era</div><ul><li>Guides</li><li>Test types</li><li>Radar</li><li>News</li><li>Roadmap</li></ul><div class="search">$ search guides, tools… ⌘K</div></div>
+    <div class="hero">
+      <div class="pattern">
+        <i class="p"></i><i></i><i class="p"></i><i class="p"></i><i></i><i class="f"></i><i class="p"></i><i></i><i class="p"></i><i class="p"></i><i></i><i class="p"></i><i></i><i class="p"></i>
+        <i></i><i class="p"></i><i></i><i class="p"></i><i class="p"></i><i></i><i class="p"></i><i class="p"></i><i></i><i class="f"></i><i class="p"></i><i></i><i class="p"></i><i></i>
+        <i class="p"></i><i></i><i class="p"></i><i></i><i class="p"></i><i class="p"></i><i></i><i class="p"></i><i class="p"></i><i></i><i class="p"></i><i class="p"></i><i></i><i class="p"></i>
+        <i></i><i class="p"></i><i class="f"></i><i class="p"></i><i></i><i class="p"></i><i class="p"></i><i></i><i class="p"></i><i class="p"></i><i></i><i class="p"></i><i class="p"></i><i></i>
+        <i class="p"></i><i></i><i class="p"></i><i class="p"></i><i></i><i class="p"></i><i></i><i class="p"></i><i class="f"></i><i class="p"></i><i class="p"></i><i></i><i class="p"></i><i class="p"></i>
+      </div>
+      <div class="runline"><span class="p">✓ 11 guides</span><span class="p">✓ 21 test types</span><span class="y">● news updated today</span></div>
+      <h3 class="big">Quality <del>checked by hand</del> <ins>proven by gates</ins>, when agents write the code.</h3>
+      <p class="lede">Metrics, quality gates, test types and agentic testing, with TypeScript, Playwright and Vitest examples from running labs.</p>
+    </div>
+    <div class="bento">
+      <div class="tile big"><div class="lbl"><span class="led" style="background:var(--fail)"></span>flagship · mutation testing</div><b>100% coverage. All green. Still wrong.</b><p>A transfer of exactly €2,000 is rejected, and only the mutation gate notices.</p>
+        <div class="muts"><div class="m"></div><div class="m"></div><div class="m s"></div><div class="m"></div><div class="m"></div><div class="m s"></div><div class="m"></div><div class="m"></div><div class="m"></div><div class="m s"></div><div class="m"></div><div class="m"></div></div>
+        <div class="gate"><span>✗ gate · can this PR merge?</span><span>75% / 80%</span></div>
+      </div>
+      <div class="tile"><div class="lbl"><span class="led" style="background:var(--pass)"></span>test types · 21</div><b>Every layer, with code</b>
+        <div class="layers"><div>e2e · synthetic <span>Playwright</span></div><div>contract · API <span>Pact · Playwright</span></div><div>unit · property <span>Vitest · fast-check</span></div></div></div>
+      <div class="tile"><div class="lbl"><span class="led" style="background:var(--info)"></span>news · today</div>
+        <div class="ni"><span class="c">agents</span>Sample: test agents gain a review step before healing</div>
+        <div class="ni"><span class="c">research</span>Sample: mutation score vs escaped defects</div></div>
+      <div class="tile"><div class="lbl"><span class="led" style="background:var(--flaky)"></span>leading quality</div><b>Good or lucky?</b>
+        <div class="quad"><div>exposed</div><div>wrong risks</div><div>lucky</div><div class="g">good ✓</div></div></div>
+      <div class="tile"><div class="lbl"><span class="led" style="background:var(--pass)"></span>production · SRE</div><b>Confirm it in production</b><p>SLOs, error budgets, canaries and synthetic checks, for testers.</p></div>
+    </div>
+  </div></div>
+
+  <div class="frame"><div class="framebar">Guide · Mutation testing</div>
+  <div class="V">
+    <div class="article">
+      <div class="side">Quality gates<br><span class="on">Mutation testing</span><br>The Golden Path<br>Quality metrics<br>Testing money<br>SRE for QA</div>
+      <div>
+        <div class="crumb">guides / quality-gates · 9 min</div>
+        <h3>Mutation testing</h3>
+        <div class="tldr"><b>TL;DR</b>Coverage asks whether a line ran. Mutation testing asks whether a test would notice if the line were wrong.</div>
+        <div class="flow">
+          <div class="fbox"><b>Plant a bug</b>&lt; becomes &lt;=</div><div class="arrow">→</div>
+          <div class="fbox"><b>Run the tests</b>fail = killed · pass = survived</div><div class="arrow">→</div>
+          <div class="fbox"><b>Score</b>killed ÷ all ≥ 80%</div>
+        </div>
+        <div class="row">
+<pre><span class="cm">// single-transfer-limit.ts</span>
+<span class="k">export const</span> isAllowed = (cents: <span class="k">number</span>) =&gt;
+  cents <span class="bad">&lt;</span> MAX_SINGLE_CENTS;
+
+<span class="cm">// Vitest</span>
+it(<span class="s">'allows exactly €2,000.00 · REQ-TL-6'</span>, () =&gt; {
+  expect(isAllowed(<span class="k">2_000_00</span>)).toBe(<span class="k">true</span>);
+});</pre>
+          <div class="tile">
+            <div class="lbl"><span class="led" style="background:var(--fail)"></span>demo PR · changed code</div>
+            <b style="font-size:36px">75%</b>
+            <div class="bar"><i></i><u></u></div>
+            <p>9 killed · 3 survived · bar 80%</p>
+            <div class="muts"><div class="m"></div><div class="m"></div><div class="m"></div><div class="m"></div><div class="m s"></div><div class="m"></div><div class="m"></div><div class="m s"></div><div class="m"></div><div class="m"></div><div class="m s"></div><div class="m"></div></div>
+            <div class="lab">→ see it in the lab: quality-golden-path #9</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</div>
+<script>if(typeof toggleSelect!=='function'){window.toggleSelect=function(el){el.classList.toggle('selected')}}</script>
+</body>
+</html>
