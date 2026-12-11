@@ -6,7 +6,10 @@ import { loadGate } from '../../lib/gate-load';
 import { findStages } from '../../lib/gate';
 import { PLANNED_CHECKS } from '../../lib/gate-checks';
 
-const guides = (await getGuides()).filter((g) => g.data.section === 'quality-gates');
+const all = (await getGuides()).filter((g) => g.data.section === 'quality-gates');
+// A page for a check in the golden path names its stage; a page without one is a gate you can turn on elsewhere.
+const guides = all.filter((g) => g.data.gateJobs.length > 0);
+const readyMade = all.filter((g) => g.data.gateJobs.length === 0);
 const types = await getTestTypes();
 const { stages, href, repo } = await loadGate();
 
@@ -51,24 +54,20 @@ const stageTitle = (job: string) => stages.find((s) => s.job === job)?.title ?? 
       </ul>
     </section>
 
-    <section>
-      <h2>Ready-made gates</h2>
-      <p class="muted">You don't have to build every check yourself. Static analysis platforms ship gates you can turn on.</p>
-      <div class="ready">
-        <h3>SonarQube</h3>
-        <p>A SonarQube quality gate is a set of conditions the code must meet at each analysis, answering one question: is the project ready for release? On a pull request, the result shows on the PR and can block the merge. The built-in gates focus on new code, so a team can hold the line without fixing all old code first (<a href="https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates/introduction-to-quality-gates">Understanding quality gates</a>).</p>
-        <p>For code written by agents, SonarQube Server has a built-in gate, <em>Sonar way for agentic AI</em>. It sets six conditions on new code: no new reliability or security issues, no new maintainability issues of medium severity or above, no new dependency risks, coverage of at least 80% and duplication of at most 3% (<a href="https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/ai-code-assurance/quality-gate-for-agentic-ai">Quality gate for agentic AI</a>). The dependency risk condition needs the separate Advanced Security subscription; without it the gate skips that condition.</p>
-        <table>
-          <thead><tr><th>It covers well</th><th>It does not prove</th></tr></thead>
-          <tbody>
-            <tr><td>Likely bugs, security issues and code smells, across many languages</td><td>That the tests would catch a wrong result. SonarQube imports coverage from your test tools (<a href="https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/test-coverage/overview">test coverage overview</a>); coverage shows which lines ran, not whether an assertion checked them</td></tr>
-            <tr><td>Duplication, which grows fast when agents copy code</td><td>That the code does what the requirement says</td></tr>
-            <tr><td>One dashboard and one PR status for the whole team</td><td>That the change is small enough to review</td></tr>
-          </tbody>
-        </table>
-        <p>In the golden path, the same jobs are split across stages: lint and types in Stage 1, a mutation score on changed code in Stage 2. If you run SonarQube, add it next to Stage 1 and keep <a href="/guides/mutation-testing">mutation testing</a> as the check on test strength.</p>
-      </div>
-    </section>
+    {readyMade.length > 0 && (
+      <section>
+        <h2>Ready-made gates</h2>
+        <p class="muted">You don't have to build every check yourself. Platforms ship gates you can turn on.</p>
+        <ul class="checks" aria-label="Ready-made gates">
+          {readyMade.map((g) => (
+            <li>
+              <a class="title" href={`/guides/${g.id}`}>{g.data.title}</a>
+              <p>{g.data.description}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
 
     <section>
       <h2>Test types</h2>
@@ -85,9 +84,5 @@ const stageTitle = (job: string) => stages.find((s) => s.job === job)?.title ?? 
   a.title { color: var(--pass); }
   .stage { display: block; margin-top: 4px; font: 600 0.72rem var(--font-mono); color: var(--muted); }
   .planned { font: 600 0.68rem var(--font-mono); color: var(--flaky); border: 1px solid currentColor; border-radius: 999px; padding: 1px 6px; vertical-align: 2px; }
-  .ready { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
-  .ready h3 { margin: 0 0 8px; }
-  .ready table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin: 10px 0; }
-  .ready th, .ready td { text-align: left; vertical-align: top; padding: 6px 8px; border-top: 1px solid var(--line); }
   .checks p { margin: 6px 0 0; color: var(--muted); font-size: 0.88rem; }
 </style>
