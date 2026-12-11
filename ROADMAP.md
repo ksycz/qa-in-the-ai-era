@@ -23,6 +23,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Linters: why they matter more when agents write the code, and what else belongs in Stage 1 (formatting, unused code and dependencies, known-vulnerable dependencies, static security analysis, architecture rules)
 - A guard for the agent: the golden path's command guard hook, its rules, its two-sided tests and the mutation run on it
 - Test theory tab: test analysis, test strategy, and a good bug report template
+- Severity, priority, impact and likelihood: what each term means, who sets it, how they differ (a low-severity bug can be urgent), how impact and likelihood make up risk, and how to use them in bug triage and in the gate
 - Audits tab, for testers who audit or are audited: ISO/IEC 27001 (information security), ISO 9001 (quality management) and ISO/IEC 42001 (AI management systems). What each standard asks for, what evidence an auditor looks for, and how a team's tests, gates and logs can serve as that evidence. Worked example: the ai-provenance-action lab, which records which changes were AI-assisted, checks them against a policy and keeps a versioned report as audit evidence
 - Playwright MCP: letting an agent drive a real browser, what it is good for in testing, and its risks
 - The golden path's own checks on this site's repo: a secrets scan, the new-packages check, the command guard for coding agents, and the pull request size warning
