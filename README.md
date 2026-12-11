@@ -61,6 +61,8 @@ npm run check
 | `npm run build:e2e` | The same build with test fixtures and draft pages, used by the end-to-end tests. |
 | `npm run check` | Lint, typecheck, unit tests, both builds and the Playwright and axe tests. |
 | `npm run check:labs` | Reports how far each pinned lab commit is behind its repository. |
+| `npm run check:lab-drift` | Before a lab bump: lists every code excerpt whose lines moved or changed since the pinned commit, with the new line numbers. Add `-- <lab id>` for one lab. |
+| `npm run preview:drafts` | Builds the real site with draft pages shown (no test fixtures) and serves it on port 4321, to see drafts in the final design before publishing. |
 | `npm run check:news` | Checks that every news item's source link opens and stays on its own site. |
 | `node pipeline/main.ts --seen <file> --dry-run` | Runs the news search locally and prints what it would add (needs `EXA_API_KEY` and `ANTHROPIC_API_KEY`). |
 
@@ -100,10 +102,13 @@ docs/             Design spec, plans and owner setup
 The build fetches the file at the commit pinned in `data/labs.yaml` and caches it in `.cache/labs`. If GitHub is unreachable, the build uses the cache. With no cache, the build fails and names the lab, the file and the commit. It never ships an empty code block.
 
 **Bumping a lab:**
-1. Run `npm run check:labs`.
-2. Read what changed in the lab.
-3. Set the new `commit` in `data/labs.yaml`.
-4. Run `npm run check`. If a line range moved, the build names the snippet to fix.
+1. Run `npm run check:lab-drift` (set `GITHUB_TOKEN` to avoid GitHub's rate limit, for example `GITHUB_TOKEN=$(gh auth token)`). It prints the new commit and, for each excerpt whose file changed, one of:
+   - **moved**: same code, new `lines=`: copy the new range;
+   - **changed**: the quoted code itself changed: reread the snippet and the text around it;
+   - **deleted** or **renamed**: point the snippet at the new file or remove it.
+2. Set the new `commit` in `data/labs.yaml` and apply the fixes.
+3. Reread text on those pages that describes the changed files, and anything marked "planned" that may now be built.
+4. Run `npm run check`. A range past the end of a file fails the build; a range that only moved does not, which is why step 1 matters.
 
 ## How changes ship
 
