@@ -1,9 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import GateStages from '../../components/gate/GateStages.astro';
 import { getTestTypes, LAYER_LABEL } from '../../lib/content';
-import { loadGate } from '../../lib/gate-load';
-import { findStages } from '../../lib/gate';
 import { LAYERS, KINDS } from '../../content/schemas';
 
 const types = await getTestTypes();
@@ -17,21 +14,12 @@ const kinds = KINDS.map((k) => ({
   layers: LAYERS.map((l) => ({ l, items: types.filter((t) => t.data.kind === k && t.data.layer === l) })).filter((g) => g.items.length),
 }));
 
-const { stages, href, repo } = await loadGate();
-const byStage: Record<string, { title: string; href: string }[]> = {};
-for (const t of types) {
-  for (const s of findStages(stages, t.data.gateJobs, t.id)) (byStage[s.job] ??= []).push({ title: t.data.title, href: `/test-types/${t.id}` });
-}
 ---
 <BaseLayout title="Test types" description="Every test type, the question it answers, where it runs in the quality gate, and code to start from.">
   <div class="container" data-pagefind-ignore>
     <h1>Test types</h1>
     <p class="muted lede">From the smallest unit to production. Each type answers one question.</p>
-    <section>
-      <h2>The quality gate in the golden path</h2>
-      <p class="muted">The stages every pull request in the <a href={repo}>quality-golden-path</a> lab goes through, read from its <a href={href}>quality.yml</a>. Stages 2 to 4 run side by side once stage 1 passes.</p>
-      <GateStages stages={stages} extra={byStage} />
-    </section>
+    <p class="muted">Each page shows where the type sits in the test pyramid and which stage of the <a href="/quality-gates">Quality gates</a> runs it.</p>
     {types.length === 0 && <p class="muted">The catalog is on its way.</p>}
     {kinds.map(({ k, layers }) => (
       <section>

@@ -36,6 +36,8 @@ export const guideSchema = z.object({
   section: z.enum(SECTIONS),
   order: z.number(),
   tldr: z.string().min(1),
+  /** Job ids of the golden path gate stages this guide explains (quality gate pages only). */
+  gateJobs: z.array(z.string()).default([]),
   ...authored,
 });
 

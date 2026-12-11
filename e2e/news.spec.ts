@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
 
+test('the news page says it is about AI and QA', async ({ page }) => {
+  await page.goto('/news');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('AI + QA news');
+  await expect(page).toHaveTitle(/^AI \+ QA news/);
+});
+
 test('news lists all items newest first, each marked as an AI summary', async ({ page }) => {
   await page.goto('/news');
   const items = page.locator('article.news-item');
