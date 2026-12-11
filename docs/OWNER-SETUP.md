@@ -100,4 +100,6 @@ The `news` workflow runs every day at 6:00 UTC. Until these three secrets exist 
 
 **Expected cost:**
 - Exa: about $0.20 a day (12 searches plus the page text), within the free $10 a month.
-- Anthropic: about 1–2 cents per candidate, at most 40 candidates a run, roughly $5–15 a month.
+- Anthropic: about 1–2 cents per candidate, roughly $3–10 a month. One run makes at most 25 model calls, so it can't cost more than about $1.
+
+**When something fails:** if a search or model call fails, the run still adds what it found, then ends red, and GitHub emails you. Items that failed are tried again the next day.

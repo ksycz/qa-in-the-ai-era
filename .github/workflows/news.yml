@@ -68,6 +68,7 @@ jobs:
           --out "$WORK/pending/src/content/news"
           --existing "$WORK/main/src/content/news"
           --report "$WORK/report.md"
+          --errors-file "$WORK/api-errors"
 
       - name: Add new items to the News PR and save the seen list
         if: steps.keys.outputs.ready == 'true'
@@ -86,3 +87,14 @@ jobs:
         env:
           WORK: ${{ runner.temp }}/news
         run: cat "$WORK/report.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      # After publishing: any failed API call fails the run, so GitHub emails the owner.
+      - name: Fail if an API call failed
+        if: steps.keys.outputs.ready == 'true'
+        env:
+          WORK: ${{ runner.temp }}/news
+        run: |
+          if [ -s "$WORK/api-errors" ]; then
+            echo "::error::$(cat "$WORK/api-errors")"
+            exit 1
+          fi

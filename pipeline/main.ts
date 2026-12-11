@@ -1,6 +1,8 @@
 // Usage: node pipeline/main.ts --seen <seen.json> [--out src/content/news] [--existing <dir>]... [--report <file>] [--dry-run]
 // Needs EXA_API_KEY and ANTHROPIC_API_KEY. NEWS_MODEL overrides the model.
 // Writes new item files into --out and the updated seen list into --seen; --dry-run writes nothing.
+// If some API calls failed, the run still writes what it found and lists the errors in --errors-file,
+// so the workflow can publish first and then fail.
 import Anthropic from '@anthropic-ai/sdk';
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
@@ -18,6 +20,7 @@ const { values: args } = parseArgs({
     out: { type: 'string', default: 'src/content/news' },
     existing: { type: 'string', multiple: true, default: [] },
     report: { type: 'string' },
+    'errors-file': { type: 'string' },
     'dry-run': { type: 'boolean', default: false },
   },
 });
@@ -58,6 +61,9 @@ if (args['dry-run']) {
   await writeFile(args.seen, `${JSON.stringify(sorted, null, 2)}\n`);
 }
 if (args.report) await writeFile(args.report, `${result.report}\n`);
+if (args['errors-file'] && result.apiErrors > 0) {
+  await writeFile(args['errors-file'], `${result.apiErrors} API call(s) failed; see the run summary.\n`);
+}
 console.log(result.report);
 if (result.failedSearches === queries.length) {
   console.error('news: every search failed; check EXA_API_KEY');

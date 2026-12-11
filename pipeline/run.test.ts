@@ -147,12 +147,12 @@ describe('runPipeline', () => {
     expect(r.failedAssessments).toBe(2);
   });
 
-  test('asks the model about at most 40 candidates per run; the rest stay unseen', async () => {
+  test('asks the model about at most 25 candidates per run; the rest stay unseen', async () => {
     const many = Array.from({ length: 45 }, (_, i) => cand(i, { title: `Headline ${'q'.repeat(i + 1)}` }));
     let calls = 0;
     const r = await runPipeline(deps({ search: async () => many, assess: async () => (calls++, good(3)) }));
-    expect(calls).toBe(40);
-    expect(Object.keys(r.seen)).toHaveLength(40);
+    expect(calls).toBe(25);
+    expect(Object.keys(r.seen)).toHaveLength(25);
   });
 
   test('a date that is not a plain ISO date is treated as no date', async () => {
@@ -164,5 +164,31 @@ describe('runPipeline', () => {
     const r = await runPipeline(deps({ assess: async () => ({ ...good(), title: 'Hi @ksycz ![x](https://evil.example/p.png)', reason: 'cc @org/team' }) }));
     expect(r.report).not.toMatch(/(^|[^\w])@\w/);
     expect(r.report).not.toContain('![');
+  });
+
+  test('an undated copy does not hide a dated copy of the same story', async () => {
+    const undated = cand(1, { publishedDate: undefined });
+    const dated = cand(2, { title: 'Story number 1 about testing agents' });
+    const first = await runPipeline(deps({ search: async () => [undated, dated] }));
+    expect(first.seen).not.toHaveProperty(['https://site2.example/post']);
+    const second = await runPipeline(deps({ seen: first.seen, search: async () => [undated, dated] }));
+    expect(second.items.map((i) => i.url)).toEqual(['https://site2.example/post']);
+  });
+
+  test('counts API errors (failed searches and model calls that threw), not refusals', async () => {
+    const r = await runPipeline(
+      deps({
+        queries: ['a', 'b'],
+        search: async (q) => {
+          if (q === 'a') throw new Error('Exa 500');
+          return [cand(1), cand(2, { title: 'Other' })];
+        },
+        assess: async (c) => {
+          if (c.url.includes('site1')) return null;
+          throw new Error('529');
+        },
+      }),
+    );
+    expect(r.apiErrors).toBe(2);
   });
 });

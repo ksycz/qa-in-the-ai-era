@@ -31,6 +31,8 @@ export type PipelineResult = {
   failedSearches: number;
   assessed: number;
   failedAssessments: number;
+  /** Searches that failed plus model calls that threw: the run is reported as failed after publishing. */
+  apiErrors: number;
 };
 
 export const MIN_RELEVANCE = 4;
@@ -38,7 +40,7 @@ export const MAX_ITEMS = 10;
 const WINDOW_DAYS = 7;
 const PARALLEL = 4;
 /** Spending cap: at most this many model calls per run. The rest wait for the next run. */
-export const MAX_ASSESS = 40;
+export const MAX_ASSESS = 25;
 
 type Fresh = { c: Candidate; key: string; twins: string[] };
 
@@ -53,8 +55,9 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   const seen: Seen = { ...deps.seen };
   const known = new Set([...Object.keys(seen), ...deps.existingUrls.map(normalizeUrl)]);
   const notes: string[] = [];
-  const remember = (e: Fresh) => {
-    for (const k of [e.key, ...e.twins]) seen[k] ??= day;
+  /** withTwins = false when the reason is this copy's own (no usable date): a dated twin should still get its turn. */
+  const remember = (e: Fresh, withTwins = true) => {
+    for (const k of withTwins ? [e.key, ...e.twins] : [e.key]) seen[k] ??= day;
   };
 
   // 1. Search, then drop what we've seen and duplicates within this run.
@@ -90,13 +93,14 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   const accepted: Accepted[] = [];
   const counts = { noDate: 0, sourceDown: 0, lowScore: 0, failed: 0, overCap: 0 };
   let assessed = 0;
+  let modelErrors = 0;
   const check = async (e: Fresh) => {
     const { c } = e;
     const date = /^\d{4}-\d{2}-\d{2}/.exec(c.publishedDate ?? '')?.[0];
     const t = date ? Date.parse(date) : NaN;
     if (!date || Number.isNaN(t) || t > deps.now.getTime() || t < since.getTime() - 86_400_000) {
       counts.noDate++;
-      remember(e);
+      remember(e, false);
       return;
     }
     const src = await deps.checkSource(c.url);
@@ -113,9 +117,10 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     let a: Assessment | null;
     try {
       a = await deps.assess(c);
-    } catch (e) {
+    } catch (err) {
       counts.failed++;
-      notes.push(`- Model error, will retry: ${c.url} (${(e as Error).message})`);
+      modelErrors++;
+      notes.push(`- Model error, will retry: ${c.url} (${(err as Error).message})`);
       return;
     }
     if (!a) {
@@ -155,5 +160,5 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   ].join('\n');
   const safeReport = defang(report);
 
-  return { items: kept.map((k) => k.item), seen, report: safeReport, failedSearches, assessed, failedAssessments: counts.failed };
+  return { items: kept.map((k) => k.item), seen, report: safeReport, failedSearches, assessed, failedAssessments: counts.failed, apiErrors: failedSearches + modelErrors };
 }

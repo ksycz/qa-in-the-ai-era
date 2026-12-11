@@ -27,7 +27,9 @@ Return:
 - category: tools (tools and releases), agents (testing agents and agentic testing), research (papers, benchmarks, studies), practices (practices and case studies), testing-ai (testing and evaluating AI systems).
 - title: a plain, specific headline in English, at most about 12 words, true to the page. No clickbait.
 - summary: 2 or 3 sentences in your own words, only facts the page text states. Say what changed or what was found and why it matters to testers. If a company studies or benchmarks its own market, say so. No hype words.
-- reason: one sentence on why this matters (or doesn't) to this site's readers.`;
+- reason: one sentence on why this matters (or doesn't) to this site's readers.
+
+Length limits: title at most 140 characters, summary at most 700, reason at most 300.`;
 
 export async function assessWithClaude(c: Candidate, client: ParseClient, model = DEFAULT_MODEL): Promise<Assessment | null> {
   const res = await client.beta.messages.parse({
