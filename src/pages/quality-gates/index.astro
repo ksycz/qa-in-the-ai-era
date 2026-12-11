@@ -79,7 +79,16 @@ const stageTitle = (job: string) => stages.find((s) => s.job === job)?.title ?? 
 
     <section id="test-types">
       <h2>Test types</h2>
-      <p class="muted">Which test answers which question, where it sits in the pyramid and which stage runs it. <a href="/test-types">All test types</a></p>
+      <p class="muted">Each kind of test answers its own question. The stage shows where it runs in the gate. <a href="/test-types">All test types</a></p>
+      <ul class="checks" aria-label="Test types">
+        {types.map((t) => (
+          <li>
+            <a class="title" href={`/test-types/${t.id}`}>{t.data.title}</a>
+            {t.data.gateJobs.length > 0 && <span class="stage">{t.data.gateJobs.map(stageTitle).join(', ')}</span>}
+            <p>{t.data.description}</p>
+          </li>
+        ))}
+      </ul>
     </section>
   </div>
 </BaseLayout>
