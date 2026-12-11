@@ -39,7 +39,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Reviewing an agent's pull request: a checklist for the person who approves it, covering what to read first, how to use provenance, and the red flags
 - Flaky tests in the AI era: agents "fix" flaky tests with retries and sleeps; how to spot that and what to do instead
 - Test data management: synthetic data, fixtures, and keeping real data out of tests
-- Testing the AI features you ship: prompt and eval testing, with the prompt-testing lab
+- Testing AI tab: a separate tab for testing the AI features a team ships, apart from the rest of the site, which is about quality when AI writes the code. First pages: evals, LLM-as-judge, hallucination, prompt injection, and prompt testing, with the prompt-testing lab
 - Accessibility testing in the gate: automated checks in CI, and what automation misses
 - Dependency updates: Renovate and Dependabot, cooldowns and grouping
 - Security testing basics for testers: what static analysis, dynamic testing and dependency scanning each catch
@@ -54,7 +54,6 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - A writer guide in the repo, so every research writer follows the same rules for sources and examples
 - Leaner CI: run only the checks a change needs, so a text-only edit does not wait for the full suite
 - News archive: keep older news, and decide whether anything should be removed after about three months
-- Testing AI systems: evals, LLM-as-judge, hallucination and prompt injection
 - Semantic search and "Ask the site"
 - Newsletter with a weekly summary of the news
 - Light mode
