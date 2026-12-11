@@ -7,7 +7,7 @@ export const NEWS_CATEGORIES = ['tools', 'agents', 'research', 'practices', 'tes
 export const RINGS = ['adopt', 'trial', 'assess', 'hold'] as const;
 export const AREAS = [
   'unit-integration', 'e2e', 'mutation', 'property', 'contract',
-  'performance', 'accessibility', 'security', 'ai-agents', 'evals',
+  'performance', 'accessibility', 'security', 'ai-agents', 'evals', 'static-analysis',
 ] as const;
 export const STATUSES = ['published', 'draft'] as const;
 
