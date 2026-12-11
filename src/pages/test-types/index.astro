@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageTabs from '../../components/nav/PageTabs.astro';
 import { getTestTypes, LAYER_LABEL } from '../../lib/content';
 import { LAYERS, KINDS } from '../../content/schemas';
 
@@ -21,8 +22,9 @@ const kinds = KINDS.map((k) => ({
     <p class="muted lede">From the smallest unit to production. Each type answers one question.</p>
     <p class="muted">Each page shows where the type sits in the test pyramid and which stage of the <a href="/quality-gates">Quality gates</a> runs it.</p>
     {types.length === 0 && <p class="muted">The catalog is on its way.</p>}
+    {types.length > 0 && <PageTabs items={kinds.map(({ k }) => ({ id: k, label: KIND_LABEL[k] }))} />}
     {kinds.map(({ k, layers }) => (
-      <section>
+      <section id={k}>
         <h2>{KIND_LABEL[k]}</h2>
         <p class="muted">{KIND_LEDE[k]}</p>
         {layers.length === 0 && <p class="muted">Coming soon.</p>}

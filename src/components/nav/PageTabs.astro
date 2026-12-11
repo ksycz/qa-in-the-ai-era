@@ -1,0 +1,52 @@
+---
+/**
+ * Section links under a tab page's title, so every section is visible without scrolling.
+ * The bar stays at the top while you scroll and marks the section you are in.
+ * With fewer than two sections there is nothing to choose, so it renders nothing.
+ */
+interface Props { items: { id: string; label: string }[]; }
+const { items } = Astro.props;
+---
+{items.length > 1 && (
+  <nav class="page-tabs" aria-label="On this page" data-page-tabs>
+    <ul>
+      {items.map((i) => <li><a href={`#${i.id}`}>{i.label}</a></li>)}
+    </ul>
+  </nav>
+)}
+<script>
+  // Marks the link of the last section whose top has passed under the bar.
+  for (const nav of document.querySelectorAll<HTMLElement>('[data-page-tabs]')) {
+    const links = [...nav.querySelectorAll<HTMLAnchorElement>('a')];
+    const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+    let current: HTMLAnchorElement | undefined;
+    const update = () => {
+      const line = nav.getBoundingClientRect().bottom + 40; // a jumped-to section lands about here (scroll-margin-top)
+      let idx = 0;
+      targets.forEach((t, i) => { if (t && t.getBoundingClientRect().top <= line) idx = i; });
+      // At the very bottom of the page the last section is current, even if it is short.
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) idx = targets.length - 1;
+      const next = links[idx];
+      if (next === current) return;
+      current?.removeAttribute('aria-current');
+      next.setAttribute('aria-current', 'true');
+      current = next;
+      next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    let queued = false;
+    const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); }); } };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    update();
+  }
+</script>
+<style>
+  .page-tabs { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); margin: 18px 0 8px; padding: 10px 0; }
+  ul { list-style: none; display: flex; gap: 8px; margin: 0; padding: 0; overflow-x: auto; scrollbar-width: none; }
+  ul::-webkit-scrollbar { display: none; }
+  li { flex: none; }
+  a { display: inline-block; font: 600 0.78rem var(--font-mono); padding: 6px 11px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); text-decoration: none; white-space: nowrap; }
+  a:hover { color: var(--txt); }
+  a[aria-current='true'] { color: var(--bg); background: var(--info); border-color: var(--info); }
+  @media (prefers-reduced-motion: no-preference) { :global(html) { scroll-behavior: smooth; } }
+</style>
