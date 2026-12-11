@@ -7,7 +7,7 @@ test('home hero reads as a diff', async ({ page }) => {
   await expect(h1.locator('del')).toHaveText('pass');
   await expect(h1.locator('ins')).toHaveText('catch bugs');
   await expect(h1).toContainText(/, when AI writes the code\.$/);
-  await expect(page.locator('.status-line')).toContainText(/✓ \d+ guides/);
+  await expect(page.locator('.status-line')).toContainText(/✓ \d+ guides?\b/);
 });
 
 test('flagship tile links to the mutation testing guide', async ({ page }) => {

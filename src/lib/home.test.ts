@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { homeStats } from './home';
+import { countLabel, homeStats } from './home';
 
 const pub = { data: { status: 'published' as const } };
 const draft = { data: { status: 'draft' as const } };
@@ -19,5 +19,13 @@ describe('homeStats', () => {
   it('does not count drafts in production', () => {
     expect(homeStats([pub, draft], [draft], [], today, {}).guides).toBe(1);
     expect(homeStats([pub, draft], [draft], [], today, {}).testTypes).toBe(0);
+  });
+});
+
+describe('countLabel', () => {
+  it('uses the singular for exactly one', () => {
+    expect(countLabel(1, 'guide', 'guides')).toBe('1 guide');
+    expect(countLabel(0, 'guide', 'guides')).toBe('0 guides');
+    expect(countLabel(2, 'test type', 'test types')).toBe('2 test types');
   });
 });
