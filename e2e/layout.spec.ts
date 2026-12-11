@@ -6,6 +6,7 @@ test('footer discloses AI assistance and licenses', async ({ page }) => {
   await expect(footer).toContainText('AI-assisted, human-reviewed');
   await expect(footer).toContainText('CC BY 4.0');
   await expect(footer).toContainText('MIT');
+  await expect(footer).toContainText('Content licensed CC BY 4.0, code licensed MIT. Source on GitHub.');
 });
 
 test('nav has the six sections in order', async ({ page }) => {

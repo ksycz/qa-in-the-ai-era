@@ -19,6 +19,8 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Semantic search and "Ask the site"
 - Newsletter with a weekly summary of the news
 - Light mode
+- Visual regression tests: screenshot comparisons of the key pages in CI, so a design change is seen before it ships
+- Live-site checks after each deploy: smoke tests against qa-in-the-ai-era.pages.dev (pages load, search works, security headers are served) plus a scheduled synthetic check
 
 ## Left out on purpose
 - Accounts and comments

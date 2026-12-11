@@ -23,3 +23,8 @@ test('guides index groups by section and test-types index by layer', async ({ pa
   await expect(page.getByRole('heading', { name: 'Unit' })).toBeVisible();
   await expect(page.getByText('Does the template render every section?')).toBeVisible();
 });
+
+test('TL;DR label is separated from its text', async ({ page }) => {
+  await page.goto('/guides/fixture-guide');
+  await expect(page.getByRole('complementary', { name: 'TL;DR' })).toHaveText(/^TL;DR /);
+});

@@ -6,7 +6,7 @@ Steps only the owner can do. Nobody else ever sees these keys: they go straight 
 
 `https://github.com/ksycz/qa-in-the-ai-era` exists.
 
-## 2. Cloudflare (hosting, free)
+## 2. Cloudflare (hosting, free) ✅
 
 ### 2.1 Create the account
 
@@ -30,7 +30,7 @@ Alternative: the long string in the browser address right after `dash.cloudflare
 4. Scroll down to **Create Custom Token** and click **Get started**.
 5. Fill in:
    - **Token name:** `qa-site-deploy`
-   - **Permissions:** pick `Account` → `Cloudflare Pages` → `Edit`
+   - **Permissions:** pick `Account` → `Cloudflare Pages` → `Edit`. The middle list is searchable: type `Pages`. If you see `Zone` or `User` in the first list, switch it to `Account`, or the Pages permission won't be listed.
    - **Account Resources:** `Include` → your account
    - Leave everything else as it is.
 6. Click **Continue to summary** → **Create Token**.
@@ -38,7 +38,7 @@ Alternative: the long string in the browser address right after `dash.cloudflare
 
 Don't create a Pages project and don't use "Connect to Git". The deploy workflow creates the project itself.
 
-## 3. Put the two values into GitHub
+## 3. Put the two values into GitHub ✅
 
 1. Open <https://github.com/ksycz/qa-in-the-ai-era/settings/secrets/actions>
    (repository → **Settings** → **Secrets and variables** → **Actions**).
@@ -52,7 +52,7 @@ Don't create a Pages project and don't use "Connect to Git". The deploy workflow
    - **Add secret**
 4. Delete the note where you pasted them.
 
-That's all. The next merge to `main` deploys the site to `https://qa-in-the-ai-era.pages.dev`.
+That's all. After the next merge to `main`, once `ci` passes there, the site deploys to `https://qa-in-the-ai-era.pages.dev`. The first deploy also creates the Pages project.
 
 ## 4. After the first deploy
 
