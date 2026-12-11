@@ -1,7 +1,7 @@
 import { z } from 'astro/zod';
 
 export const SECTIONS = ['ai-assisted', 'agents', 'quality-gates', 'foundations', 'leading'] as const;
-export const LAYERS = ['unit', 'service', 'system', 'production', 'meta'] as const;
+export const LAYERS = ['unit', 'service', 'system', 'across', 'production', 'meta'] as const;
 export const KINDS = ['functional', 'non-functional'] as const;
 export const NEWS_CATEGORIES = ['tools', 'agents', 'research', 'practices', 'testing-ai'] as const;
 export const RINGS = ['adopt', 'trial', 'assess', 'hold'] as const;
@@ -51,8 +51,8 @@ export const testTypeSchema = z.object({
   /** "What changes with AI": 2 to 4 short points, shown near the top of the page. */
   ai: z.array(z.string().min(1)).min(2).max(4),
   kind: z.enum(KINDS),
-  /** Job id of the stage in the golden path's quality gate (.github/workflows/quality.yml) that runs this type. */
-  gateJob: z.string().optional(),
+  /** Job ids of the stages in the golden path's quality gate (.github/workflows/quality.yml) that run this type. */
+  gateJobs: z.array(z.string()).default([]),
   ...authored,
 });
 

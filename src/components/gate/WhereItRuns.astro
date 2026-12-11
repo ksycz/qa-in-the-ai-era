@@ -1,13 +1,15 @@
 ---
 import GateStages from './GateStages.astro';
 import { loadGate } from '../../lib/gate-load';
-import { findStage, pyramidPlacement, PYRAMID_TIERS } from '../../lib/gate';
+import { findStages, pyramidPlacement, PYRAMID_TIERS } from '../../lib/gate';
 import type { LAYERS, KINDS } from '../../content/schemas';
 
-interface Props { typeId: string; layer: (typeof LAYERS)[number]; kind: (typeof KINDS)[number]; gateJob?: string; }
-const { typeId, layer, kind, gateJob } = Astro.props;
+interface Props { typeId: string; layer: (typeof LAYERS)[number]; kind: (typeof KINDS)[number]; gateJobs: string[]; }
+const { typeId, layer, kind, gateJobs } = Astro.props;
 const { stages, href } = await loadGate();
-const stage = findStage(stages, gateJob, typeId);
+const mine = findStages(stages, gateJobs, typeId);
+const names = mine.map((s) => s.title);
+const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
 const pyramid = pyramidPlacement(layer, kind);
 const TIER_LABEL = { system: 'System', service: 'Service', unit: 'Unit' } as const;
 ---
@@ -23,9 +25,9 @@ const TIER_LABEL = { system: 'System', service: 'Service', unit: 'Unit' } as con
   </div>
   <div class="gate">
     <p class="label">Quality gate in the golden path</p>
-    <GateStages stages={stages} current={stage?.job} label="Quality gate stages" />
+    <GateStages stages={stages} current={mine.map((s) => s.job)} label="Quality gate stages" />
     <p class="note">
-      {stage ? <>Runs in <b>{stage.title}</b>. Every stage must pass before a PR can merge.</> : <>Not in the golden path gate yet.</>}
+      {mine.length ? <>Runs in <b>{list}</b>. Every stage must pass before a PR can merge.</> : <>Not in the golden path gate yet.</>}
       {' '}<a href={href}>quality.yml</a>
     </p>
   </div>

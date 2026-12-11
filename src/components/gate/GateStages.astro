@@ -3,8 +3,8 @@ import type { GateStage } from '../../lib/gate';
 
 interface Props {
   stages: GateStage[];
-  /** Job id to mark as the current stage. */
-  current?: string;
+  /** Job ids to mark as current stages. */
+  current?: string[];
   /** Extra content per stage, e.g. links to the test types that run there. */
   extra?: Record<string, { title: string; href: string }[]>;
   label?: string;
@@ -13,7 +13,7 @@ const { stages, current, extra, label = 'Quality gate stages' } = Astro.props;
 ---
 <ol class="stages" aria-label={label}>
   {stages.map((s) => (
-    <li aria-current={s.job === current ? 'step' : undefined} data-final={s.job === 'gate' ? '' : undefined}>
+    <li aria-current={current?.includes(s.job) ? 'step' : undefined} data-final={s.job === 'gate' ? '' : undefined}>
       <b>{s.title}</b>
       {s.checks && <span class="checks">{s.checks}</span>}
       {extra?.[s.job]?.length ? (

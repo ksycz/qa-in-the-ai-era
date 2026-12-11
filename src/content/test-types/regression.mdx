@@ -1,0 +1,55 @@
+---
+title: Regression
+description: Rerun the tests you already have on every change, so what worked keeps working.
+layer: across
+kind: functional
+gateJobs: [cheap, fast, smoke, e2e]
+what: A regression run is not a new kind of test. It reruns the tests you already have, from unit to end to end, after every change, so a fix or a feature doesn't break something that used to work. It protects you only as long as nobody deletes, skips or "heals" the tests in it.
+question: Does everything that worked before still work after this change?
+whenYes:
+  - Every pull request and every push to main, the whole suite
+  - Dependency updates, even "minor" ones
+  - A bug fix, with a new test that fails before the fix and stays in the suite
+whenNo:
+  - New behaviour that has no tests yet (write them from the requirement first)
+  - Checking whether the tests are any good (use mutation testing)
+tools:
+  primary: { name: GitHub Actions }
+  alternatives:
+    - { name: Vitest, radar: vitest }
+    - { name: Playwright }
+ai:
+  - Agents change many files quickly, so rerun the whole suite on every push. The bug often lands far from the line the agent changed.
+  - An agent stuck on a red test can delete, loosen or skip it. Guard the suite. Fail a PR that has fewer tests, fewer assertions or more skipped tests, unless a person approved it.
+  - A self-healing agent must not heal a real regression. Write it into the agent's instructions. A test that fails because the app is wrong has done its job. Report it, don't fix the test.
+  - When a regression run fails, check the expected value against the requirement before you touch the test.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [regression testing, ci, agents]
+labs:
+  - lab: quality-golden-path
+    label: quality.yml · every PR and every push to main reruns the gate
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: scripts/test-guard.mjs · no tests removed or skipped
+    path: scripts/test-guard.mjs
+  - lab: playwright-ai-qa-workflow
+    label: The healer finds a planted bug and leaves six tests red
+    path: docs/reviews/healer-planted-bug.md
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+The golden path runs the whole gate on every pull request and on every push to `main`. Nobody has to remember to run the regression suite:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="12-18" />
+
+A suite that shrinks catches less. This check fails a pull request that has fewer tests, fewer assertions or more skipped tests than `main`. Only a line in the description saying who approved it lets that through:
+
+<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="1-10" />
+
+A healing agent fixes tests that broke because the page changed, such as a renamed button. It must not "fix" a test that broke because the app is wrong. One rule in the agent's instructions draws that line:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="CLAUDE.md" lines="32-36" />
+
+With the rule in place, the healer ran against a planted bug. It changed no files and left six tests red, because the app gave no group discount at exactly 8 tickets.

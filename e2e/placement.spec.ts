@@ -30,3 +30,12 @@ test('the catalog splits functional from non-functional and maps types onto the 
   await expect(fast.getByRole('link', { name: 'Fixture type' })).toHaveAttribute('href', '/test-types/fixture-type');
   await expect(page.getByRole('heading', { name: 'Unit', level: 3 })).toBeVisible();
 });
+
+test('a type that runs in several stages marks each of them', async ({ page }) => {
+  await page.goto('/test-types/fixture-regression');
+  await expect(page.getByText('test-types / functional / across')).toBeVisible();
+  const where = page.getByRole('figure', { name: 'Where it runs' });
+  await expect(where.locator('[aria-current="true"]')).toHaveText(['System', 'Service', 'Unit']);
+  await expect(where.locator('[aria-current="step"]')).toHaveText([/Stage 1 · Fast/, /Stage 4 · End to end/]);
+  await expect(where).toContainText('reruns the tests on every layer');
+});

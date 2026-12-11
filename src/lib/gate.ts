@@ -45,16 +45,16 @@ export function pyramidPlacement(
 ): { tiers: PyramidTier[]; note: string | undefined } {
   if (kind === 'non-functional') return { tiers: [], note: 'across layers' };
   if (layer === 'meta') return { tiers: ['unit', 'service', 'system'], note: 'checks the tests on any layer' };
+  if (layer === 'across') return { tiers: ['unit', 'service', 'system'], note: 'reruns the tests on every layer' };
   if (layer === 'production') return { tiers: [], note: 'after release, in production' };
   return { tiers: [layer], note: undefined };
 }
 
-/** The stage a test type runs in; a name the workflow lacks fails the build instead of showing nothing. */
-export function findStage(stages: GateStage[], job: string | undefined, typeId: string): GateStage | undefined {
-  if (!job) return undefined;
-  const stage = stages.find((s) => s.job === job);
-  if (!stage) {
-    throw new GateParseError(`test type "${typeId}" names gate stage "${job}", but the workflow has: ${stages.map((s) => s.job).join(', ')}`);
+/** The stages a test type runs in, in gate order; a name the workflow lacks fails the build instead of showing nothing. */
+export function findStages(stages: GateStage[], jobs: string[], typeId: string): GateStage[] {
+  const missing = jobs.filter((j) => !stages.some((s) => s.job === j));
+  if (missing.length) {
+    throw new GateParseError(`test type "${typeId}" names gate stage "${missing.join('", "')}", but the workflow has: ${stages.map((s) => s.job).join(', ')}`);
   }
-  return stage;
+  return stages.filter((s) => jobs.includes(s.job));
 }

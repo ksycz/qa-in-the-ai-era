@@ -3,7 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import GateStages from '../../components/gate/GateStages.astro';
 import { getTestTypes, LAYER_LABEL } from '../../lib/content';
 import { loadGate } from '../../lib/gate-load';
-import { findStage } from '../../lib/gate';
+import { findStages } from '../../lib/gate';
 import { LAYERS, KINDS } from '../../content/schemas';
 
 const types = await getTestTypes();
@@ -20,8 +20,7 @@ const kinds = KINDS.map((k) => ({
 const { stages, href, repo } = await loadGate();
 const byStage: Record<string, { title: string; href: string }[]> = {};
 for (const t of types) {
-  const s = findStage(stages, t.data.gateJob, t.id);
-  if (s) (byStage[s.job] ??= []).push({ title: t.data.title, href: `/test-types/${t.id}` });
+  for (const s of findStages(stages, t.data.gateJobs, t.id)) (byStage[s.job] ??= []).push({ title: t.data.title, href: `/test-types/${t.id}` });
 }
 ---
 <BaseLayout title="Test types" description="Every test type, the question it answers, where it runs in the quality gate, and code to start from.">

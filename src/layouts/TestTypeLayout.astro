@@ -20,7 +20,7 @@ const siblings = (await getTestTypes()).filter((t) => t.data.layer === d.layer);
     <article data-pagefind-body>
       <Breadcrumb text={`test-types / ${d.kind} / ${d.layer}`} />
       <h1>{d.title}</h1>
-      <WhereItRuns typeId={entry.id} layer={d.layer} kind={d.kind} gateJob={d.gateJob} />
+      <WhereItRuns typeId={entry.id} layer={d.layer} kind={d.kind} gateJobs={d.gateJobs} />
       <h2>What it is</h2>
       <p>{d.what}</p>
       <h2>The question it answers</h2>
