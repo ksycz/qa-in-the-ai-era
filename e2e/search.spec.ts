@@ -30,3 +30,17 @@ test('search finds news items and radar entries', async ({ page }) => {
   await dialog.getByRole('textbox').fill('Stryker');
   await expect(dialog.locator('a[href*="/radar"]').first()).toBeVisible();
 });
+
+test('typing straight after Control+K is not lost, even on a slow network', async ({ page }) => {
+  await page.route('**/pagefind/pagefind-ui.js', async (route) => {
+    await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
+  await page.goto('/');
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('mutation');
+  const dialog = page.getByRole('dialog', { name: 'Search' });
+  await expect(dialog.getByRole('textbox')).toHaveValue('mutation');
+  await expect(dialog.locator('a[href*="/guides/mutation-testing"]').first()).toBeVisible();
+  await expect(dialog.getByRole('textbox')).toBeFocused();
+});

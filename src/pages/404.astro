@@ -1,0 +1,15 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import StatusLine from '../components/ui/StatusLine.astro';
+---
+<BaseLayout title="Page not found" description="This page does not exist." noindex>
+  <div class="container wrap">
+    <StatusLine items={[{ state: 'fail', text: 'HTTP 404' }]} />
+    <h1>404: this page doesn't exist</h1>
+    <p class="muted">It may have moved, or it may still be a draft that hasn't been published yet.</p>
+    <p><a href="/">Go to the home page</a> or browse the <a href="/guides">guides</a>.</p>
+  </div>
+</BaseLayout>
+<style>
+  .wrap { padding-top: 60px; max-width: 760px; }
+</style>
