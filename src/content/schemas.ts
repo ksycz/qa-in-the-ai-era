@@ -42,10 +42,12 @@ export const testTypeSchema = z.object({
   title: z.string().min(1),
   description: z.string().min(1),
   layer: z.enum(LAYERS),
+  what: z.string().min(1),
   question: z.string().min(1),
   whenYes: z.array(z.string()).min(1),
   whenNo: z.array(z.string()).min(1),
   tools: z.object({ primary: toolRefSchema, alternatives: z.array(toolRefSchema).default([]) }),
+  ai: z.string().min(1),
   ...authored,
 });
 

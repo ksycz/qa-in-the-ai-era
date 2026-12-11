@@ -31,7 +31,7 @@ describe('guideSchema', () => {
 describe('testTypeSchema', () => {
   it('requires a question and tools', () => {
     const tt = {
-      title: 'Unit', description: 'd', layer: 'unit', question: 'Does the logic work?',
+      title: 'Unit', description: 'd', layer: 'unit', what: 'Tests one unit.', ai: 'Agents write many.', question: 'Does the logic work?',
       whenYes: ['pure logic'], whenNo: ['UI layout'],
       tools: { primary: { name: 'Vitest', radar: 'vitest' }, alternatives: [{ name: 'Jest' }] },
       author: 'K', reviewed: '2026-12-11', tags: [], labs: [], status: 'draft',

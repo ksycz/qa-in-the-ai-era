@@ -1,0 +1,20 @@
+---
+title: Fixture type
+description: A test type used only by the end-to-end tests.
+layer: unit
+what: A fixture test type.
+question: Does the template render every section?
+whenYes: [Always in tests]
+whenNo: [Never in production]
+tools:
+  primary: { name: Vitest }
+  alternatives: [{ name: Jest }]
+ai: Agents can write fixtures too.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+status: published
+---
+
+```ts
+expect(1 + 1).toBe(2);
+```
