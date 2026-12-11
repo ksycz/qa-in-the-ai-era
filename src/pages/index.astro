@@ -28,7 +28,7 @@ const link = (slug: string) => (pages.has(slug) ? `/${slug}` : undefined);
         { state: 'pass', text: `${stats.testTypes} test types` },
         stats.newsLine,
       ]} />
-      <DiffHeadline before="Quality " deleted="checked by hand" inserted="proven by gates" after=", when agents write the code." />
+      <DiffHeadline before="Tests that " deleted="pass" inserted="catch bugs" after=", when AI writes the code." />
       <p class="lede">Metrics, quality gates, test types and agentic testing, with TypeScript, Playwright and Vitest examples from running labs.</p>
     </div>
   </section>
@@ -57,10 +57,10 @@ const link = (slug: string) => (pages.has(slug) ? `/${slug}` : undefined);
       </ul>
       {!link('guides/quality-metrics') && <p class="soon">coming soon</p>}
     </Tile>
-    <Tile label="production · SRE" state="pass" href={link('guides/sre-for-qa')}>
+    <Tile label="production · SRE" state="pass" href="/sre">
       <h3>Confirm it in production</h3>
       <p>SLOs, error budgets, canaries and synthetic checks, for testers.</p>
-      {!link('guides/sre-for-qa') && <p class="soon">coming soon</p>}
+      <p class="soon">first pages coming soon</p>
     </Tile>
   </section>
 

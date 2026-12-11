@@ -7,12 +7,12 @@ import { NEWS_CATEGORIES } from '../content/schemas';
 interface Props { category?: NewsCategory; }
 const { category } = Astro.props;
 const items = await getNews(category);
-const title = category ? `News · ${CATEGORY_LABEL[category]}` : 'News';
+const title = category ? `AI + QA news · ${CATEGORY_LABEL[category]}` : 'AI + QA news';
 ---
 <BaseLayout title={title} description="Curated news on AI-assisted testing, testing agents and quality engineering, summarised by AI and reviewed by a person.">
   <div class="container wrap" data-pagefind-body>
-    <h1>News</h1>
-    <p class="muted">Found by a daily search, summarised by AI, approved by a person before it appears here.</p>
+    <h1>AI + QA news</h1>
+    <p class="muted">News on AI in testing and on testing AI. Found by a daily search, summarised by AI, approved by a person before it appears here.</p>
     <nav aria-label="News categories" class="filter">
       <a href="/news" aria-current={!category ? 'page' : undefined}>All</a>
       {NEWS_CATEGORIES.map((c) => <a href={`/news/${c}`} aria-current={c === category ? 'page' : undefined}>{CATEGORY_LABEL[c]}</a>)}

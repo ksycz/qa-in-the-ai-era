@@ -128,6 +128,7 @@ ROADMAP.md            roadmapa projektu (zdroj i pro stránku /roadmap)
 - Testing money and transactions.
 - Contract testing.
 - SRE for QA: SLO, error budget, synthetic monitoring, canary, incidenty.
+- **[rozhodla jsi 11. 12.] Hlavní menu:** News (se štítkem AI + QA, první) · Guides · Test types · SRE for QA · Tools radar. Roadmap a About jsou v patičce. **SRE for QA je samostatná záložka** (`/sre`), protože poroste ve velkou oblast: stránky pro jednotlivé metriky, nástroje, SLO, syntetické kontroly, observabilitu a incidenty. Dokud chybí lab, úvodní stránka ukazuje mapu témat označených jako plánovaná a neodkazuje na neexistující stránky.
 - Quality metrics a dashboard (DORA, escape rate, flaky rate, mutation score, risk coverage).
 - Quality gates obecně.
 - The QA lead in an AI team: standardy, vlastnictví quality konfigurace, metriky, proces.
