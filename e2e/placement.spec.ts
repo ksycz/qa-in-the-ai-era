@@ -38,4 +38,5 @@ test('a type that runs in several stages marks each of them', async ({ page }) =
   await expect(where.locator('[aria-current="true"]')).toHaveText(['System', 'Service', 'Unit']);
   await expect(where.locator('[aria-current="step"]')).toHaveText([/Stage 1 · Fast/, /Stage 4 · End to end/]);
   await expect(where).toContainText('reruns the tests on every layer');
+  await expect(page.getByRole('navigation', { name: 'Section' })).not.toContainText('layers layer');
 });

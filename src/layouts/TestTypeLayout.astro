@@ -16,7 +16,7 @@ const siblings = (await getTestTypes()).filter((t) => t.data.layer === d.layer);
 ---
 <BaseLayout title={`${d.title} testing`} description={d.description}>
   <div class="container page">
-    <SectionNav label={`${LAYER_LABEL[d.layer]} layer`} current={`/test-types/${entry.id}`} items={siblings.map((t) => ({ title: t.data.title, href: `/test-types/${t.id}` }))} />
+    <SectionNav label={d.layer === 'across' ? LAYER_LABEL[d.layer] : `${LAYER_LABEL[d.layer]} layer`} current={`/test-types/${entry.id}`} items={siblings.map((t) => ({ title: t.data.title, href: `/test-types/${t.id}` }))} />
     <article data-pagefind-body>
       <Breadcrumb text={`test-types / ${d.kind} / ${d.layer}`} />
       <h1>{d.title}</h1>
