@@ -26,3 +26,29 @@
   what: Static analysis with its own quality gates; the built-in "Sonar way for agentic AI" gate is meant for code written by agents.
   why: One place for bugs, security issues, duplication and dependency risks on new code, shown on the pull request. Its coverage condition only proves the tests ran the code, so pair it with mutation testing.
   pages: [guides/sonarqube-quality-gates]
+- id: playwright
+  name: Playwright
+  ring: adopt
+  area: e2e
+  what: End-to-end testing for web apps in Chromium, Firefox and WebKit, with its own test runner, auto-waiting and traces.
+  why: The default for browser tests. Tests that find elements by role and label read like what a customer does, and a trace shows what happened when a test fails in CI.
+  pages: [test-types/regression, guides/quality-gate-github-actions]
+- id: gitleaks
+  name: gitleaks
+  ring: adopt
+  area: security
+  what: Secret scanner for git repositories, files and piped input; its git mode reads the whole history.
+  why: A fast first layer against tokens and keys an agent pastes into code, tests or fixtures. Run it before commit and again in CI.
+  pages: [guides/secrets-and-customer-data]
+- id: axe-core
+  name: axe-core
+  ring: adopt
+  area: accessibility
+  what: Accessibility rules engine that checks a rendered page against WCAG rules; @axe-core/playwright runs it inside Playwright tests.
+  why: Catches the accessibility bugs a machine can find, on every page and every PR. It can't judge everything, so a person still checks the rest.
+- id: playwright-mcp
+  name: Playwright MCP
+  ring: assess
+  area: ai-agents
+  what: A Model Context Protocol server that lets an AI agent drive a real browser through Playwright, reading the page's accessibility tree.
+  why: Useful for letting an agent explore a page or draft a test. The tests it writes still need a person to check them against the requirement.
