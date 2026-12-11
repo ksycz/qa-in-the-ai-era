@@ -24,3 +24,8 @@ export function homeStats(guides: Statused[], testTypes: Statused[], news: Dated
   }
   return { guides: count(guides), testTypes: count(testTypes), newsLine };
 }
+
+/** "1 guide", "2 guides", "0 guides". */
+export function countLabel(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
