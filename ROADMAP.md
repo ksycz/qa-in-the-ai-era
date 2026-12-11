@@ -11,7 +11,12 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - News pipeline built: daily search, AI summaries, one rolling pull request for review, duplicate links skipped
 
 ## Next
+- Risk-based testing and service tiers: how to rate risk, assign tiers, and set stricter gate bars for higher tiers (first in line; research writer started)
 - Gate check pages, drafted by research writers with cited sources: AGENTS.md vs hooks, Pull request size, New packages and slopsquatting, Secrets and customer data, then No tests removed or skipped and No real payment data
+- Test theory tab: test analysis, test strategy, and a good bug report template
+- Linters: why they matter more when agents write the code, and what else belongs in Stage 1 (formatting, unused code and dependencies, known-vulnerable dependencies, static security analysis, architecture rules)
+- A guard for the agent: the golden path's command guard hook, its rules, its two-sided tests and the mutation run on it
+- Sub-navigation in every tab, so the sections are visible without scrolling
 - AI challenges in testing: slopsquatting, big pull requests and the other risks that come with agent-written code
 - Page ideas from the news: once a week an agent reads the approved news and the existing pages and suggests two or three new pages, each with a reason and sources, in one GitHub issue. It suggests only; a person decides
 - Regression test type: reviewed and published
