@@ -1,7 +1,96 @@
 ---
+import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { SITE } from '../site';
+import DiffHeadline from '../components/ui/DiffHeadline.astro';
+import StatusLine from '../components/ui/StatusLine.astro';
+import Tile from '../components/ui/Tile.astro';
+import GateBar from '../components/ui/GateBar.astro';
+import MutantGrid from '../components/viz/MutantGrid.astro';
+import NewsTile from '../components/home/NewsTile.astro';
+import MutantPattern from '../components/home/MutantPattern.astro';
+import { homeStats } from '../lib/home';
+import { visiblePages } from '../lib/content';
+
+const [guides, testTypes, news, labs] = await Promise.all([
+  getCollection('guides'), getCollection('testTypes'), getCollection('news'), getCollection('labs'),
+]);
+const stats = homeStats(guides, testTypes, news, new Date());
+const latest = [...news].sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+const pages = await visiblePages();
+const link = (slug: string) => (pages.has(slug) ? `/${slug}` : undefined);
 ---
-<BaseLayout title={SITE.title} description="Metrics, quality gates, test types and agentic testing for QA engineers and leads.">
-  <div class="container"><h1>{SITE.title}</h1></div>
+<BaseLayout title="QA in the AI Era" description="Metrics, quality gates, test types and agentic testing for QA engineers and leads, with code from running labs.">
+  <section class="hero">
+    <div class="container rel">
+      <MutantPattern />
+      <StatusLine items={[
+        { state: 'pass', text: `${stats.guides} guides` },
+        { state: 'pass', text: `${stats.testTypes} test types` },
+        stats.newsLine,
+      ]} />
+      <DiffHeadline before="Quality " deleted="checked by hand" inserted="proven by gates" after=", when agents write the code." />
+      <p class="lede">Metrics, quality gates, test types and agentic testing, with TypeScript, Playwright and Vitest examples from running labs.</p>
+    </div>
+  </section>
+
+  <section class="container bento" aria-label="Start here">
+    <Tile label="flagship · mutation testing" state="fail" size="big" href={link('guides/mutation-testing')}>
+      <h3>100% coverage. All green. Still wrong.</h3>
+      <p>A transfer of exactly €2,000 is rejected, and only the mutation gate notices.</p>
+      <MutantGrid killed={9} survived={3} caption="PR 9" />
+      <GateBar state="fail" label="gate · can this PR merge?" detail="75% / 80%" />
+      {!link('guides/mutation-testing') && <p class="soon">coming soon</p>}
+    </Tile>
+    <Tile label="test types" state="pass" href="/test-types">
+      <h3>Every layer, with code</h3>
+      <ul class="layers">
+        <li>e2e · synthetic <span>Playwright</span></li>
+        <li>contract · API <span>Pact · Playwright</span></li>
+        <li>unit · property <span>Vitest · fast-check</span></li>
+      </ul>
+    </Tile>
+    <NewsTile items={latest.map((n) => ({ title: n.data.title, url: n.data.url, category: n.data.category }))} />
+    <Tile label="leading quality" state="flaky" href={link('guides/quality-metrics')}>
+      <h3>Good or lucky?</h3>
+      <ul class="quad" aria-label="Risk coverage against escaped defects">
+        <li>exposed</li><li>wrong risks</li><li>lucky</li><li class="good">good ✓</li>
+      </ul>
+      {!link('guides/quality-metrics') && <p class="soon">coming soon</p>}
+    </Tile>
+    <Tile label="production · SRE" state="pass" href={link('guides/sre-for-qa')}>
+      <h3>Confirm it in production</h3>
+      <p>SLOs, error budgets, canaries and synthetic checks, for testers.</p>
+      {!link('guides/sre-for-qa') && <p class="soon">coming soon</p>}
+    </Tile>
+  </section>
+
+  <section class="container" id="labs" aria-labelledby="labs-h">
+    <h2 id="labs-h">Labs</h2>
+    <p class="muted">Every guide points to running code in one of these public repositories.</p>
+    <ul class="labs">
+      {labs.filter((l) => l.data.listed).map((l) => (
+        <li><a href={l.data.repo}><b class="mono">{l.id}</b><span>{l.data.description}</span></a></li>
+      ))}
+    </ul>
+  </section>
 </BaseLayout>
+
+<style>
+  .hero { padding: 54px 0 30px; overflow: hidden; }
+  .rel { position: relative; }
+  .lede { font-size: 1.05rem; line-height: 1.6; color: #aab6b0; max-width: 600px; position: relative; }
+  .bento { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 14px; margin-bottom: 30px; }
+  .layers { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 5px; font: 600 0.72rem var(--font-mono); }
+  .layers li { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 6px; background: var(--panel-2); border-left: 3px solid var(--pass); }
+  .layers span { color: var(--muted); font-weight: 400; }
+  .quad { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font: 600 0.7rem var(--font-mono); }
+  .quad li { padding: 9px; border-radius: 6px; background: var(--panel-2); color: var(--muted); }
+  .quad .good { background: var(--pass-bg); color: var(--pass); }
+  .soon { font: 600 0.72rem var(--font-mono); color: var(--flaky); margin: 10px 0 0; }
+  .labs { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .labs a { display: block; height: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; color: var(--txt); text-decoration: none; }
+  .labs a:hover { border-color: var(--pass-border); }
+  .labs b { display: block; color: var(--pass); font-size: 0.85rem; margin-bottom: 6px; }
+  .labs span { color: var(--muted); font-size: 0.88rem; line-height: 1.5; }
+  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } }
+</style>
