@@ -5,7 +5,7 @@ test('home hero reads as a diff', async ({ page }) => {
   const h1 = page.getByRole('heading', { level: 1 });
   await expect(h1.locator('del')).toHaveText('checked by hand');
   await expect(h1.locator('ins')).toHaveText('proven by gates');
-  await expect(page.locator('.status-line')).toContainText(/✓ \d+ guides/);
+  await expect(page.locator('.status-line')).toContainText(/✓ \d+ guides?\b/);
 });
 
 test('flagship tile links to the mutation testing guide', async ({ page }) => {

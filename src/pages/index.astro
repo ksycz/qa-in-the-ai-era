@@ -8,7 +8,7 @@ import GateBar from '../components/ui/GateBar.astro';
 import MutantGrid from '../components/viz/MutantGrid.astro';
 import NewsTile from '../components/home/NewsTile.astro';
 import MutantPattern from '../components/home/MutantPattern.astro';
-import { homeStats } from '../lib/home';
+import { countLabel, homeStats } from '../lib/home';
 import { visiblePages } from '../lib/content';
 
 const [guides, testTypes, news, labs] = await Promise.all([
@@ -24,8 +24,8 @@ const link = (slug: string) => (pages.has(slug) ? `/${slug}` : undefined);
     <div class="container rel">
       <MutantPattern />
       <StatusLine items={[
-        { state: 'pass', text: `${stats.guides} guides` },
-        { state: 'pass', text: `${stats.testTypes} test types` },
+        { state: 'pass', text: countLabel(stats.guides, 'guide', 'guides') },
+        { state: 'pass', text: countLabel(stats.testTypes, 'test type', 'test types') },
         stats.newsLine,
       ]} />
       <DiffHeadline before="Quality " deleted="checked by hand" inserted="proven by gates" after=", when agents write the code." />
