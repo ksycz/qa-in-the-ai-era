@@ -16,6 +16,8 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run build:e2e && npm run e2e",
     "check:labs": "node scripts/check-labs.ts",
     "check:news": "node scripts/check-news.ts",
+    "check:lab-drift": "node scripts/lab-drift.ts",
+    "preview:drafts": "INCLUDE_DRAFTS=1 astro build && astro preview --port 4321 --ignore-lock",
     "build:e2e": "FIXTURES=1 INCLUDE_DRAFTS=1 astro build && pagefind --site dist && node scripts/check-dist-links.ts"
   },
   "devDependencies": {
