@@ -17,6 +17,8 @@ tools:
     - { name: Jest }
     - { name: node:test }
     - { name: fast-check (random inputs), radar: fast-check }
+kind: functional
+gateJobs: [fast]
 ai:
   - Agents write unit tests fast, but often take the expected value from running the code instead of from the requirement.
   - Keep the requirement next to the test and name it in the test, so the expected values come from the rule.

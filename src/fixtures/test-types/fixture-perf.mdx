@@ -1,0 +1,22 @@
+---
+title: Fixture perf
+description: A non-functional test type used only by the end-to-end tests.
+layer: system
+kind: non-functional
+what: A fixture non-functional test type.
+question: Is the template fast enough?
+whenYes: [Always in tests]
+whenNo: [Never in production]
+tools:
+  primary: { name: k6 }
+ai:
+  - Agents can write load scripts too.
+  - Check the thresholds against the requirement.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+status: published
+---
+
+```js
+export default function () {}
+```

@@ -1,0 +1,47 @@
+---
+import GateStages from './GateStages.astro';
+import { loadGate } from '../../lib/gate-load';
+import { findStages, pyramidPlacement, PYRAMID_TIERS } from '../../lib/gate';
+import type { LAYERS, KINDS } from '../../content/schemas';
+
+interface Props { typeId: string; layer: (typeof LAYERS)[number]; kind: (typeof KINDS)[number]; gateJobs: string[]; }
+const { typeId, layer, kind, gateJobs } = Astro.props;
+const { stages, href } = await loadGate();
+const mine = findStages(stages, gateJobs, typeId);
+const names = mine.map((s) => s.title);
+const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+const pyramid = pyramidPlacement(layer, kind);
+const TIER_LABEL = { system: 'System', service: 'Service', unit: 'Unit' } as const;
+---
+<figure class="where" aria-label="Where it runs">
+  <div class="pyramid">
+    <p class="label">Test pyramid</p>
+    <ol>
+      {PYRAMID_TIERS.map((t) => (
+        <li data-tier={t} aria-current={pyramid.tiers.includes(t) ? 'true' : undefined}>{TIER_LABEL[t]}</li>
+      ))}
+    </ol>
+    {pyramid.note && <p class="note">{pyramid.note}</p>}
+  </div>
+  <div class="gate">
+    <p class="label">Quality gate in the golden path</p>
+    <GateStages stages={stages} current={mine.map((s) => s.job)} label="Quality gate stages" />
+    <p class="note">
+      {mine.length ? <>Runs in <b>{list}</b>. Every stage must pass before a PR can merge.</> : <>Not in the golden path gate yet.</>}
+      {' '}<a href={href}>quality.yml</a>
+    </p>
+  </div>
+</figure>
+<style>
+  .where { margin: 8px 0 12px; display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .label { font: 600 0.72rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 0 0 8px; }
+  .pyramid ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; justify-items: center; }
+  .pyramid li { text-align: center; font: 600 0.78rem var(--font-mono); padding: 6px 0; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+  .pyramid li[data-tier='system'] { width: 50%; }
+  .pyramid li[data-tier='service'] { width: 75%; }
+  .pyramid li[data-tier='unit'] { width: 100%; }
+  .pyramid li[aria-current='true'] { background: var(--pass-bg); border-color: var(--pass); color: var(--pass); }
+  .note { font-size: 0.82rem; color: var(--muted); margin: 8px 0 0; }
+  .note b { color: var(--txt); }
+  @media (max-width: 700px) { .where { grid-template-columns: minmax(0, 1fr); } .pyramid { max-width: 220px; } }
+</style>

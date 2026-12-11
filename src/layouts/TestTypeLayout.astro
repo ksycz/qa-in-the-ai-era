@@ -5,6 +5,7 @@ import SectionNav from '../components/nav/SectionNav.astro';
 import Breadcrumb from '../components/nav/Breadcrumb.astro';
 import ToolsBlock from '../components/ToolsBlock.astro';
 import LabLinks from '../components/LabLinks.astro';
+import WhereItRuns from '../components/gate/WhereItRuns.astro';
 import { getTestTypes, LAYER_LABEL } from '../lib/content';
 import { formatReviewed } from '../lib/links';
 
@@ -15,10 +16,11 @@ const siblings = (await getTestTypes()).filter((t) => t.data.layer === d.layer);
 ---
 <BaseLayout title={`${d.title} testing`} description={d.description}>
   <div class="container page">
-    <SectionNav label={`${LAYER_LABEL[d.layer]} layer`} current={`/test-types/${entry.id}`} items={siblings.map((t) => ({ title: t.data.title, href: `/test-types/${t.id}` }))} />
+    <SectionNav label={d.layer === 'across' ? LAYER_LABEL[d.layer] : `${LAYER_LABEL[d.layer]} layer`} current={`/test-types/${entry.id}`} items={siblings.map((t) => ({ title: t.data.title, href: `/test-types/${t.id}` }))} />
     <article data-pagefind-body>
-      <Breadcrumb text={`test-types / ${d.layer}`} />
+      <Breadcrumb text={`test-types / ${d.kind} / ${d.layer}`} />
       <h1>{d.title}</h1>
+      <WhereItRuns typeId={entry.id} layer={d.layer} kind={d.kind} gateJobs={d.gateJobs} />
       <h2>What it is</h2>
       <p>{d.what}</p>
       <h2>The question it answers</h2>

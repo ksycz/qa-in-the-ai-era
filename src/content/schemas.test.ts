@@ -34,16 +34,28 @@ describe('testTypeSchema', () => {
       title: 'Unit', description: 'd', layer: 'unit', what: 'Tests one unit.', ai: ['Agents write many.', 'Check the expected values.'], question: 'Does the logic work?',
       whenYes: ['pure logic'], whenNo: ['UI layout'],
       tools: { primary: { name: 'Vitest', radar: 'vitest' }, alternatives: [{ name: 'Jest' }] },
+      kind: 'functional', gateJobs: ['fast'],
       author: 'K', reviewed: '2026-12-11', tags: [], labs: [], status: 'draft',
     };
     expect(testTypeSchema.safeParse(tt).success).toBe(true);
     const { question: _q, ...noQ } = tt;
     expect(testTypeSchema.safeParse(noQ).success).toBe(false);
   });
+  it('needs functional or non-functional; the gate stage is optional', () => {
+    const tt = {
+      title: 'Unit', description: 'd', layer: 'unit', what: 'w', question: 'q', whenYes: ['y'], whenNo: ['n'], ai: ['a', 'b'],
+      tools: { primary: { name: 'Vitest' } }, author: 'K', reviewed: '2026-12-11', status: 'draft',
+    };
+    expect(testTypeSchema.safeParse(tt).success).toBe(false);
+    expect(testTypeSchema.safeParse({ ...tt, kind: 'manual' }).success).toBe(false);
+    expect(testTypeSchema.safeParse({ ...tt, kind: 'non-functional' }).success).toBe(true);
+    expect(testTypeSchema.parse({ ...tt, kind: 'functional' }).gateJobs).toEqual([]);
+    expect(testTypeSchema.safeParse({ ...tt, kind: 'functional', layer: 'across', gateJobs: ['fast', 'e2e'] }).success).toBe(true);
+  });
   it('needs 2 to 4 points on what changes with AI', () => {
     const tt = {
       title: 'Unit', description: 'd', layer: 'unit', what: 'w', question: 'q', whenYes: ['y'], whenNo: ['n'],
-      tools: { primary: { name: 'Vitest' } }, author: 'K', reviewed: '2026-12-11', status: 'draft',
+      tools: { primary: { name: 'Vitest' } }, kind: 'functional', author: 'K', reviewed: '2026-12-11', status: 'draft',
     };
     expect(testTypeSchema.safeParse({ ...tt, ai: 'One paragraph.' }).success).toBe(false);
     expect(testTypeSchema.safeParse({ ...tt, ai: ['Only one.'] }).success).toBe(false);

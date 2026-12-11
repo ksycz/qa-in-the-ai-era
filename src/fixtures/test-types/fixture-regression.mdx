@@ -1,0 +1,24 @@
+---
+title: Fixture regression
+description: A regression test type used only by the end-to-end tests.
+layer: across
+what: A fixture test type.
+question: Does everything that rendered before still render?
+whenYes: [Always in tests]
+whenNo: [Never in production]
+tools:
+  primary: { name: Vitest }
+  alternatives: [{ name: Jest }]
+kind: functional
+gateJobs: [e2e, fast]
+ai:
+  - Agents can write fixtures too.
+  - Check them against the requirement.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+status: published
+---
+
+```ts
+expect(1 + 1).toBe(2);
+```

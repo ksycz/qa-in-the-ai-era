@@ -17,7 +17,7 @@ const current = `/guides/${entry.id}`;
 // Guides that don't place it get the lab links at the end, so they are never lost.
 const placesLabLinks = /<LabLinks\b/.test(entry.body ?? '');
 ---
-<BaseLayout title={d.title} description={d.description}>
+<BaseLayout title={d.title} description={d.description} tab={d.section === 'quality-gates' ? '/quality-gates' : undefined}>
   <div class="container page">
     <SectionNav label={SECTION_LABEL[d.section]} current={current} items={siblings.map((g) => ({ title: g.data.title, href: `/guides/${g.id}` }))} />
     <article data-pagefind-body>

@@ -1,10 +1,11 @@
 ---
 import { SITE } from '../site';
-import { NAV } from '../lib/nav';
+import { NAV, currentTab } from '../lib/nav';
 import Search from './Search.astro';
 
 
-const path = Astro.url.pathname;
+interface Props { tab?: string; }
+const tab = currentTab(Astro.url.pathname, Astro.props.tab);
 const dots = ['k', 'k', 's', 'k', 'k', 'k'];
 ---
 <header class="site-header">
@@ -16,7 +17,7 @@ const dots = ['k', 'k', 's', 'k', 'k', 'k'];
     <nav aria-label="Main">
       <ul>
         {NAV.map((n) => (
-          <li><a href={n.href} aria-current={path.startsWith(n.href) ? 'page' : undefined}>{n.label}</a></li>
+          <li><a href={n.href} aria-label={n.ariaLabel} aria-current={n.href === tab ? 'page' : undefined}>{n.label}{n.tag && <span class="tag">{n.tag}</span>}</a></li>
         ))}
       </ul>
     </nav>
@@ -35,4 +36,5 @@ const dots = ['k', 'k', 's', 'k', 'k', 'k'];
   nav ul { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
   nav a { color: var(--muted); text-decoration: none; font-size: 0.92rem; }
   nav a:hover, nav a[aria-current='page'] { color: var(--txt); }
+  .tag { margin-left: 6px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--pass-border); background: var(--pass-bg); color: var(--pass); font: 600 0.68rem var(--font-mono); vertical-align: 1px; }
 </style>

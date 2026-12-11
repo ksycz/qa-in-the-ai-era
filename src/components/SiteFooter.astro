@@ -1,9 +1,17 @@
 ---
 import { SITE } from '../site';
+import { FOOTER_NAV } from '../lib/nav';
+
+const path = Astro.url.pathname;
 ---
 <footer class="site-footer">
   <div class="container inner">
     <p class="mono status"><span class="led" aria-hidden="true"></span> AI-assisted, human-reviewed</p>
+    <nav aria-label="Site">
+      <ul>
+        {FOOTER_NAV.map((n) => <li><a href={n.href} aria-current={path.startsWith(n.href) ? 'page' : undefined}>{n.label}</a></li>)}
+      </ul>
+    </nav>
     <p class="muted">
       Written by {SITE.author}. Content licensed{' '}
       <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, code licensed MIT.{' '}
@@ -18,4 +26,7 @@ import { SITE } from '../site';
   .status { color: var(--pass); margin: 0; font-size: 0.82rem; display: flex; align-items: center; gap: 8px; }
   .led { width: 7px; height: 7px; border-radius: 50%; background: var(--pass); display: inline-block; }
   p { margin: 0; }
+  nav ul { display: flex; gap: 18px; list-style: none; margin: 0; padding: 0; }
+  nav a { color: var(--txt); text-decoration: none; }
+  nav a:hover, nav a[aria-current='page'] { text-decoration: underline; text-underline-offset: 3px; }
 </style>

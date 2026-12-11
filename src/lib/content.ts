@@ -13,6 +13,7 @@ export const LAYER_LABEL: Record<(typeof LAYERS)[number], string> = {
   unit: 'Unit',
   service: 'Service',
   system: 'System',
+  across: 'Across layers',
   production: 'Production',
   meta: 'Meta',
 };

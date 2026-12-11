@@ -1,0 +1,37 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SRE_AREAS } from '../../lib/sre';
+---
+<BaseLayout title="SRE for QA" description="Confirm it in production: SLOs, error budgets, metrics, synthetic checks, observability and incidents, written for testers.">
+  <div class="container page">
+    <h1>SRE for QA</h1>
+    <p class="muted lede">The gate proves a change before it merges. Production confirms it. This part of the site is the reliability side of quality, written for testers, not for SRE specialists.</p>
+    <p class="notice">The lab for this area is being built. Topics below are planned and get their pages as the code behind them runs. See the <a href="/roadmap">roadmap</a>.</p>
+    {SRE_AREAS.map((area) => (
+      <section>
+        <h2>{area.title}</h2>
+        <p class="muted">{area.text}</p>
+        <ul class="topics">
+          {area.topics.map((t) => (
+            <li>
+              {t.href ? <a class="topic-title" href={t.href}>{t.title}</a> : <span class="topic-title">{t.title}</span>}
+              {!t.href && <span class="planned">planned</span>}
+              <p>{t.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</BaseLayout>
+<style>
+  .page { padding-top: 36px; max-width: 900px; }
+  .notice { border-left: 3px solid var(--flaky); padding: 8px 14px; background: var(--panel); border-radius: 0 10px 10px 0; font-size: 0.9rem; }
+  section { margin-top: 32px; }
+  .topics { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .topics li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .topic-title { font: 800 1rem var(--font-head); color: var(--txt); }
+  a.topic-title { color: var(--pass); }
+  .planned { margin-left: 8px; font: 600 0.68rem var(--font-mono); color: var(--flaky); border: 1px solid currentColor; border-radius: 999px; padding: 1px 6px; vertical-align: 2px; }
+  .topics p { margin: 6px 0 0; color: var(--muted); font-size: 0.88rem; }
+</style>
