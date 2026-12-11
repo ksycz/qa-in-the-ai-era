@@ -58,7 +58,7 @@ jobs:
         run: |
           test -z "$FIXTURES$INCLUDE_DRAFTS"
           npm run build
-          ! grep -rlq "fixture" dist --include=*.html
+          node scripts/check-production-dist.ts
       - if: steps.gate.outputs.ready == 'true'
         name: Create the Pages project on first deploy
         env:
