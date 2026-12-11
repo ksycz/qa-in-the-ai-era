@@ -17,7 +17,8 @@ const testTypes = defineCollection({
   schema: testTypeSchema,
 });
 const news = defineCollection({
-  loader: glob({ pattern: pattern('news', 'md'), base: './src', generateId }),
+  // Test builds use only fixture news, so the end-to-end tests don't change as real news arrives.
+  loader: glob({ pattern: fixtures ? ['fixtures/news/**/*.md'] : ['content/news/**/*.md'], base: './src', generateId }),
   schema: newsSchema,
 });
 const labs = defineCollection({ loader: file('data/labs.yaml'), schema: labSchema });

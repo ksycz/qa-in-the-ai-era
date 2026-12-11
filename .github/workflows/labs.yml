@@ -1,6 +1,7 @@
 name: labs
 
-# Weekly, non-blocking: warns when a lab's pinned commit is behind its default branch.
+# Weekly, non-blocking: warns when a lab's pinned commit is behind its default branch,
+# and when a news item's source link no longer opens.
 on:
   schedule:
     - cron: '0 6 * * 1'
@@ -24,3 +25,5 @@ jobs:
       - run: npm run check:labs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - run: npm run check:news
+        if: always()
