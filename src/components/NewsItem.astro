@@ -11,7 +11,10 @@ const d = Astro.props.item.data;
   <p class="meta mono"><Led state="info" />{CATEGORY_LABEL[d.category]} · {d.source} · <time datetime={d.date.toISOString().slice(0, 10)}>{formatReviewed(d.date)}</time></p>
   <h2><a href={d.url} rel="noopener noreferrer" target="_blank">{d.title}</a></h2>
   <p class="summary">{d.summary}</p>
-  <p class="label mono">AI summary</p>
+  <p class="foot mono">
+    <a class="src" href={d.url} rel="noopener noreferrer" target="_blank">Read the source: {d.source} ↗</a>
+    <span class="label">AI summary</span>
+  </p>
 </article>
 <style>
   .news-item { border-bottom: 1px solid var(--line); padding: 20px 0; }
@@ -20,5 +23,7 @@ const d = Astro.props.item.data;
   h2 a { color: var(--txt); text-decoration: none; }
   h2 a:hover { text-decoration: underline; }
   .summary { color: #c9d3ce; margin: 0 0 6px; }
-  .label { display: inline-block; font-size: 0.68rem; color: var(--info); border: 1px solid #24425a; border-radius: 5px; padding: 1px 6px; margin: 0; }
+  .foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 0; font-size: 0.75rem; }
+  .src { color: var(--pass); }
+  .label { font-size: 0.68rem; color: var(--info); border: 1px solid #24425a; border-radius: 5px; padding: 1px 6px; }
 </style>

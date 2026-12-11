@@ -35,3 +35,13 @@ test.describe('without JavaScript', () => {
     await expect(page.locator('article.news-item')).toHaveCount(1);
   });
 });
+
+test('every news item links to its source, by name', async ({ page }) => {
+  await page.goto('/news');
+  for (const item of await page.locator('article.news-item').all()) {
+    const href = await item.locator('h2 a').getAttribute('href');
+    const source = item.getByRole('link', { name: /Read the source/ });
+    await expect(source).toHaveAttribute('href', href!);
+    await expect(source).toHaveAttribute('rel', /noopener/);
+  }
+});

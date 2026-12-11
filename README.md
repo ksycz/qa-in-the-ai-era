@@ -61,6 +61,7 @@ npm run check
 | `npm run build:e2e` | The same build with test fixtures and draft pages, used by the end-to-end tests. |
 | `npm run check` | Lint, typecheck, unit tests, both builds and the Playwright and axe tests. |
 | `npm run check:labs` | Reports how far each pinned lab commit is behind its repository. |
+| `npm run check:news` | Checks that every news item's source link opens and stays on its own site. |
 
 ## Project structure
 
@@ -86,6 +87,7 @@ docs/             Design spec, plans and owner setup
 - **A guide** goes in `src/content/guides/<slug>.mdx`, **a test type** in `src/content/test-types/<slug>.mdx`. The required fields are in [`schemas.ts`](src/content/schemas.ts).
 - New pages start as `status: draft`. Drafts are built only for tests, never deployed. To publish one, set `status: published` and a `reviewed:` date.
 - Every link between pages, labs and radar entries is checked at build time. A link to a page that doesn't exist, including one that is still a draft, fails the build and names the page.
+- **A news item** goes in `src/content/news/<date>-<slug>.md` and always links its original source. Before adding one, open the source and check it says what the summary claims, then run `npm run check:news`. A weekly workflow re-checks every source link.
 
 ### Showing lab code
 

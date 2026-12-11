@@ -15,6 +15,7 @@
     "e2e": "playwright test",
     "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run build:e2e && npm run e2e",
     "check:labs": "node scripts/check-labs.ts",
+    "check:news": "node scripts/check-news.ts",
     "build:e2e": "FIXTURES=1 INCLUDE_DRAFTS=1 astro build && pagefind --site dist && node scripts/check-dist-links.ts"
   },
   "devDependencies": {
