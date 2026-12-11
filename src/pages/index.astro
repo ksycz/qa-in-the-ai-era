@@ -28,7 +28,7 @@ const link = (slug: string) => (pages.has(slug) ? `/${slug}` : undefined);
         { state: 'pass', text: `${stats.testTypes} test types` },
         stats.newsLine,
       ]} />
-      <DiffHeadline before="Quality " deleted="checked by hand" inserted="proven by gates" after=", when agents write the code." />
+      <DiffHeadline before="Tests that " deleted="pass" inserted="catch bugs" after=", when AI writes the code." />
       <p class="lede">Metrics, quality gates, test types and agentic testing, with TypeScript, Playwright and Vitest examples from running labs.</p>
     </div>
   </section>
