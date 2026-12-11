@@ -1,0 +1,18 @@
+---
+import type { ToolRef } from '../content/schemas';
+interface Props { primary: ToolRef; alternatives: ToolRef[]; }
+const { primary, alternatives } = Astro.props;
+const href = (t: ToolRef) => (t.radar ? `/radar#${t.radar}` : undefined);
+---
+<div class="tools">
+  <p><span class="k">primary</span> {href(primary) ? <a href={href(primary)}>{primary.name}</a> : <b>{primary.name}</b>}</p>
+  {alternatives.length > 0 && (
+    <p><span class="k">alternatives</span> {alternatives.map((t, i) => <>{i > 0 && ', '}{href(t) ? <a href={href(t)}>{t.name}</a> : t.name}</>)}</p>
+  )}
+  <slot />
+</div>
+<style>
+  .tools { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+  .tools p { margin: 0.3em 0; }
+  .k { display: inline-block; min-width: 110px; font: 600 0.72rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+</style>

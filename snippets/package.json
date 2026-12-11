@@ -1,0 +1,6 @@
+{
+  "name": "qa-in-the-ai-era-snippets",
+  "private": true,
+  "type": "module",
+  "description": "Short web-only code examples. Typechecked in CI by `npm run typecheck` at the repo root."
+}

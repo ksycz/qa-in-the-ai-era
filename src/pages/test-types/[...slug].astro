@@ -1,0 +1,12 @@
+---
+import { render } from 'astro:content';
+import TestTypeLayout from '../../layouts/TestTypeLayout.astro';
+import { getTestTypes } from '../../lib/content';
+
+export async function getStaticPaths() {
+  return (await getTestTypes()).map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+---
+<TestTypeLayout entry={entry}><Content /></TestTypeLayout>

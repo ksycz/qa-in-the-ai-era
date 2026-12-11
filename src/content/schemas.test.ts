@@ -1,0 +1,66 @@
+import { describe, it, expect } from 'vitest';
+import { guideSchema, testTypeSchema, newsSchema, labSchema, radarSchema } from './schemas';
+
+const guide = {
+  title: 'Mutation testing',
+  description: 'Why green tests are not proof.',
+  section: 'quality-gates',
+  order: 1,
+  tldr: 'Coverage asks whether a line ran.',
+  author: 'Katarzyna Vaňous',
+  reviewed: '2026-12-11',
+  tags: ['mutation'],
+  labs: [{ lab: 'quality-golden-path', label: 'Demo PR', pr: 9 }],
+  status: 'published',
+};
+
+describe('guideSchema', () => {
+  it('accepts a valid guide and coerces reviewed to a Date', () => {
+    const g = guideSchema.parse(guide);
+    expect(g.reviewed).toBeInstanceOf(Date);
+  });
+  it('rejects a guide without reviewed', () => {
+    const { reviewed: _r, ...rest } = guide;
+    expect(guideSchema.safeParse(rest).success).toBe(false);
+  });
+  it('rejects an unknown section', () => {
+    expect(guideSchema.safeParse({ ...guide, section: 'misc' }).success).toBe(false);
+  });
+});
+
+describe('testTypeSchema', () => {
+  it('requires a question and tools', () => {
+    const tt = {
+      title: 'Unit', description: 'd', layer: 'unit', what: 'Tests one unit.', ai: 'Agents write many.', question: 'Does the logic work?',
+      whenYes: ['pure logic'], whenNo: ['UI layout'],
+      tools: { primary: { name: 'Vitest', radar: 'vitest' }, alternatives: [{ name: 'Jest' }] },
+      author: 'K', reviewed: '2026-12-11', tags: [], labs: [], status: 'draft',
+    };
+    expect(testTypeSchema.safeParse(tt).success).toBe(true);
+    const { question: _q, ...noQ } = tt;
+    expect(testTypeSchema.safeParse(noQ).success).toBe(false);
+  });
+});
+
+describe('newsSchema', () => {
+  const item = {
+    title: 't', url: 'https://example.com/a', source: 'example.com', date: '2026-12-10',
+    category: 'agents', score: 5, summary: 's', aiSummary: true,
+  };
+  it('accepts a valid item', () => expect(newsSchema.safeParse(item).success).toBe(true));
+  it('rejects score 6', () => expect(newsSchema.safeParse({ ...item, score: 6 }).success).toBe(false));
+  it('rejects a non-URL url', () => expect(newsSchema.safeParse({ ...item, url: 'not a url' }).success).toBe(false));
+});
+
+describe('labSchema', () => {
+  const lab = { id: 'quality-golden-path', repo: 'https://github.com/ksycz/quality-golden-path', commit: 'a'.repeat(40), description: 'd' };
+  it('accepts a 40-hex commit', () => expect(labSchema.safeParse(lab).success).toBe(true));
+  it('rejects a branch name as commit', () => expect(labSchema.safeParse({ ...lab, commit: 'main' }).success).toBe(false));
+});
+
+describe('radarSchema', () => {
+  it('rejects an unknown ring', () => {
+    const r = { id: 'x', name: 'X', ring: 'maybe', area: 'e2e', what: 'w', why: 'y', pages: [] };
+    expect(radarSchema.safeParse(r).success).toBe(false);
+  });
+});

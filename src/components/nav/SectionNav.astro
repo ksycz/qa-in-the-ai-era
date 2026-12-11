@@ -1,0 +1,20 @@
+---
+interface Props { label: string; items: { title: string; href: string }[]; current: string; }
+const { label, items, current } = Astro.props;
+---
+<nav class="section-nav" aria-label="Section">
+  <p class="head">{label}</p>
+  <ul>
+    {items.map((i) => <li><a href={i.href} aria-current={i.href === current ? 'page' : undefined}>{i.title}</a></li>)}
+  </ul>
+</nav>
+<style>
+  .section-nav { font-size: 0.85rem; position: sticky; top: 24px; align-self: start; }
+  @media (max-width: 860px) { .section-nav { position: static; } }
+  .head { font: 600 0.7rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { line-height: 2.1; }
+  a { color: var(--muted); text-decoration: none; }
+  a:hover { color: var(--txt); }
+  a[aria-current='page'] { color: var(--txt); border-left: 2px solid var(--pass); padding-left: 10px; margin-left: -12px; }
+</style>

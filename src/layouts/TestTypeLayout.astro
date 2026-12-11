@@ -1,0 +1,53 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import BaseLayout from './BaseLayout.astro';
+import SectionNav from '../components/nav/SectionNav.astro';
+import Breadcrumb from '../components/nav/Breadcrumb.astro';
+import ToolsBlock from '../components/ToolsBlock.astro';
+import LabLinks from '../components/LabLinks.astro';
+import { getTestTypes, LAYER_LABEL } from '../lib/content';
+import { formatReviewed } from '../lib/links';
+
+interface Props { entry: CollectionEntry<'testTypes'>; }
+const { entry } = Astro.props;
+const d = entry.data;
+const siblings = (await getTestTypes()).filter((t) => t.data.layer === d.layer);
+---
+<BaseLayout title={`${d.title} testing`} description={d.description}>
+  <div class="container page">
+    <SectionNav label={`${LAYER_LABEL[d.layer]} layer`} current={`/test-types/${entry.id}`} items={siblings.map((t) => ({ title: t.data.title, href: `/test-types/${t.id}` }))} />
+    <article data-pagefind-body>
+      <Breadcrumb text={`test-types / ${d.layer}`} />
+      <h1>{d.title}</h1>
+      <h2>What it is</h2>
+      <p>{d.what}</p>
+      <h2>The question it answers</h2>
+      <p class="question">{d.question}</p>
+      <h2>When yes / when no</h2>
+      <div class="when">
+        <ul class="yes" aria-label="When yes">{d.whenYes.map((w) => <li>{w}</li>)}</ul>
+        <ul class="no" aria-label="When no">{d.whenNo.map((w) => <li>{w}</li>)}</ul>
+      </div>
+      <h2>Code</h2>
+      <div class="prose"><slot /></div>
+      <h2>Tools</h2>
+      <ToolsBlock primary={d.tools.primary} alternatives={d.tools.alternatives} />
+      <h2>What changes with AI</h2>
+      <p>{d.ai}</p>
+      <LabLinks labs={d.labs} />
+      <p class="byline mono">By {d.author} · reviewed {formatReviewed(d.reviewed)}</p>
+    </article>
+  </div>
+</BaseLayout>
+<style>
+  .page { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 40px; padding-top: 36px; }
+  article { max-width: 780px; }
+  .question { font: 700 1.2rem var(--font-head); border-left: 3px solid var(--info); padding-left: 14px; }
+  .when { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .when ul { list-style: none; margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+  .when li { padding-left: 22px; position: relative; margin: 4px 0; }
+  .yes li::before { content: '✓'; color: var(--pass); position: absolute; left: 0; font-family: var(--font-mono); }
+  .no li::before { content: '✗'; color: var(--fail); position: absolute; left: 0; font-family: var(--font-mono); }
+  .byline { margin-top: 40px; font-size: 0.8rem; color: var(--muted); }
+  @media (max-width: 860px) { .page, .when { grid-template-columns: minmax(0, 1fr); } }
+</style>

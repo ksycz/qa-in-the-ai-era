@@ -1,0 +1,30 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getGuides, SECTION_LABEL } from '../../lib/content';
+import { SECTIONS } from '../../content/schemas';
+
+const guides = await getGuides();
+const groups = SECTIONS.map((s) => ({ s, items: guides.filter((g) => g.data.section === s) })).filter((g) => g.items.length);
+---
+<BaseLayout title="Guides" description="In-depth guides on quality when agents write the code.">
+  <div class="container" data-pagefind-ignore>
+    <h1>Guides</h1>
+    {groups.length === 0 && <p class="muted">The first guides are on their way.</p>}
+    {groups.map((g) => (
+      <section>
+        <h2>{SECTION_LABEL[g.s]}</h2>
+        <ul class="cards">
+          {g.items.map((i) => <li><a href={`/guides/${i.id}`}><b>{i.data.title}</b><span>{i.data.description}</span></a></li>)}
+        </ul>
+      </section>
+    ))}
+  </div>
+</BaseLayout>
+<style>
+  .container { padding-top: 36px; }
+  .cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .cards a { display: block; height: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; color: var(--txt); text-decoration: none; }
+  .cards a:hover { border-color: var(--pass-border); }
+  .cards b { display: block; font: 800 1.1rem var(--font-head); margin-bottom: 6px; }
+  .cards span { color: var(--muted); font-size: 0.9rem; }
+</style>

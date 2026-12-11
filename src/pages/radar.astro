@@ -1,0 +1,77 @@
+---
+import { getCollection, getEntry } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Led from '../components/ui/Led.astro';
+import { groupRadar, dotPosition, RINGS, AREAS, RING_LABEL, AREA_LABEL, RADAR_SIZE } from '../lib/radar';
+import { visiblePages } from '../lib/content';
+
+const entries = (await getCollection('radar')).map((e) => e.data);
+const grouped = groupRadar(entries);
+const pages = await visiblePages();
+const pageTitle = async (slug: string) => {
+  const [coll, id] = slug.split('/');
+  const e = coll === 'guides' ? await getEntry('guides', id) : await getEntry('testTypes', id);
+  return e?.data.title ?? slug;
+};
+const dots = RINGS.flatMap((ring) =>
+  AREAS.flatMap((area, ai) => (grouped[ring][area] ?? []).map((e, i, arr) => ({ e, ...dotPosition(ring, ai, i, arr.length) }))),
+);
+const ringState = { adopt: 'pass', trial: 'info', assess: 'flaky', hold: 'fail' } as const;
+const list = await Promise.all(
+  RINGS.flatMap((ring) => AREAS.flatMap((area) => (grouped[ring][area] ?? []).map(async (e) => ({
+    e, links: await Promise.all(e.pages.filter((p) => pages.has(p)).map(async (p) => ({ href: `/${p}`, title: await pageTitle(p) }))),
+  })))),
+);
+const C = RADAR_SIZE / 2;
+---
+<BaseLayout title="Tools radar" description="Testing tools and frameworks in Adopt, Trial, Assess and Hold, with the reasons and the pages that use them.">
+  <div class="container wrap" data-pagefind-body>
+    <h1>Tools radar</h1>
+    <p class="muted lede"><b class="adopt">Adopt</b>: use it by default. <b class="trial">Trial</b>: worth a real project. <b class="assess">Assess</b>: worth a look. <b class="hold">Hold</b>: don't start new work with it.</p>
+    <div class="layout">
+      <svg class="radar" viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`} role="group" aria-label="Radar chart of the tools; the same list follows below.">
+        {[195, 160, 120, 70].map((r) => <circle cx={C} cy={C} r={r} />)}
+        {AREAS.map((_, i) => {
+          const a = -Math.PI / 2 + (2 * Math.PI * i) / AREAS.length;
+          return <line x1={C} y1={C} x2={C + 195 * Math.cos(a)} y2={C + 195 * Math.sin(a)} />;
+        })}
+        {dots.map((d) => (
+          <a class="dot" href={`#${d.e.id}`} data-ring={d.e.ring}>
+            <circle cx={d.x} cy={d.y} r="6"><title>{`${d.e.name} · ${RING_LABEL[d.e.ring]}`}</title></circle>
+          </a>
+        ))}
+      </svg>
+      <div class="list">
+        {list.map(({ e, links }) => (
+          <section id={e.id} data-radar-entry class="entry">
+            <h2><Led state={ringState[e.ring]} />{e.name} <span class="tag mono">{RING_LABEL[e.ring]} · {AREA_LABEL[e.area]}</span></h2>
+            <p>{e.what}</p>
+            <p class="why"><b>Why:</b> {e.why}</p>
+            {links.length > 0 && <p class="used mono">Used in: {links.map((l, i) => <>{i > 0 && ' · '}<a href={l.href}>{l.title}</a></>)}</p>}
+          </section>
+        ))}
+        {list.length === 0 && <p class="muted">The radar is being filled in.</p>}
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+<style>
+  .wrap { padding-top: 36px; }
+  .lede b { font-family: var(--font-mono); font-size: 0.85em; }
+  .adopt { color: var(--pass); } .trial { color: var(--info); } .assess { color: var(--flaky); } .hold { color: var(--fail); }
+  .layout { display: grid; grid-template-columns: 420px 1fr; gap: 36px; align-items: start; margin-top: 24px; }
+  .radar { width: 100%; position: sticky; top: 24px; }
+  .radar circle:not(.dot circle) { fill: none; stroke: var(--line); }
+  .radar line { stroke: var(--line); }
+  .dot circle { stroke: var(--bg); stroke-width: 2; }
+  .dot[data-ring='adopt'] circle { fill: var(--pass); } .dot[data-ring='trial'] circle { fill: var(--info); }
+  .dot[data-ring='assess'] circle { fill: var(--flaky); } .dot[data-ring='hold'] circle { fill: var(--fail); }
+  .entry { border-bottom: 1px solid var(--line); padding: 16px 0; scroll-margin-top: 20px; }
+  .entry:target { background: var(--panel); border-radius: 10px; padding: 16px; }
+  .entry h2 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 1.15rem; margin: 0 0 6px; }
+  .tag { font-size: 0.7rem; color: var(--muted); font-weight: 400; }
+  .entry p { margin: 0 0 6px; font-size: 0.95rem; }
+  .why { color: #c9d3ce; }
+  .used { font-size: 0.78rem; color: var(--muted); }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .radar { position: static; max-width: 420px; } }
+</style>

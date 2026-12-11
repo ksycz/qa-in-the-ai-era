@@ -1,0 +1,12 @@
+---
+// Decorative background: a grid of mutants, mostly killed, a few survived.
+const rows = 5, cols = 14;
+const cells = Array.from({ length: rows * cols }, (_, i) => (i * 37) % 23 === 0 ? 's' : (i * 7) % 3 === 0 ? 'e' : 'k');
+---
+<div class="pattern" aria-hidden="true">{cells.map((c) => <i class={c}></i>)}</div>
+<style>
+  .pattern { position: absolute; right: 30px; top: 36px; display: grid; grid-template-columns: repeat(14, 14px); gap: 5px; opacity: 0.55; pointer-events: none; }
+  i { width: 14px; height: 14px; border-radius: 3px; background: #1d2a24; }
+  i.k { background: #1f4a37; } i.s { background: #5a2424; }
+  @media (max-width: 900px) { .pattern { display: none; } }
+</style>

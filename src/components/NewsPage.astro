@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NewsItem from './NewsItem.astro';
+import { getNews, CATEGORY_LABEL, type NewsCategory } from '../lib/news';
+import { NEWS_CATEGORIES } from '../content/schemas';
+
+interface Props { category?: NewsCategory; }
+const { category } = Astro.props;
+const items = await getNews(category);
+const title = category ? `News · ${CATEGORY_LABEL[category]}` : 'News';
+---
+<BaseLayout title={title} description="Curated news on AI-assisted testing, testing agents and quality engineering, summarised by AI and reviewed by a person.">
+  <div class="container wrap" data-pagefind-body>
+    <h1>News</h1>
+    <p class="muted">Found by a daily search, summarised by AI, approved by a person before it appears here.</p>
+    <nav aria-label="News categories" class="filter">
+      <a href="/news" aria-current={!category ? 'page' : undefined}>All</a>
+      {NEWS_CATEGORIES.map((c) => <a href={`/news/${c}`} aria-current={c === category ? 'page' : undefined}>{CATEGORY_LABEL[c]}</a>)}
+    </nav>
+    {items.length === 0
+      ? <p class="empty">No news yet. The first items arrive after the next daily run.</p>
+      : items.map((item) => <NewsItem item={item} />)}
+  </div>
+</BaseLayout>
+<style>
+  .wrap { padding-top: 36px; max-width: 860px; }
+  .filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 8px; }
+  .filter a { font: 600 0.78rem var(--font-mono); padding: 6px 11px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+  .filter a:hover { color: var(--txt); }
+  .filter a[aria-current='page'] { color: var(--bg); background: var(--info); border-color: var(--info); }
+  .empty { color: var(--muted); padding: 30px 0; }
+</style>

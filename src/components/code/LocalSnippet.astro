@@ -1,0 +1,10 @@
+---
+import { Code } from 'astro-expressive-code/components';
+import { loadLocalSnippet } from '../../lib/snippets';
+
+interface Props { path: string; lines?: string; lang?: string; title?: string; }
+const { path, lines, lang = path.split('.').pop() ?? 'txt', title } = Astro.props;
+const code = await loadLocalSnippet(path, lines);
+---
+<div class="snippet"><Code code={code} lang={lang} title={title ?? path.split('/').pop()} /></div>
+<style>.snippet { margin: 0 0 24px; }</style>

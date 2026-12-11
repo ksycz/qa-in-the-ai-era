@@ -1,0 +1,29 @@
+---
+import { getEntry } from 'astro:content';
+import type { LabRef } from '../content/schemas';
+import { blobUrl } from '../lib/labs';
+
+interface Props { labs: LabRef[]; }
+const { labs } = Astro.props;
+const links = await Promise.all(
+  labs.map(async (ref) => {
+    const lab = (await getEntry('labs', ref.lab))!.data;
+    const href = ref.pr ? `${lab.repo}/pull/${ref.pr}` : ref.path ? blobUrl(lab, ref.path) : lab.repo;
+    return { href, label: ref.label, lab: lab.id };
+  }),
+);
+---
+{links.length > 0 && (
+  <section class="labs" aria-labelledby="lab-h">
+    <h2 id="lab-h">See it in the lab</h2>
+    <ul>
+      {links.map((l) => <li><a href={l.href}><span class="mono">{l.lab}</span> · {l.label} <span aria-hidden="true">→</span></a></li>)}
+    </ul>
+  </section>
+)}
+<style>
+  ul { list-style: none; padding: 0; display: grid; gap: 8px; }
+  a { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; color: var(--txt); text-decoration: none; }
+  a:hover { border-color: var(--pass-border); }
+  .mono { color: var(--pass); font-size: 0.85em; }
+</style>

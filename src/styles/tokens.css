@@ -1,0 +1,26 @@
+:root {
+  /* Surfaces */
+  --bg: #0d100f;
+  --panel: #141917;
+  --panel-2: #1a211e;
+  --line: #232a27;
+  --txt: #e8ece9;
+  --muted: #93a09a;
+  /* States: colour always means a CI state, never decoration */
+  --pass: #3ddc97;
+  --fail: #ff5c5c;
+  --flaky: #ffb020;
+  --info: #7cc7ff;
+  --pass-bg: #173a2b;
+  --pass-border: #2a6b4f;
+  --fail-bg: #3a1818;
+  --fail-border: #5a2424;
+  /* Type */
+  --font-head: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-body: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  /* Layout */
+  --radius: 14px;
+  --radius-sm: 8px;
+  --max: 1180px;
+}

@@ -1,0 +1,24 @@
+---
+import { getEntry } from 'astro:content';
+import { Code } from 'astro-expressive-code/components';
+import { loadLabFile, parseLines, extractLines, blobUrl } from '../../lib/labs';
+
+interface Props { lab: string; path: string; lines?: string; lang?: string; title?: string; /** Lines to highlight, numbered within the shown snippet, e.g. "3" or "3-5". */ mark?: string; }
+const { lab: labId, path, lines, lang = path.split('.').pop() ?? 'txt', title, mark } = Astro.props;
+const entry = await getEntry('labs', labId);
+if (!entry) throw new Error(`LabSnippet: unknown lab "${labId}" (add it to data/labs.yaml)`);
+const lab = entry.data;
+const range = lines ? parseLines(lines) : undefined;
+const source = await loadLabFile(lab, path);
+const code = range ? extractLines(source, range) : source.replace(/\n$/, '');
+const href = blobUrl(lab, path, range);
+---
+<div class="snippet">
+  <Code code={code} lang={lang} title={title ?? `${lab.id} · ${path}`} meta={mark ? `{${mark}}` : undefined} />
+  <a class="view" href={href}>View in repo <span aria-hidden="true">→</span></a>
+</div>
+<style>
+  .snippet { margin: 0 0 24px; }
+  .view { display: inline-block; margin-top: 6px; font: 600 0.78rem var(--font-mono); color: var(--pass); text-decoration: none; }
+  .view:hover { text-decoration: underline; }
+</style>

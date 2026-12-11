@@ -1,0 +1,21 @@
+---
+import { SITE } from '../site';
+---
+<footer class="site-footer">
+  <div class="container inner">
+    <p class="mono status"><span class="led" aria-hidden="true"></span> AI-assisted, human-reviewed</p>
+    <p class="muted">
+      Written by {SITE.author}. Content licensed{' '}
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, code licensed MIT.{' '}
+      <a href={SITE.repo}>Source on GitHub</a>.
+    </p>
+  </div>
+</footer>
+
+<style>
+  .site-footer { border-top: 1px solid var(--line); margin-top: 80px; padding: 28px 0 40px; font-size: 0.9rem; }
+  .inner { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .status { color: var(--pass); margin: 0; font-size: 0.82rem; display: flex; align-items: center; gap: 8px; }
+  .led { width: 7px; height: 7px; border-radius: 50%; background: var(--pass); display: inline-block; }
+  p { margin: 0; }
+</style>
