@@ -23,6 +23,8 @@ const siblings = (await getTestTypes()).filter((t) => t.data.layer === d.layer);
       <p>{d.what}</p>
       <h2>The question it answers</h2>
       <p class="question">{d.question}</p>
+      <h2>What changes with AI</h2>
+      <ul class="ai" aria-label="What changes with AI">{d.ai.map((point) => <li>{point}</li>)}</ul>
       <h2>When yes / when no</h2>
       <div class="when">
         <ul class="yes" aria-label="When yes">{d.whenYes.map((w) => <li>{w}</li>)}</ul>
@@ -32,8 +34,6 @@ const siblings = (await getTestTypes()).filter((t) => t.data.layer === d.layer);
       <div class="prose"><slot /></div>
       <h2>Tools</h2>
       <ToolsBlock primary={d.tools.primary} alternatives={d.tools.alternatives} />
-      <h2>What changes with AI</h2>
-      <p>{d.ai}</p>
       <LabLinks labs={d.labs} />
       <p class="byline mono">By {d.author} · reviewed {formatReviewed(d.reviewed)}</p>
     </article>
@@ -43,6 +43,8 @@ const siblings = (await getTestTypes()).filter((t) => t.data.layer === d.layer);
   .page { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 40px; padding-top: 36px; }
   article { max-width: 780px; }
   .question { font: 700 1.2rem var(--font-head); border-left: 3px solid var(--info); padding-left: 14px; }
+  .ai { margin: 0; padding: 14px 16px 14px 36px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--pass); }
+  .ai li { margin: 4px 0; }
   .when { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .when ul { list-style: none; margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
   .when li { padding-left: 22px; position: relative; margin: 4px 0; }

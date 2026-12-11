@@ -35,8 +35,8 @@ test.describe('mutation testing guide', () => {
 
   test('follows the guide skeleton', async ({ page }) => {
     const h2 = await page.locator('article h2').allTextContents();
-    // Spec 5.7: concept pages end with the lab, then what changes with AI.
-    const order = ['Why it matters', 'How it works', 'Code', 'See it in the lab', 'What changes with AI'];
+    // Spec 5.7: what changes with AI comes right after how it works; the lab closes the code part.
+    const order = ['Why it matters', 'How it works', 'What changes with AI', 'Code', 'See it in the lab'];
     const idx = order.map((h) => h2.indexOf(h));
     expect(idx.every((i) => i >= 0), `missing one of ${order.join(', ')} in ${h2.join(' | ')}`).toBe(true);
     expect(idx.every((v, i) => i === 0 || v > idx[i - 1]), `wrong order: ${h2.join(' | ')}`).toBe(true);

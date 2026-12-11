@@ -12,7 +12,15 @@ test('guide template renders breadcrumb, TL;DR, lab link and review line', async
 test('test-type template has the sections in fixed order', async ({ page }) => {
   await page.goto('/test-types/fixture-type');
   await expect(page.locator('main h2')).toHaveText([
-    'What it is', 'The question it answers', 'When yes / when no', 'Code', 'Tools', 'What changes with AI',
+    'What it is', 'The question it answers', 'What changes with AI', 'When yes / when no', 'Code', 'Tools',
+  ]);
+});
+
+test('test-type "What changes with AI" is a list of points', async ({ page }) => {
+  await page.goto('/test-types/fixture-type');
+  await expect(page.getByRole('list', { name: 'What changes with AI' }).getByRole('listitem')).toHaveText([
+    'Agents can write fixtures too.',
+    'Check them against the requirement.',
   ]);
 });
 

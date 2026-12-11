@@ -13,7 +13,7 @@ const { entry } = Astro.props;
 const d = entry.data;
 const siblings = (await getGuides()).filter((g) => g.data.section === d.section);
 const current = `/guides/${entry.id}`;
-// Spec 5.7: a guide places <LabLinks labs={frontmatter.labs} /> before "What changes with AI".
+// Spec 5.7: a guide places <LabLinks labs={frontmatter.labs} /> at the end of its code part.
 // Guides that don't place it get the lab links at the end, so they are never lost.
 const placesLabLinks = /<LabLinks\b/.test(entry.body ?? '');
 ---
