@@ -19,7 +19,8 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 ## Next
 - Definition of tested: what must be true before a change counts as tested, which items a gate checks and which a person checks, and why quality does not end with the release (research writer started)
 - Release and branching strategies for testers: Gitflow, GitHub flow, trunk-based development, semantic versioning, versioning by commit SHA, release trains, feature flags and progressive delivery (research writer started)
-- The last two gate check pages: No tests removed or skipped, and No real payment data
+- The last two gate check pages: No tests removed or skipped, and No real payment data (research writers started)
+- Test types in the stages: a page each for API testing, contract testing, integration testing, smoke tests, end-to-end tests, property-based testing and boundary value testing. Each says what it is, when to use it, and where it runs in the golden path, and the Quality gates stages link to it
 - Linters: why they matter more when agents write the code, and what else belongs in Stage 1 (formatting, unused code and dependencies, known-vulnerable dependencies, static security analysis, architecture rules)
 - A guard for the agent: the golden path's command guard hook, its rules, its two-sided tests and the mutation run on it
 - Test theory tab: test analysis, test strategy, and a good bug report template
@@ -30,7 +31,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - News pipeline: first live run, once the API keys are added
 - Page ideas from the news: once a week an agent reads the approved news and the existing pages and suggests two or three new pages, each with a reason and sources, in one GitHub issue. It suggests only; a person decides
 - SRE for QA: a page per metric (SLIs, SLOs, error budgets and more) and a page about tooling
-- The rest of the content: the remaining test types (property-based, contract, integration, end to end, synthetic checks and the rest of the 19), the other v1 guides (The Golden Path, Quality metrics & dashboard, The AI-assisted workflow, Reviewing AI-written tests, The test pyramid in the AI era, The QA lead playbook, Testing money and transactions, Building a QA agent), a contract testing guide with its own two-service lab, and the tools radar filled in
+- The rest of the content: the remaining test types (synthetic checks and the rest of the 19), the other v1 guides (The Golden Path, Quality metrics & dashboard, The AI-assisted workflow, Reviewing AI-written tests, The test pyramid in the AI era, The QA lead playbook, Testing money and transactions, Building a QA agent), a contract testing guide with its own two-service lab, and the tools radar filled in
 - AI challenges in testing: one overview page linking the gate pages, once most of them exist
 
 ## Later
@@ -58,6 +59,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Light mode
 - Visual regression tests: screenshot comparisons of the key pages in CI, so a design change is seen before it ships
 - Live-site checks after each deploy: smoke tests against qa-in-the-ai-era.pages.dev (pages load, search works, security headers are served) plus a scheduled synthetic check
+- Non-functional testing: performance, load, stress, soak and spike testing, chaos engineering, and the rest (security, accessibility, usability, compatibility, recovery). What each one checks, when it pays off, and where it fits around the gate
 
 ## Left out on purpose
 - Accounts and comments
