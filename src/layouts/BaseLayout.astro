@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import Analytics from '../components/Analytics.astro';
 import { SITE } from '../site';
 import { assertContentIntegrity } from '../lib/content';
 
@@ -31,5 +32,6 @@ const fullTitle = title === SITE.title ? title : `${title} · ${SITE.title}`;
       <slot />
     </main>
     <SiteFooter />
+    <Analytics token={import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN} />
   </body>
 </html>
