@@ -1,10 +1,11 @@
 ---
 import { SITE } from '../site';
-import { NAV } from '../lib/nav';
+import { NAV, currentTab } from '../lib/nav';
 import Search from './Search.astro';
 
 
-const path = Astro.url.pathname;
+interface Props { tab?: string; }
+const tab = currentTab(Astro.url.pathname, Astro.props.tab);
 const dots = ['k', 'k', 's', 'k', 'k', 'k'];
 ---
 <header class="site-header">
@@ -16,7 +17,7 @@ const dots = ['k', 'k', 's', 'k', 'k', 'k'];
     <nav aria-label="Main">
       <ul>
         {NAV.map((n) => (
-          <li><a href={n.href} aria-label={n.ariaLabel} aria-current={path.startsWith(n.href) ? 'page' : undefined}>{n.label}{n.tag && <span class="tag">{n.tag}</span>}</a></li>
+          <li><a href={n.href} aria-label={n.ariaLabel} aria-current={n.href === tab ? 'page' : undefined}>{n.label}{n.tag && <span class="tag">{n.tag}</span>}</a></li>
         ))}
       </ul>
     </nav>

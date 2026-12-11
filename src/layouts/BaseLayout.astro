@@ -13,8 +13,10 @@ interface Props {
   description: string;
   /** Keep this page out of search engines (the 404 page). */
   noindex?: boolean;
+  /** The main menu tab to mark current, when the path alone doesn't say (e.g. '/quality-gates'). */
+  tab?: string;
 }
-const { title, description, noindex = false } = Astro.props;
+const { title, description, noindex = false, tab } = Astro.props;
 const fullTitle = title === SITE.title ? title : `${title} · ${SITE.title}`;
 ---
 <!doctype html>
@@ -30,7 +32,7 @@ const fullTitle = title === SITE.title ? title : `${title} · ${SITE.title}`;
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <SiteHeader><slot name="header-actions" /></SiteHeader>
+    <SiteHeader tab={tab}><slot name="header-actions" /></SiteHeader>
     <main id="main" tabindex="-1">
       <slot />
     </main>

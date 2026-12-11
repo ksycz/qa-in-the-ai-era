@@ -4,12 +4,14 @@ import { getGuides, SECTION_LABEL } from '../../lib/content';
 import { SECTIONS } from '../../content/schemas';
 
 const guides = await getGuides();
-const groups = SECTIONS.map((s) => ({ s, items: guides.filter((g) => g.data.section === s) })).filter((g) => g.items.length);
+// Quality gate pages have their own tab.
+const groups = SECTIONS.filter((s) => s !== 'quality-gates').map((s) => ({ s, items: guides.filter((g) => g.data.section === s) })).filter((g) => g.items.length);
 ---
 <BaseLayout title="Guides" description="In-depth guides on quality when agents write the code.">
   <div class="container" data-pagefind-ignore>
     <h1>Guides</h1>
-    {groups.length === 0 && <p class="muted">The first guides are on their way.</p>}
+    <p class="muted lede">Gate pages, such as mutation testing, are under <a href="/quality-gates">Quality gates</a>. The catalog of <a href="/test-types">test types</a> is there too.</p>
+    {groups.length === 0 && <p class="muted">The first guides here are on their way.</p>}
     {groups.map((g) => (
       <section>
         <h2>{SECTION_LABEL[g.s]}</h2>

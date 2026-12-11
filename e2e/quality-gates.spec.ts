@@ -1,0 +1,27 @@
+import { test, expect } from '@playwright/test';
+
+test('the quality gates tab shows the gate, its check pages and the test types', async ({ page }) => {
+  await page.goto('/quality-gates');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quality gates');
+  await expect(page.locator('main h2')).toHaveText(['The gate in the golden path', 'Gate checks', 'Test types']);
+
+  const stages = page.getByRole('list', { name: 'Quality gate stages' }).getByRole('listitem');
+  await expect(stages).toHaveCount(6);
+  const evidence = stages.filter({ hasText: 'Stage 2 · Evidence' });
+  await expect(evidence.getByRole('link', { name: 'Mutation testing' }).first()).toHaveAttribute('href', '/guides/mutation-testing');
+  await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('link', { name: 'Fixture type' })).toHaveAttribute('href', '/test-types/fixture-type');
+
+  const checks = page.getByRole('list', { name: 'Gate checks' }).getByRole('listitem');
+  await expect(checks.filter({ hasText: 'Mutation testing' }).getByRole('link')).toHaveAttribute('href', '/guides/mutation-testing');
+  await expect(checks.filter({ hasText: 'Pull request size' })).toContainText('planned');
+  await expect(page.getByRole('main').getByRole('link', { name: 'All test types' })).toHaveAttribute('href', '/test-types');
+});
+
+test('the Quality gates tab is current on gate pages and test types', async ({ page }) => {
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  for (const path of ['/quality-gates', '/guides/mutation-testing', '/test-types/unit', '/test-types']) {
+    await page.goto(path);
+    await expect(nav.getByRole('link', { name: 'Quality gates' }), path).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Guides' }), path).not.toHaveAttribute('aria-current', 'page');
+  }
+});
