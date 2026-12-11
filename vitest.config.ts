@@ -2,5 +2,5 @@
 import { getViteConfig } from 'astro/config';
 
 export default getViteConfig({
-  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'], passWithNoTests: true },
+  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'pipeline/**/*.test.ts'], passWithNoTests: true },
 });

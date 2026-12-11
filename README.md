@@ -22,7 +22,7 @@ Every guide ties back to running code in a public lab.
 | **Guides** | Long-form pages: mutation testing, the golden path, quality metrics, reviewing AI-written tests, building a QA agent, SRE for QA, testing money… |
 | **Test types** | A catalog of test types. Each one says what it is, the question it answers, when to use it, the tools, and what changes with AI, with code. |
 | **Tools radar** | Testing tools in Adopt, Trial, Assess and Hold, with the reasons. |
-| **News** | Found by a daily search, summarised by AI, approved by a person before it appears. |
+| **News** | Found by a daily search, source checked, summarised by AI from the page, approved by a person in one rolling PR before it appears. |
 | **Labs** | Code examples come from [public lab repositories](data/labs.yaml), pinned to an exact commit, so what you read is what ran. |
 
 Code examples are TypeScript first: Playwright, Vitest, Stryker, fast-check, Pact, k6, axe-core and promptfoo.
@@ -62,6 +62,7 @@ npm run check
 | `npm run check` | Lint, typecheck, unit tests, both builds and the Playwright and axe tests. |
 | `npm run check:labs` | Reports how far each pinned lab commit is behind its repository. |
 | `npm run check:news` | Checks that every news item's source link opens and stays on its own site. |
+| `node pipeline/main.ts --seen <file> --dry-run` | Runs the news search locally and prints what it would add (needs `EXA_API_KEY` and `ANTHROPIC_API_KEY`). |
 
 ## Project structure
 
@@ -79,6 +80,7 @@ data/
 snippets/         Small type-checked code examples that don't belong in a lab
 e2e/              Playwright and axe tests
 scripts/          Lab and link checks
+pipeline/         Daily news search: queries.yaml, search, scoring, and the scripts the news workflow runs
 docs/             Design spec, plans and owner setup
 ```
 

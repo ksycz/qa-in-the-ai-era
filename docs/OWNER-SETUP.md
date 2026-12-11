@@ -69,6 +69,37 @@ That's all. After the next merge to `main`, once `ci` passes there, the site dep
 2. Enter `qa-in-the-ai-era.pages.dev`, choose the JS snippet option and copy only the `token` value from the snippet.
 3. GitHub → **Settings** → **Secrets and variables** → **Actions** → tab **Variables** → **New repository variable**: name `PUBLIC_CF_ANALYTICS_TOKEN`, value the token.
 
-### 4.3 Later: news pipeline keys
+### 4.3 News pipeline keys
 
-Plan 2 (news) needs three more secrets: an Exa API key, an Anthropic API key and a fine-grained GitHub token. The steps come with that plan.
+The `news` workflow runs every day at 6:00 UTC. Until these three secrets exist it skips itself (green, with a notice). Add each one under GitHub → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Paste each value straight into GitHub, never into a chat or a file.
+
+**1. `EXA_API_KEY`** (the search)
+1. Sign up at [dashboard.exa.ai](https://dashboard.exa.ai). The free plan gives $10 of credit each month, with no card needed.
+2. **API Keys** → create a key named `qa-in-the-ai-era news`.
+3. Save it in GitHub as `EXA_API_KEY`.
+
+**2. `ANTHROPIC_API_KEY`** (scoring and summaries)
+1. At [console.anthropic.com](https://console.anthropic.com) → **Settings** → **API keys** → **Create key**, named `qa-in-the-ai-era news`.
+2. Under **Settings** → **Limits**, set a monthly spend limit, for example $20.
+3. Save the key in GitHub as `ANTHROPIC_API_KEY`.
+
+**3. `NEWS_PAT`** (lets the workflow push the news branch and open the PR, so CI runs on it)
+1. GitHub → your avatar → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
+2. Name `qa-in-the-ai-era news`, expiration 1 year.
+3. **Repository access** → **Only select repositories** → `qa-in-the-ai-era`.
+4. **Permissions** → **Repository permissions**: **Contents** → Read and write, **Pull requests** → Read and write.
+5. **Generate token**, then save it in GitHub as `NEWS_PAT`.
+
+**First run:** **Actions** → **news** → **Run workflow**. When it finds something, a PR "News: items to review" appears, with a comment giving each item's score and reason. Later runs add to the same PR.
+
+**To review:** open each source, check the summary says what the page says, delete the files you don't want, edit what needs it, then merge. An item you delete doesn't come back, because every URL the pipeline has looked at is remembered on the `news-state` branch.
+
+**Tuning:**
+- The search queries are in `pipeline/queries.yaml`.
+- The model is `claude-sonnet-5-5`. To change it, add a repository **variable** (not a secret) named `NEWS_MODEL`.
+
+**Expected cost:**
+- Exa: about $0.20 a day (12 searches plus the page text), within the free $10 a month.
+- Anthropic: about 1–2 cents per candidate, roughly $3–10 a month. One run makes at most 25 model calls, so it can't cost more than about $1.
+
+**When something fails:** if a search or model call fails, the run still adds what it found, then ends red, and GitHub emails you. Items that failed are tried again the next day.

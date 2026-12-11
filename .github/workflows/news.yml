@@ -1,0 +1,100 @@
+name: news
+
+# Daily: searches for new items, checks each source opens, has Claude score and summarise them
+# from the page text, and adds the best (relevance 4+, at most 10) to one open "News" PR to review.
+# Needs the EXA_API_KEY, ANTHROPIC_API_KEY and NEWS_PAT secrets: see docs/OWNER-SETUP.md, section 4.
+# Until they are set, every run is skipped (green, with a notice).
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read # gh pr list with the job token
+
+concurrency:
+  group: news
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the keys are set
+        id: keys
+        env:
+          READY: ${{ secrets.EXA_API_KEY != '' && secrets.ANTHROPIC_API_KEY != '' && secrets.NEWS_PAT != '' }}
+        run: |
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          if [ "$READY" != "true" ]; then
+            echo "::notice::News run skipped: add the EXA_API_KEY, ANTHROPIC_API_KEY and NEWS_PAT secrets (docs/OWNER-SETUP.md, section 4)."
+          fi
+
+      - if: steps.keys.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: steps.keys.outputs.ready == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.keys.outputs.ready == 'true'
+        run: npm ci --ignore-scripts
+
+      - name: Prepare the news branch and the seen list
+        if: steps.keys.outputs.ready == 'true'
+        id: prepare
+        env:
+          WORK: ${{ runner.temp }}/news
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$WORK"
+          pipeline/prepare.sh >> "$GITHUB_OUTPUT"
+
+      - name: Find, check and summarise news
+        if: steps.keys.outputs.ready == 'true'
+        env:
+          WORK: ${{ runner.temp }}/news
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          NEWS_MODEL: ${{ vars.NEWS_MODEL }}
+        run: >-
+          node pipeline/main.ts
+          --seen "$WORK/seen.json"
+          --out "$WORK/pending/src/content/news"
+          --existing "$WORK/main/src/content/news"
+          --report "$WORK/report.md"
+          --errors-file "$WORK/api-errors"
+
+      - name: Add new items to the News PR and save the seen list
+        if: steps.keys.outputs.ready == 'true'
+        env:
+          WORK: ${{ runner.temp }}/news
+          OPEN: ${{ steps.prepare.outputs.open }}
+          GH_TOKEN: ${{ secrets.NEWS_PAT }}
+          NEWS_PAT: ${{ secrets.NEWS_PAT }}
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          PUSH_URL="https://x-access-token:${NEWS_PAT}@github.com/${GITHUB_REPOSITORY}.git" pipeline/publish.sh
+
+      - name: Summary
+        if: steps.keys.outputs.ready == 'true' && always()
+        env:
+          WORK: ${{ runner.temp }}/news
+        run: cat "$WORK/report.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      # After publishing: any failed API call fails the run, so GitHub emails the owner.
+      - name: Fail if an API call failed
+        if: steps.keys.outputs.ready == 'true'
+        env:
+          WORK: ${{ runner.temp }}/news
+        run: |
+          if [ -s "$WORK/api-errors" ]; then
+            echo "::error::$(cat "$WORK/api-errors")"
+            exit 1
+          fi

@@ -1,0 +1,78 @@
+import { describe, expect, test } from 'vitest';
+import { parse } from 'yaml';
+import { newsSchema } from '../src/content/schemas.ts';
+import { normalizeUrl, pruneSeen, similarTitles, slugify, sourceLabel, toNewsMarkdown } from './lib.ts';
+
+describe('normalizeUrl', () => {
+  test('treats www, tracking params, fragments and trailing slashes as the same page', () => {
+    const a = normalizeUrl('https://www.Example.com/post/?utm_source=x&id=3#top');
+    expect(a).toBe('https://example.com/post?id=3');
+    expect(normalizeUrl('https://example.com/post?id=3')).toBe(a);
+  });
+  test('keeps the root path', () => {
+    expect(normalizeUrl('https://example.com/')).toBe('https://example.com/');
+  });
+});
+
+describe('sourceLabel', () => {
+  test('a GitHub link names the repository', () => {
+    expect(sourceLabel('https://github.com/microsoft/playwright/releases/tag/v1.65.0')).toBe('github.com/microsoft/playwright');
+  });
+  test('other links name the host without www', () => {
+    expect(sourceLabel('https://www.testmuai.com/research/x/')).toBe('testmuai.com');
+  });
+});
+
+describe('slugify', () => {
+  test('makes a short, safe file name part', () => {
+    expect(slugify('Playwright 1.65: a "failures-only" reporter / ../etc')).toBe('playwright-1-65-a-failures-only-reporter-etc');
+  });
+  test('caps the length at 60 and never ends on a dash', () => {
+    const s = slugify('word '.repeat(40));
+    expect(s.length).toBeLessThanOrEqual(60);
+    expect(s.endsWith('-')).toBe(false);
+  });
+  test('falls back when nothing usable is left', () => {
+    expect(slugify('!!!')).toBe('item');
+  });
+});
+
+describe('similarTitles', () => {
+  test('near-identical headlines match', () => {
+    expect(similarTitles('Playwright 1.65 released with Bun support', 'Playwright 1.65 released, with Bun support!')).toBe(true);
+  });
+  test('different stories do not', () => {
+    expect(similarTitles('Playwright 1.65 released', 'Cypress adds AI test generation')).toBe(false);
+  });
+});
+
+describe('toNewsMarkdown', () => {
+  const item = {
+    title: 'Tricky: "quotes", colons\n--- and dashes',
+    url: 'https://example.com/a',
+    source: 'example.com',
+    date: '2026-12-10',
+    category: 'tools' as const,
+    score: 4,
+    summary: 'Line one: has a colon.\n---\nNot front matter.',
+  };
+  test('writes front matter that parses back to a valid news item', () => {
+    const { path, content } = toNewsMarkdown(item);
+    expect(path).toBe('2026-12-10-tricky-quotes-colons-and-dashes.md');
+    const fm = /^---\n([\s\S]*?)\n---\n$/.exec(content)?.[1];
+    const data = newsSchema.parse(parse(fm!));
+    expect(data.title).toBe(item.title);
+    expect(data.summary).toBe(item.summary);
+    expect(data.aiSummary).toBe(true);
+  });
+  test('rejects an item that does not fit the schema', () => {
+    expect(() => toNewsMarkdown({ ...item, score: 9 })).toThrow();
+  });
+});
+
+describe('pruneSeen', () => {
+  test('forgets URLs first seen more than 60 days ago', () => {
+    const now = new Date('2026-12-11T06:00:00Z');
+    expect(pruneSeen({ old: '2026-10-01', recent: '2026-11-01' }, now)).toEqual({ recent: '2026-11-01' });
+  });
+});

@@ -1,0 +1,194 @@
+import { describe, expect, test } from 'vitest';
+import type { Assessment, Candidate, PipelineDeps } from './run.ts';
+import { runPipeline } from './run.ts';
+
+const now = new Date('2026-12-11T06:00:00Z');
+const cand = (n: number, extra: Partial<Candidate> = {}): Candidate => ({
+  title: `Story number ${n} about testing agents`,
+  url: `https://site${n}.example/post`,
+  publishedDate: '2026-12-09T10:00:00.000Z',
+  text: `Page text ${n}`,
+  ...extra,
+});
+const good = (score = 4): Assessment => ({
+  relevance: score,
+  category: 'agents',
+  title: 'A headline',
+  summary: 'Two sentences from the page.',
+  reason: 'Relevant to QA leads.',
+});
+
+function deps(over: Partial<PipelineDeps> = {}): PipelineDeps {
+  return {
+    queries: ['q'],
+    seen: {},
+    existingUrls: [],
+    now,
+    search: async () => [cand(1)],
+    assess: async () => good(),
+    checkSource: async () => ({ ok: true }),
+    ...over,
+  };
+}
+
+describe('runPipeline', () => {
+  test('a relevant, reachable, dated candidate becomes an item with url, source and date from the search', async () => {
+    const r = await runPipeline(deps({ search: async () => [cand(1, { url: 'https://www.github.com/a/b/releases?utm_source=x' })] }));
+    expect(r.items).toEqual([
+      expect.objectContaining({ url: 'https://www.github.com/a/b/releases?utm_source=x', source: 'github.com/a/b', date: '2026-12-09', score: 4, title: 'A headline' }),
+    ]);
+    expect(Object.keys(r.seen)).toEqual(['https://github.com/a/b/releases']);
+    expect(r.seen['https://github.com/a/b/releases']).toBe('2026-12-11');
+  });
+
+  test('skips URLs already seen or already published, without calling the model', async () => {
+    let calls = 0;
+    const r = await runPipeline(
+      deps({
+        seen: { 'https://site1.example/post': '2026-12-01' },
+        existingUrls: ['https://www.site2.example/post/'],
+        search: async () => [cand(1), cand(2)],
+        assess: async () => (calls++, good()),
+      }),
+    );
+    expect(r.items).toEqual([]);
+    expect(calls).toBe(0);
+  });
+
+  test('keeps one of two candidates with the same URL or a near-identical title', async () => {
+    const r = await runPipeline(
+      deps({
+        queries: ['a', 'b'],
+        search: async (q) => (q === 'a' ? [cand(1), cand(2)] : [cand(1, { url: 'https://site1.example/post/#x' }), cand(3, { title: 'Story number 2 about testing agents!' })]),
+      }),
+    );
+    expect(r.items.map((i) => i.url)).toEqual(['https://site1.example/post', 'https://site2.example/post']);
+  });
+
+  test('drops a candidate with no publication date and remembers it, never inventing a date', async () => {
+    const r = await runPipeline(deps({ search: async () => [cand(1, { publishedDate: undefined })] }));
+    expect(r.items).toEqual([]);
+    expect(r.seen).toHaveProperty(['https://site1.example/post']);
+  });
+
+  test('a source that does not open is not written and not remembered, so tomorrow can retry it', async () => {
+    let calls = 0;
+    const r = await runPipeline(deps({ checkSource: async () => ({ ok: false, reason: 'HTTP 503' }), assess: async () => (calls++, good()) }));
+    expect(r.items).toEqual([]);
+    expect(r.seen).toEqual({});
+    expect(calls).toBe(0);
+    expect(r.report).toContain('HTTP 503');
+  });
+
+  test('below relevance 4 is rejected and remembered', async () => {
+    const r = await runPipeline(deps({ assess: async () => good(3) }));
+    expect(r.items).toEqual([]);
+    expect(r.seen).toHaveProperty(['https://site1.example/post']);
+  });
+
+  test('a refusal or model error is not remembered, and one failing query does not stop the run', async () => {
+    const r = await runPipeline(
+      deps({
+        queries: ['broken', 'ok'],
+        search: async (q) => {
+          if (q === 'broken') throw new Error('Exa 500');
+          return [cand(1), cand(2)];
+        },
+        assess: async (c) => {
+          if (c.url.includes('site1')) return null;
+          throw new Error('overloaded');
+        },
+      }),
+    );
+    expect(r.items).toEqual([]);
+    expect(r.seen).toEqual({});
+    expect(r.report).toContain('Exa 500');
+  });
+
+  test('takes at most 10, highest score first; the rest stay unseen for the next run', async () => {
+    const many = Array.from({ length: 13 }, (_, i) => cand(i, { title: `Unique headline ${'xyz'.repeat(i + 1)} ${i}` }));
+    const r = await runPipeline(deps({ search: async () => many, assess: async (c) => good(c.url.includes('site12') ? 5 : 4) }));
+    expect(r.items).toHaveLength(10);
+    expect(r.items[0].url).toBe('https://site12.example/post');
+    expect(Object.keys(r.seen)).toHaveLength(10);
+  });
+
+  test('ignores a publication date in the future or older than 7 days', async () => {
+    const r = await runPipeline(
+      deps({
+        search: async () => [cand(1, { publishedDate: '2026-12-20T00:00:00Z' }), cand(2, { publishedDate: '2026-11-01T00:00:00Z' })],
+      }),
+    );
+    expect(r.items).toEqual([]);
+  });
+
+  test('the report lists each new item with its score, reason and link', async () => {
+    const r = await runPipeline(deps());
+    expect(r.report).toContain('A headline');
+    expect(r.report).toContain('Relevant to QA leads.');
+    expect(r.report).toContain('https://site1.example/post');
+  });
+
+  test('counts failed searches, so a run where every search failed can be reported as broken', async () => {
+    const r = await runPipeline(deps({ queries: ['a', 'b'], search: async () => { throw new Error('HTTP 401'); } }));
+    expect(r.failedSearches).toBe(2);
+    expect((await runPipeline(deps())).failedSearches).toBe(0);
+  });
+
+  test('a near-duplicate URL is remembered with the story it duplicates, so it does not come back tomorrow', async () => {
+    const twin = cand(2, { title: 'Story number 1 about testing agents' });
+    const r = await runPipeline(deps({ search: async () => [cand(1), twin] }));
+    expect(Object.keys(r.seen).sort()).toEqual(['https://site1.example/post', 'https://site2.example/post']);
+  });
+
+  test('counts model failures, so a run where every assessment failed can be reported as broken', async () => {
+    const r = await runPipeline(deps({ search: async () => [cand(1), cand(2, { title: 'Other' })], assess: async () => { throw new Error('401'); } }));
+    expect(r.assessed).toBe(2);
+    expect(r.failedAssessments).toBe(2);
+  });
+
+  test('asks the model about at most 25 candidates per run; the rest stay unseen', async () => {
+    const many = Array.from({ length: 45 }, (_, i) => cand(i, { title: `Headline ${'q'.repeat(i + 1)}` }));
+    let calls = 0;
+    const r = await runPipeline(deps({ search: async () => many, assess: async () => (calls++, good(3)) }));
+    expect(calls).toBe(25);
+    expect(Object.keys(r.seen)).toHaveLength(25);
+  });
+
+  test('a date that is not a plain ISO date is treated as no date', async () => {
+    const r = await runPipeline(deps({ search: async () => [cand(1, { publishedDate: '../2026-12-09' }), cand(2, { title: 'Two', publishedDate: '2026/12/09' })] }));
+    expect(r.items).toEqual([]);
+  });
+
+  test('page-written text in the report cannot @mention people or embed images', async () => {
+    const r = await runPipeline(deps({ assess: async () => ({ ...good(), title: 'Hi @ksycz ![x](https://evil.example/p.png)', reason: 'cc @org/team' }) }));
+    expect(r.report).not.toMatch(/(^|[^\w])@\w/);
+    expect(r.report).not.toContain('![');
+  });
+
+  test('an undated copy does not hide a dated copy of the same story', async () => {
+    const undated = cand(1, { publishedDate: undefined });
+    const dated = cand(2, { title: 'Story number 1 about testing agents' });
+    const first = await runPipeline(deps({ search: async () => [undated, dated] }));
+    expect(first.seen).not.toHaveProperty(['https://site2.example/post']);
+    const second = await runPipeline(deps({ seen: first.seen, search: async () => [undated, dated] }));
+    expect(second.items.map((i) => i.url)).toEqual(['https://site2.example/post']);
+  });
+
+  test('counts API errors (failed searches and model calls that threw), not refusals', async () => {
+    const r = await runPipeline(
+      deps({
+        queries: ['a', 'b'],
+        search: async (q) => {
+          if (q === 'a') throw new Error('Exa 500');
+          return [cand(1), cand(2, { title: 'Other' })];
+        },
+        assess: async (c) => {
+          if (c.url.includes('site1')) return null;
+          throw new Error('529');
+        },
+      }),
+    );
+    expect(r.apiErrors).toBe(2);
+  });
+});

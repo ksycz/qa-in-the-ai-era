@@ -19,6 +19,7 @@
     "build:e2e": "FIXTURES=1 INCLUDE_DRAFTS=1 astro build && pagefind --site dist && node scripts/check-dist-links.ts"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@astrojs/check": "^0.9.12",
     "@astrojs/mdx": "^8.1.0",
     "@axe-core/playwright": "^4.14.1",

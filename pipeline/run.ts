@@ -1,0 +1,164 @@
+import type { NewsSourceCheck } from '../scripts/check-news-lib.ts';
+import type { NewsCategory, NewsItem, Seen } from './lib.ts';
+import { normalizeUrl, similarTitles, sourceLabel } from './lib.ts';
+
+/** A search hit. `text` is the page text the summary must come from. */
+export type Candidate = { title: string; url: string; publishedDate?: string; text: string };
+
+/** What the model says about one candidate. */
+export type Assessment = { relevance: number; category: NewsCategory; title: string; summary: string; reason: string };
+
+export type PipelineDeps = {
+  queries: string[];
+  seen: Seen;
+  /** Source URLs of news already on main or in the open news PR. */
+  existingUrls: string[];
+  now: Date;
+  search: (query: string, since: Date) => Promise<Candidate[]>;
+  /** null = the model declined or gave no usable answer. */
+  assess: (candidate: Candidate) => Promise<Assessment | null>;
+  checkSource: (url: string) => Promise<NewsSourceCheck>;
+};
+
+/**
+ * failedSearches: queries whose search threw. assessed / failedAssessments: candidates sent to the model, and how many
+ * of those got no usable answer. All of either failing usually means a bad key or model name.
+ */
+export type PipelineResult = {
+  items: NewsItem[];
+  seen: Seen;
+  report: string;
+  failedSearches: number;
+  assessed: number;
+  failedAssessments: number;
+  /** Searches that failed plus model calls that threw: the run is reported as failed after publishing. */
+  apiErrors: number;
+};
+
+export const MIN_RELEVANCE = 4;
+export const MAX_ITEMS = 10;
+const WINDOW_DAYS = 7;
+const PARALLEL = 4;
+/** Spending cap: at most this many model calls per run. The rest wait for the next run. */
+export const MAX_ASSESS = 25;
+
+type Fresh = { c: Candidate; key: string; twins: string[] };
+
+/** Page-written text in a PR comment must not @mention anyone or embed images. */
+const defang = (t: string) => t.replace(/@/g, '@\u200b').replace(/!\[/g, '[');
+
+type Accepted = { item: NewsItem; entry: Fresh; reason: string };
+
+export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
+  const day = deps.now.toISOString().slice(0, 10);
+  const since = new Date(deps.now.getTime() - WINDOW_DAYS * 86_400_000);
+  const seen: Seen = { ...deps.seen };
+  const known = new Set([...Object.keys(seen), ...deps.existingUrls.map(normalizeUrl)]);
+  const notes: string[] = [];
+  /** withTwins = false when the reason is this copy's own (no usable date): a dated twin should still get its turn. */
+  const remember = (e: Fresh, withTwins = true) => {
+    for (const k of withTwins ? [e.key, ...e.twins] : [e.key]) seen[k] ??= day;
+  };
+
+  // 1. Search, then drop what we've seen and duplicates within this run.
+  const fresh: Fresh[] = [];
+  let found = 0;
+  let failedSearches = 0;
+  for (const q of deps.queries) {
+    let hits: Candidate[];
+    try {
+      hits = await deps.search(q, since);
+    } catch (e) {
+      failedSearches++;
+      notes.push(`- Search failed for "${q}": ${(e as Error).message}`);
+      continue;
+    }
+    for (const c of hits) {
+      found++;
+      let key: string;
+      try {
+        key = normalizeUrl(c.url);
+      } catch {
+        continue;
+      }
+      if (known.has(key)) continue;
+      known.add(key);
+      const twin = fresh.find((f) => similarTitles(f.c.title, c.title));
+      if (twin) twin.twins.push(key); // same story elsewhere: remembered together with it
+      else fresh.push({ c, key, twins: [] });
+    }
+  }
+
+  // 2. Check each candidate: date, source, then the model.
+  const accepted: Accepted[] = [];
+  const counts = { noDate: 0, sourceDown: 0, lowScore: 0, failed: 0, overCap: 0 };
+  let assessed = 0;
+  let modelErrors = 0;
+  const check = async (e: Fresh) => {
+    const { c } = e;
+    const date = /^\d{4}-\d{2}-\d{2}/.exec(c.publishedDate ?? '')?.[0];
+    const t = date ? Date.parse(date) : NaN;
+    if (!date || Number.isNaN(t) || t > deps.now.getTime() || t < since.getTime() - 86_400_000) {
+      counts.noDate++;
+      remember(e, false);
+      return;
+    }
+    const src = await deps.checkSource(c.url);
+    if (!src.ok) {
+      counts.sourceDown++;
+      notes.push(`- Source didn't open, will retry: ${c.url} (${src.reason})`);
+      return;
+    }
+    if (assessed >= MAX_ASSESS) {
+      counts.overCap++;
+      return;
+    }
+    assessed++;
+    let a: Assessment | null;
+    try {
+      a = await deps.assess(c);
+    } catch (err) {
+      counts.failed++;
+      modelErrors++;
+      notes.push(`- Model error, will retry: ${c.url} (${(err as Error).message})`);
+      return;
+    }
+    if (!a) {
+      counts.failed++;
+      return;
+    }
+    if (a.relevance < MIN_RELEVANCE) {
+      counts.lowScore++;
+      remember(e);
+      return;
+    }
+    accepted.push({
+      entry: e,
+      reason: a.reason,
+      item: { title: a.title, url: c.url, source: sourceLabel(c.url), date, category: a.category, score: a.relevance, summary: a.summary },
+    });
+  };
+  const queue = [...fresh];
+  await Promise.all(Array.from({ length: PARALLEL }, async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) await check(next);
+  }));
+
+  // 3. Keep the best; the rest stay unseen so a later run can still pick them.
+  const order = new Map(fresh.map((f, i) => [f.key, i]));
+  accepted.sort((a, b) => b.item.score - a.item.score || order.get(a.entry.key)! - order.get(b.entry.key)!);
+  const kept = accepted.slice(0, MAX_ITEMS);
+  for (const k of kept) remember(k.entry);
+
+  const report = [
+    kept.length ? `### ${kept.length} new item${kept.length === 1 ? '' : 's'}` : '### No new items',
+    ...kept.map((k) => `- **${k.item.title}** (${k.item.category}, ${k.item.score}/5): ${k.reason}\n  ${k.item.url}`),
+    '',
+    `Searched ${deps.queries.length} queries, ${found} results, ${fresh.length} new. ` +
+      `No usable date: ${counts.noDate}. Source down: ${counts.sourceDown}. Below ${MIN_RELEVANCE}: ${counts.lowScore}. ` +
+      `Model gave no answer: ${counts.failed}. Left for the next run (over ${MAX_ASSESS} model calls): ${counts.overCap}. Over the limit of ${MAX_ITEMS}: ${accepted.length - kept.length}.`,
+    ...(notes.length ? ['', ...notes] : []),
+  ].join('\n');
+  const safeReport = defang(report);
+
+  return { items: kept.map((k) => k.item), seen, report: safeReport, failedSearches, assessed, failedAssessments: counts.failed, apiErrors: failedSearches + modelErrors };
+}

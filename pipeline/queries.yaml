@@ -1,0 +1,16 @@
+# What the daily news search looks for. One line per query; the search is semantic,
+# so write each one like a description of the article you'd want to find.
+# Edit freely: changes apply from the next run.
+queries:
+  - new release of a test automation framework such as Playwright, Cypress, Selenium or Vitest
+  - AI agents that write, run or maintain end-to-end tests
+  - Playwright MCP or browser agents used for software testing
+  - self-healing tests and AI-assisted test maintenance in practice
+  - LLM-generated unit tests evaluated with mutation testing or coverage
+  - research paper or benchmark on AI for software testing
+  - how to evaluate and test LLM applications, evals frameworks and tools
+  - testing AI agents for reliability, regressions and safety
+  - QA team case study on adopting AI tools in testing
+  - quality engineering survey or report about AI in testing
+  - code review and quality gates for AI-written code
+  - flaky test detection and test impact analysis with machine learning
