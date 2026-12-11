@@ -1,14 +1,7 @@
 ---
 import { SITE } from '../site';
+import { NAV } from '../lib/nav';
 
-export const NAV = [
-  { label: 'Guides', href: '/guides' },
-  { label: 'Test types', href: '/test-types' },
-  { label: 'Radar', href: '/radar' },
-  { label: 'News', href: '/news' },
-  { label: 'Roadmap', href: '/roadmap' },
-  { label: 'About', href: '/about' },
-] as const;
 
 const path = Astro.url.pathname;
 const dots = ['k', 'k', 's', 'k', 'k', 'k'];
