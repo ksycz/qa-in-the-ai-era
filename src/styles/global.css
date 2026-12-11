@@ -23,6 +23,8 @@ a:hover { color: #a9dbff; }
 code, kbd, pre { font-family: var(--font-mono); }
 :not(pre) > code { background: var(--panel-2); border: 1px solid var(--line); padding: 0.1em 0.35em; border-radius: 5px; font-size: 0.88em; }
 table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+/* Long paths and commands in a cell wrap instead of widening the page on a phone. */
+th, td { overflow-wrap: anywhere; }
 th, td { border-bottom: 1px solid var(--line); padding: 0.6em 0.8em; text-align: left; vertical-align: top; }
 th { font-family: var(--font-mono); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .container { max-width: var(--max); margin: 0 auto; padding: 0 clamp(16px, 4vw, 36px); }
