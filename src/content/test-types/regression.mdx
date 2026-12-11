@@ -17,7 +17,7 @@ tools:
   primary: { name: GitHub Actions }
   alternatives:
     - { name: Vitest, radar: vitest }
-    - { name: Playwright }
+    - { name: Playwright, radar: playwright }
 ai:
   - Agents change many files quickly, so rerun the whole suite on every push. The bug often lands far from the line the agent changed.
   - An agent stuck on a red test can delete, loosen or skip it. Guard the suite. Fail a PR that has fewer tests, fewer assertions or more skipped tests, unless a person approved it.
