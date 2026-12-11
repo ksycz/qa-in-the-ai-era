@@ -17,6 +17,8 @@ tools:
     - { name: PIT (Java) }
     - { name: mutmut (Python) }
     - { name: Infection (PHP) }
+kind: functional
+gateJob: evidence
 ai:
   - Agents write tests that mirror their own code, so coverage reaches 100% while the tests check nothing new.
   - The mutation score on changed code is the gate that tells real tests from mirrors.

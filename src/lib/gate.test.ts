@@ -1,0 +1,52 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { parseGateStages, pyramidPlacement, findStage, GateParseError } from './gate';
+
+// A copy of quality-golden-path's .github/workflows/quality.yml at the pinned lab commit.
+const workflow = readFileSync('src/lib/gate.fixture.yml', 'utf8');
+
+describe('parseGateStages', () => {
+  const stages = parseGateStages(workflow);
+
+  it('reads the stages in workflow order, without the job that only routes', () => {
+    expect(stages.map((s) => s.job)).toEqual(['cheap', 'fast', 'evidence', 'smoke', 'e2e', 'gate']);
+  });
+
+  it('splits the job name into a title and what the stage checks', () => {
+    expect(stages[1]).toMatchObject({ title: 'Stage 1 · Fast', checks: 'lint, types, tests, risks, payment data' });
+    expect(stages[2]).toMatchObject({ title: 'Stage 2 · Evidence', checks: 'mutation score ≥ 80% on changed code' });
+    expect(stages[5]).toMatchObject({ title: 'gate', checks: 'can this PR merge?' });
+  });
+
+  it('knows which stages wait for stage 1', () => {
+    expect(stages.find((s) => s.job === 'smoke')?.after).toEqual(['fast']);
+    expect(stages.find((s) => s.job === 'fast')?.after).toEqual([]);
+  });
+
+  it('fails loudly when the workflow has no jobs', () => {
+    expect(() => parseGateStages('name: x\non: push\n')).toThrow(GateParseError);
+  });
+});
+
+describe('pyramidPlacement', () => {
+  it('marks one tier for unit, service and system tests', () => {
+    expect(pyramidPlacement('unit', 'functional')).toEqual({ tiers: ['unit'], note: undefined });
+    expect(pyramidPlacement('system', 'functional').tiers).toEqual(['system']);
+  });
+  it('marks every tier for tests that check the tests', () => {
+    expect(pyramidPlacement('meta', 'functional')).toEqual({ tiers: ['unit', 'service', 'system'], note: 'checks the tests on any layer' });
+  });
+  it('marks no tier for production and non-functional tests', () => {
+    expect(pyramidPlacement('production', 'functional')).toEqual({ tiers: [], note: 'after release, in production' });
+    expect(pyramidPlacement('system', 'non-functional')).toEqual({ tiers: [], note: 'across layers' });
+  });
+});
+
+describe('findStage', () => {
+  const stages = parseGateStages(workflow);
+  it('finds the stage a test type names', () => expect(findStage(stages, 'evidence', 'mutation')?.title).toBe('Stage 2 · Evidence'));
+  it('returns undefined when the type names none', () => expect(findStage(stages, undefined, 'perf')).toBeUndefined());
+  it('fails the build when the type names a stage the workflow does not have', () => {
+    expect(() => findStage(stages, 'nightly', 'perf')).toThrow(/perf.*"nightly".*cheap, fast, evidence, smoke, e2e, gate/);
+  });
+});

@@ -1,28 +1,59 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import GateStages from '../../components/gate/GateStages.astro';
 import { getTestTypes, LAYER_LABEL } from '../../lib/content';
-import { LAYERS } from '../../content/schemas';
+import { loadGate } from '../../lib/gate-load';
+import { findStage } from '../../lib/gate';
+import { LAYERS, KINDS } from '../../content/schemas';
 
 const types = await getTestTypes();
-const groups = LAYERS.map((l) => ({ l, items: types.filter((t) => t.data.layer === l) })).filter((g) => g.items.length);
+const KIND_LABEL = { functional: 'Functional', 'non-functional': 'Non-functional' } as const;
+const KIND_LEDE = {
+  functional: 'Does it do what the requirement says?',
+  'non-functional': 'Is it fast, secure, accessible and stable enough?',
+} as const;
+const kinds = KINDS.map((k) => ({
+  k,
+  layers: LAYERS.map((l) => ({ l, items: types.filter((t) => t.data.kind === k && t.data.layer === l) })).filter((g) => g.items.length),
+}));
+
+const { stages, href, repo } = await loadGate();
+const byStage: Record<string, { title: string; href: string }[]> = {};
+for (const t of types) {
+  const s = findStage(stages, t.data.gateJob, t.id);
+  if (s) (byStage[s.job] ??= []).push({ title: t.data.title, href: `/test-types/${t.id}` });
+}
 ---
-<BaseLayout title="Test types" description="Every test type, the question it answers, and code to start from.">
+<BaseLayout title="Test types" description="Every test type, the question it answers, where it runs in the quality gate, and code to start from.">
   <div class="container" data-pagefind-ignore>
     <h1>Test types</h1>
     <p class="muted lede">From the smallest unit to production. Each type answers one question.</p>
-    {groups.length === 0 && <p class="muted">The catalog is on its way.</p>}
-    {groups.map((g) => (
+    <section>
+      <h2>The quality gate in the golden path</h2>
+      <p class="muted">The stages every pull request in the <a href={repo}>quality-golden-path</a> lab goes through, read from its <a href={href}>quality.yml</a>. Stages 2 to 4 run side by side once stage 1 passes.</p>
+      <GateStages stages={stages} extra={byStage} />
+    </section>
+    {types.length === 0 && <p class="muted">The catalog is on its way.</p>}
+    {kinds.map(({ k, layers }) => (
       <section>
-        <h2>{LAYER_LABEL[g.l]}</h2>
-        <ul class="cards">
-          {g.items.map((t) => <li><a href={`/test-types/${t.id}`}><b>{t.data.title}</b><span>{t.data.question}</span></a></li>)}
-        </ul>
+        <h2>{KIND_LABEL[k]}</h2>
+        <p class="muted">{KIND_LEDE[k]}</p>
+        {layers.length === 0 && <p class="muted">Coming soon.</p>}
+        {layers.map((g) => (
+          <>
+            <h3>{LAYER_LABEL[g.l]}</h3>
+            <ul class="cards">
+              {g.items.map((t) => <li><a href={`/test-types/${t.id}`}><b>{t.data.title}</b><span>{t.data.question}</span></a></li>)}
+            </ul>
+          </>
+        ))}
       </section>
     ))}
   </div>
 </BaseLayout>
 <style>
   .container { padding-top: 36px; }
+  section { margin-bottom: 36px; }
   .cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
   .cards a { display: block; height: 100%; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--pass); border-radius: 10px; padding: 14px 16px; color: var(--txt); text-decoration: none; }
   .cards b { display: block; font: 800 1rem var(--font-head); margin-bottom: 4px; }
