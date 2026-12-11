@@ -37,7 +37,7 @@ Coverage can't see this. It only records that a line ran, not that any test woul
 ## How it works
 
 <StepFlow steps={[
-  { title: '1 · Plant a bug', text: 'A tool such as Stryker changes one small thing in the code, such as < into <=. Each change is a mutant.' },
+  { title: '1 · Change the code', text: 'A tool such as Stryker makes one small change in the code, such as < into <=. Each changed copy is a mutant. Most mutants behave like a bug; some change nothing that matters (see below).' },
   { title: '2 · Run the tests', text: 'If a test fails, the mutant is killed. If every test still passes, it survived: no test checks that line.' },
   { title: '3 · Score', text: 'Killed ÷ all mutants. The gate needs 80% on the changed code where money moves.' },
 ]} />
@@ -83,6 +83,32 @@ The same idea guards the daily limit on `main`. The comment names the line the g
 A minimal Stryker setup for TypeScript and Vitest:
 
 <LocalSnippet path="mutation/stryker.config.mjs" lang="js" title="stryker.config.mjs" />
+
+### Tools for other languages
+
+The idea is the same everywhere; only the tool changes.
+
+| Language | Tool | Notes |
+|---|---|---|
+| JavaScript, TypeScript | [StrykerJS](https://stryker-mutator.io/docs/stryker-js/introduction/) | Runners for Vitest, Jest, Mocha and Karma |
+| C#, .NET | [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) | Same reports and config ideas as StrykerJS |
+| Scala | [Stryker4s](https://stryker-mutator.io/docs/stryker4s/getting-started/) | sbt and Maven plugins |
+| Java and the JVM | [PIT (pitest)](https://pitest.org/) | Maven and Gradle plugins; JUnit 5 needs its plugin |
+| Python | [mutmut](https://github.com/boxed/mutmut), [Cosmic Ray](https://github.com/sixty-north/cosmic-ray) | mutmut is the quicker start |
+| Go | [Gremlins](https://github.com/go-gremlins/gremlins) | `--diff` limits a run to the changed code |
+| Rust | [cargo-mutants](https://github.com/sourcefrog/cargo-mutants) | Runs your `cargo test` or `cargo nextest` suite |
+| PHP | [Infection](https://github.com/infection/infection) | The standard choice for PHP |
+| Ruby | [Mutant](https://github.com/mbj/mutant) | Free for open source; commercial use needs a paid subscription |
+| C, C++ | [Mull](https://github.com/mull-project/mull) | Built on LLVM |
+| Swift | [Muter](https://github.com/muter-mutation-testing/muter) | For Xcode projects and Swift packages |
+
+### Typical use cases
+
+- **Checking tests an agent wrote.** Do they test the requirement, or only repeat what the code does? Survivors answer that line by line.
+- **Rules with limits.** Money, prices, discounts, quotas, permissions and input validation. Boundary bugs (`<` vs `<=`, off by one) are exactly what mutants imitate.
+- **Before a refactor.** The survivors show which behaviour no test pins down, so you know what a refactor could break without anyone noticing.
+- **Shared libraries.** A missed bug in code many teams use spreads to all of them.
+- **Judging a test suite.** When you inherit a suite or review another team's, the mutation score says more than coverage. It also finds tests that kill nothing and only slow CI down.
 
 ### When to use it, and when not
 
