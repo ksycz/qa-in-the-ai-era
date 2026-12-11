@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && pagefind --site dist",
     "preview": "astro preview --port 4321 --ignore-lock",
     "typecheck": "astro check && tsc -p snippets",
     "lint": "eslint .",
@@ -15,7 +15,7 @@
     "e2e": "playwright test",
     "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run build:e2e && npm run e2e",
     "check:labs": "node scripts/check-labs.ts",
-    "build:e2e": "FIXTURES=1 INCLUDE_DRAFTS=1 astro build"
+    "build:e2e": "FIXTURES=1 INCLUDE_DRAFTS=1 astro build && pagefind --site dist"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
@@ -29,6 +29,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-astro": "^3.2.3",
     "globals": "^17.15.0",
+    "pagefind": "^1.6.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2"

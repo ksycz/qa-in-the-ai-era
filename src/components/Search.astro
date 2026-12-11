@@ -1,0 +1,71 @@
+---
+// Site search: Pagefind UI in a native <dialog>, opened by the button or ⌘K / Ctrl+K.
+// The index is built after `astro build` by `pagefind --site dist`, so search does not work in `astro dev`.
+---
+<button type="button" class="search-btn" data-search-open aria-haspopup="dialog">
+  Search <kbd aria-hidden="true">⌘K</kbd>
+</button>
+<dialog class="search-dialog" aria-label="Search" data-search-dialog>
+  <div id="search" data-search-root></div>
+  <p class="hint mono">Esc to close</p>
+</dialog>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('[data-search-open]')!;
+  const dialog = document.querySelector<HTMLDialogElement>('[data-search-dialog]')!;
+  let loaded: Promise<void> | null = null;
+
+  function load(): Promise<void> {
+    loaded ??= new Promise<void>((resolve) => {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = '/pagefind/pagefind-ui.css';
+      document.head.append(css);
+      const s = document.createElement('script');
+      s.src = '/pagefind/pagefind-ui.js';
+      s.onload = () => {
+        // @ts-expect-error PagefindUI is a global from the script above
+        new window.PagefindUI({ element: '#search', showSubResults: true, showImages: false, resetStyles: false });
+        resolve();
+      };
+      s.onerror = () => {
+        document.querySelector('[data-search-root]')!.textContent = 'Search is available on the built site only.';
+        resolve();
+      };
+      document.head.append(s);
+    });
+    return loaded;
+  }
+
+  async function open() {
+    if (dialog.open) return;
+    dialog.showModal();
+    await load();
+    dialog.querySelector<HTMLInputElement>('input')?.focus();
+  }
+
+  button.addEventListener('click', open);
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      void open();
+    }
+  });
+  dialog.addEventListener('close', () => button.focus());
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+</script>
+
+<style>
+  .search-btn { margin-left: auto; display: flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 7px 10px; font: 0.85rem var(--font-body); cursor: pointer; }
+  .search-btn:hover { color: var(--txt); }
+  kbd { font: 0.7rem var(--font-mono); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  .search-dialog { width: min(680px, 92vw); max-height: 80vh; background: var(--panel); color: var(--txt); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-top: 10vh; }
+  .search-dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+  .hint { font-size: 0.7rem; color: var(--muted); margin: 10px 0 0; }
+  .search-dialog :global(.pagefind-ui) {
+    --pagefind-ui-primary: var(--pass); --pagefind-ui-text: var(--txt); --pagefind-ui-background: var(--panel-2);
+    --pagefind-ui-border: var(--line); --pagefind-ui-tag: var(--panel-2); --pagefind-ui-font: var(--font-body);
+  }
+  .search-dialog :global(.pagefind-ui__result-link) { color: var(--txt); }
+  .search-dialog :global(mark) { background: var(--pass-bg); color: var(--pass); }
+</style>

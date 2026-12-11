@@ -1,6 +1,7 @@
 ---
 import { SITE } from '../site';
 import { NAV } from '../lib/nav';
+import Search from './Search.astro';
 
 
 const path = Astro.url.pathname;
@@ -19,6 +20,7 @@ const dots = ['k', 'k', 's', 'k', 'k', 'k'];
         ))}
       </ul>
     </nav>
+    <Search />
     <slot />
   </div>
 </header>
