@@ -1,0 +1,47 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('Risk-based testing guide', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/guides/risk-based-testing');
+  });
+
+  test('follows the guide skeleton', async ({ page }) => {
+    await expect(page.locator('article h2')).toContainText([
+      'Why it matters', 'How it works', 'What changes with AI', 'Code', 'Tiers in the gate', 'Pitfalls', 'In the cloud / at scale', 'Remember', 'Sources',
+    ]);
+  });
+
+  test('shows the risk check from the golden path at a pinned commit', async ({ page }) => {
+    const check = page.locator('.snippet', { hasText: 'const untested = riskIds.filter' });
+    await expect(check.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/risk-check\.mjs#L10-L21$/,
+    );
+  });
+
+  test('says no script reads the tier at the pinned commit', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('no script reads them yet');
+  });
+
+  test('the tier table shows the lab\'s Tier 1 bar and labels Tier 2 and 3 as an example', async ({ page }) => {
+    const table = page.locator('table', { has: page.locator('th', { hasText: 'Tier 1' }) }).filter({ hasText: 'Mutation score on changed code' });
+    const headers = table.locator('thead th');
+    await expect(headers.nth(2)).toContainText('Tier 2');
+    await expect(headers.nth(2)).toContainText('example to adapt');
+    await expect(headers.nth(3)).toContainText('Tier 3');
+    await expect(headers.nth(3)).toContainText('example to adapt');
+    await expect(headers.nth(1)).not.toContainText('example');
+    await expect(table.locator('tr', { hasText: 'Mutation score on changed code' })).toContainText('80%');
+    await expect(table.locator('tr', { hasText: 'Cheap checks' })).toContainText('lab: built');
+  });
+
+  test('links the related guides', async ({ page }) => {
+    await expect(page.locator('article a[href="/guides/mutation-testing"]').first()).toBeVisible();
+    await expect(page.locator('article a[href="/guides/agents-md-vs-hooks"]').first()).toBeVisible();
+  });
+
+  test('every source links out', async ({ page }) => {
+    const sources = page.locator('h2:has-text("Sources") ~ table a');
+    await expect(sources).toHaveCount(10);
+    await expect(sources.first()).toHaveAttribute('href', /istqb\.org/);
+  });
+});
