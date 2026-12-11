@@ -114,7 +114,7 @@ All examples are from `quality-golden-path` at a pinned commit. It is a demo wit
 
 <LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-17" mark="3-4" />
 
-Note what it doesn't have: no likelihood or impact per risk. By the ISTQB definition it is a risk list rather than a full risk register. For one service whose risks all concern money, the owner chose not to score them. A team with many services of mixed impact would add the scores.
+Note what it doesn't have: no likelihood or impact per risk. By the ISTQB definition it is a risk list rather than a full risk register. With one service whose risks all concern money, there is little to rank. A team with many services of mixed impact would add the scores.
 
 The requirement carries the tier too:
 
@@ -213,6 +213,7 @@ The template asks for them on Tier 1 changes:
 | Switching gates on and off by tier. Today the repo has one Tier 1 service, so every gate always runs | `quality.yml` lines 3 and 4; README, "Built here, and only described" |
 | Tiering per change: pick the gates from the tier of the files touched, not of the whole repo | ROADMAP, "Later" |
 | Risk Coverage as a nightly job instead of by hand | README, "Built here, and only described"; `dashboard/risk-coverage.ts` lines 4 to 6 |
+| A guard hook that asks before an agent edits `risks.yml` or `quality.yml`, so a tier can't be lowered quietly | The owner's plan, not yet in the repo |
 
 Declared but not read by any script, with no plan written down to wire them: `risk_check` and `waivers` in `quality.yml` (lines 9 and 12). Out of scope on purpose: an AI reviewer that approves or merges on its own (ROADMAP, "Not planned").
 
