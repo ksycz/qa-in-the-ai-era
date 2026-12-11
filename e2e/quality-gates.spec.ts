@@ -42,3 +42,14 @@ test('quality gates page links to SonarQube as a ready-made gate', async ({ page
   await page.goto('/radar');
   await expect(page.getByRole('heading', { level: 2, name: /SonarQube/ })).toContainText('Static analysis');
 });
+
+test('test types are tiles, like the ready-made gates: name, stage and what each answers', async ({ page }) => {
+  await page.goto('/quality-gates');
+  const types = page.getByRole('list', { name: 'Test types' });
+  const unit = types.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Unit', exact: true }) });
+  await expect(unit.getByRole('link', { name: 'Unit', exact: true })).toHaveAttribute('href', '/test-types/unit');
+  await expect(unit).toContainText('Stage 1 · Fast');
+  await expect(unit).toContainText('Fast tests for one piece of logic in isolation.');
+  await expect(types.getByRole('link', { name: 'Mutation', exact: true })).toBeVisible();
+  await expect(page.getByText('Which test answers which question')).toHaveCount(0);
+});
