@@ -57,11 +57,11 @@ The Tier 1 column is the lab's bar. Each cell says whether the lab builds it as 
 
 All examples are from `quality-golden-path` at a pinned commit. It is a demo with one Tier 1 service, a synthetic daily transfer limit, and made-up data. Each block says what is **built** at that commit and what is only **planned**.
 
-### 1. The risk list, ranked by likelihood (built)
+### 1. The risk list, with a likelihood per risk (built)
 
 `risks.yml` names the service and lists five risks. Each one is linked to a requirement and has a likelihood. The header defines the scale:
 
-<LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-18" mark="3-8,14" />
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-30" mark="3-8" />
 
 Each likelihood has its reason written beside it. Impact is not listed per risk. It comes from the service's tier in `quality.yml`, the same for every risk in the file. So the list can be ranked by likelihood within one impact level. A team with many services of mixed impact would score impact per risk too.
 
