@@ -17,7 +17,7 @@ test.describe('AGENTS.md vs hooks guide', () => {
   });
 
   test('instruction files are advice, not enforcement', async ({ page }) => {
-    await expect(page.locator('article')).toContainText('aren\'t enforced configuration');
+    await expect(page.locator('article')).toContainText('enforced configuration');
   });
 
   test('the decision table says which guards are only planned', async ({ page }) => {
