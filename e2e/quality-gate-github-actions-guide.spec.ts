@@ -7,7 +7,7 @@ test.describe('quality gate in GitHub Actions guide', () => {
 
   test('follows the how-to skeleton', async ({ page }) => {
     await expect(page.locator('article h2')).toHaveText([
-      'Before you start', 'Step by step', 'Common traps', 'Checklist', 'Remember', 'Sources',
+      'Before you start', 'Step by step', 'Common traps', 'Checklist', 'Remember', 'Sources', 'See it in the lab',
     ]);
   });
 
