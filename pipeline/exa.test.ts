@@ -44,4 +44,16 @@ describe('searchExa', () => {
     const { impl } = fakeFetch(401, { error: 'bad key' });
     await expect(searchExa('q', new Date(), 'k3y', impl)).rejects.toThrow(/Exa search failed: HTTP 401/);
   });
+
+  test('passes blocked domains as excludeDomains when given', async () => {
+    const { impl, calls } = fakeFetch(200, { results: [] });
+    await searchExa('q', new Date(), 'k', impl, ['newreleases.io', '3chome.net']);
+    expect(JSON.parse(calls[0].init.body as string).excludeDomains).toEqual(['newreleases.io', '3chome.net']);
+  });
+
+  test('sends no excludeDomains when the list is empty', async () => {
+    const { impl, calls } = fakeFetch(200, { results: [] });
+    await searchExa('q', new Date(), 'k', impl, []);
+    expect(JSON.parse(calls[0].init.body as string)).not.toHaveProperty('excludeDomains');
+  });
 });

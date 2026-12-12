@@ -5,4 +5,4 @@ New items found by the daily news search. Each one links its source, the source 
 2. Delete the files you don't want, and edit any title or summary.
 3. Merge. The site deploys after CI passes.
 
-Each run that finds something adds a comment with the items' scores and reasons. Items you delete don't come back: every URL the pipeline has looked at is remembered on the `news-state` branch.
+Each run that finds something adds a comment with the items' scores, source types and reasons, and lists results dropped as unreliable sources. Items you delete don't come back: every URL the pipeline has looked at is remembered on the `news-state` branch.

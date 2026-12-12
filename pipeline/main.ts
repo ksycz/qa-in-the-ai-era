@@ -40,6 +40,9 @@ if (!queries.length) {
   process.exit(1);
 }
 
+const sources = parse(await readFile(new URL('sources.yaml', import.meta.url), 'utf8')) as { blocked?: unknown };
+const blocked = Array.isArray(sources?.blocked) ? sources.blocked.filter((d): d is string => typeof d === 'string' && d.trim() !== '') : [];
+
 const model = process.env.NEWS_MODEL || DEFAULT_MODEL;
 const now = new Date();
 const result = await runPipeline({
@@ -47,7 +50,8 @@ const result = await runPipeline({
   seen: await readSeen(args.seen),
   existingUrls: await readExistingUrls([args.out, ...args.existing]),
   now,
-  search: (q, since) => searchExa(q, since, exaKey),
+  search: (q, since) => searchExa(q, since, exaKey, fetch, blocked),
+  blocked,
   assess: (c) => assessWithClaude(c, client, model),
   checkSource: (url) => checkNewsSource(url),
 });

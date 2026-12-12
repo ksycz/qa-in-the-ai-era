@@ -79,3 +79,17 @@ export function pruneSeen(seen: Seen, now: Date): Seen {
   const cutoff = new Date(now.getTime() - KEEP_DAYS * 86_400_000).toISOString().slice(0, 10);
   return Object.fromEntries(Object.entries(seen).filter(([, day]) => day >= cutoff));
 }
+
+/** True if the URL's host is one of the blocked domains or a subdomain of one. */
+export function isBlocked(raw: string, blocked: string[]): boolean {
+  let host: string;
+  try {
+    host = new URL(raw).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return blocked.some((d) => {
+    const domain = d.trim().toLowerCase();
+    return domain !== '' && (host === domain || host.endsWith(`.${domain}`));
+  });
+}
