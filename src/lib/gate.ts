@@ -80,6 +80,8 @@ export interface PipelineCard {
   span: number;
   /** Only the gate waits for it, and it doesn't start at once. */
   side: boolean;
+  /** A job in the column right after this card needs it, so an arrow joins them. */
+  arrow: boolean;
   /** The gate itself. */
   final: boolean;
   /** "starts at once", "after Stage 1", … */
@@ -125,22 +127,41 @@ export function layoutPipeline(stages: GateStage[]): PipelineCard[] {
   const startsAfter = (s: GateStage) => joinAnd(s.after.filter((n) => col.get(n) === col.get(s.job)! - 1).map((n) => label(byJob.get(n)!)));
 
   const main = stages.filter((s) => !isSide(s));
-  const rowOf = (s: GateStage) => main.filter((o) => col.get(o.job) === col.get(s.job)).indexOf(s);
+  // Rows, from the gate back: a job takes the row of the next-column job that needs it, so a chain is one straight row.
+  const rows = new Map<string, number>();
+  const lastCol = Math.max(...main.map((s) => col.get(s.job)!));
+  for (let c = lastCol; c >= 0; c--) {
+    const here = main.filter((s) => col.get(s.job) === c);
+    const preferred = (s: GateStage) => main.find((o) => col.get(o.job) === c + 1 && o.after.includes(s.job) && rows.has(o.job));
+    const taken = new Set<number>();
+    for (const s of [...here.filter(preferred), ...here.filter((s) => !preferred(s))]) {
+      const want = preferred(s) ? rows.get(preferred(s)!.job)! : 0;
+      let r = want;
+      if (taken.has(r)) r = 0;
+      while (taken.has(r)) r++;
+      taken.add(r);
+      rows.set(s.job, r);
+    }
+  }
+  const rowOf = (s: GateStage) => rows.get(s.job)!;
   const mainRows = Math.max(1, ...main.map((s) => rowOf(s) + 1));
+  const onlyGateWaits = (s: GateStage) => s.job !== FINAL_JOB && neededBy(s.job).every((j) => j === FINAL_JOB);
 
   const cards = stages.map((s, i): PipelineCard & { order: number } => {
     const column = col.get(s.job)!;
     const final = s.job === FINAL_JOB;
     const base = { job: s.job, title: s.title, checks: s.checks, column, final };
+    const arrowTo = (span: number) => stages.some((o) => col.get(o.job) === column + span && o.after.includes(s.job));
     if (isSide(s)) {
       const beside = main.filter((o) => o.job !== FINAL_JOB && col.get(o.job)! >= column);
       const nums = [...new Set(beside.map((o) => stageNumber(o.title) ?? label(o)))];
       const besideText = nums.every((n) => /^\d+$/.test(n)) ? `Stage${nums.length > 1 ? 's' : ''} ${joinAnd(nums)}` : joinAnd(nums);
       const span = beside.length ? Math.max(...beside.map((o) => col.get(o.job)!)) - column + 1 : 1;
-      return { ...base, title: s.title.replace(/^Beside [^·]+ · /, ''), row: mainRows, span, side: true, note: `after ${startsAfter(s)}, at the same time as ${besideText}`, order: column - 0.5 + i / 1000 };
+      return { ...base, title: s.title.replace(/^Beside [^·]+ · /, ''), row: mainRows, span, side: true, arrow: arrowTo(span), note: `after ${startsAfter(s)}, at the same time as ${besideText}`, order: column - 0.5 + i / 1000 };
     }
-    const note = final ? 'after every stage' : column === 0 ? 'starts at once' : `after ${startsAfter(s)}`;
-    return { ...base, row: rowOf(s), span: 1, side: false, note, order: column + i / 1000 };
+    const atOnce = onlyGateWaits(s) ? 'starts at once · only the gate waits for it' : 'starts at once';
+    const note = final ? 'after every stage' : column === 0 ? atOnce : `after ${startsAfter(s)}`;
+    return { ...base, row: rowOf(s), span: 1, side: false, arrow: arrowTo(1), note, order: column + i / 1000 };
   });
   return cards.sort((a, b) => a.order - b.order).map(({ order: _order, ...c }) => c);
 }

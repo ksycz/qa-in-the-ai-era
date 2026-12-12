@@ -98,10 +98,16 @@ describe('layoutPipeline', () => {
     expect(Object.fromEntries(cards.map((c) => [c.job, c.column]))).toEqual({ cheap: 0, packages: 0, fast: 1, evidence: 2, smoke: 2, e2e: 3, gate: 4 });
   });
 
+  it('puts each job on the row of the job that needs it, so the main chain is one straight row', () => {
+    expect(Object.fromEntries(cards.map((c) => [c.job, c.row]))).toEqual({ packages: 0, fast: 0, smoke: 0, e2e: 0, gate: 0, cheap: 1, evidence: 2 });
+  });
+
+  it('draws an arrow only where a job in the next column needs the card', () => {
+    expect(cards.filter((c) => c.arrow).map((c) => c.job)).toEqual(['packages', 'fast', 'evidence', 'smoke', 'e2e']);
+  });
+
   it('stacks jobs of one column in rows and puts the side job in a row under the main line, spanning the jobs it runs beside', () => {
-    expect(card('cheap').row).toBe(0);
-    expect(card('packages').row).toBe(1);
-    expect(card('fast').row).toBe(0);
+    expect(card('cheap').row).not.toBe(card('packages').row);
     expect(card('evidence')).toMatchObject({ side: true, row: 2, span: 2 });
     expect(cards.filter((c) => c.side).map((c) => c.job)).toEqual(['evidence']);
     expect(card('gate')).toMatchObject({ side: false, final: true, span: 1 });
@@ -109,7 +115,7 @@ describe('layoutPipeline', () => {
 
   it('says when each job starts, from its needs', () => {
     expect(cards.map((c) => c.note)).toEqual([
-      'starts at once',
+      'starts at once · only the gate waits for it',
       'starts at once',
       'after New packages',
       'after Stage 1, at the same time as Stages 2 and 3',

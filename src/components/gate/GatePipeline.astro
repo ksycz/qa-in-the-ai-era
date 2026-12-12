@@ -36,7 +36,7 @@ const columns = Math.max(...cards.map((c) => c.column + c.span));
         </div>
       ) : null}
       </div>
-      {!c.final && <span class="arrow" aria-hidden="true">→</span>}
+      {c.arrow && <span class="arrow" aria-hidden="true">→</span>}
     </li>
   ))}
 </ol>
@@ -46,7 +46,7 @@ const columns = Math.max(...cards.map((c) => c.column + c.span));
   .pipeline > li.side { border-style: dashed; }
   /* The note reads first in the DOM, so on a phone it sits above its card; on a wide screen it goes under the title. */
   .card { display: contents; }
-  .pipeline > li.final { background: var(--bg); border-color: var(--muted); align-self: center; }
+  .pipeline > li.final { background: var(--bg); border-color: var(--muted); }
   .final h3 { color: var(--pass); }
   h3 { order: -1; font: 700 0.8rem var(--font-mono); margin: 0; color: var(--txt); }
   .when { margin: 2px 0 6px; font: 600 0.7rem var(--font-mono); color: var(--muted); }
@@ -57,7 +57,7 @@ const columns = Math.max(...cards.map((c) => c.column + c.span));
   .label { margin: 0; font: 600 0.68rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
   .fits { color: var(--muted); font-style: italic; }
   .fits a { color: var(--muted); }
-  .arrow { position: absolute; right: -21px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.9rem; line-height: 1; }
+  .arrow { position: absolute; right: -21px; top: 12px; color: var(--muted); font-size: 0.9rem; line-height: 1; }
   @media (max-width: 860px) {
     .pipeline { display: flex; flex-direction: column; align-items: stretch; row-gap: 10px; }
     .pipeline > li { grid-column: auto !important; grid-row: auto !important; background: none; border: 0; padding: 0; }

@@ -78,7 +78,7 @@ test('the gate reads as a pipeline: stages in running order, each saying when it
   await page.goto('/quality-gates');
   const stages = pipeline(page);
   await expect(stages.getByRole('heading')).toHaveText(['Stage 0 · PR checks', 'Stage 0 · New packages', 'Stage 1 · Fast', 'Evidence', 'Stage 2 · Smoke', 'Stage 3 · End to end', 'gate']);
-  await expect(stages.locator('.when')).toHaveText(['starts at once', 'starts at once', 'after New packages', 'after Stage 1, at the same time as Stages 2 and 3', 'after Stage 1', 'after Stage 2', 'after every stage']);
+  await expect(stages.locator('.when')).toHaveText(['starts at once · only the gate waits for it', 'starts at once', 'after New packages', 'after Stage 1, at the same time as Stages 2 and 3', 'after Stage 1', 'after Stage 2', 'after every stage']);
   await expect(card(page, 'Evidence').locator('.when')).toHaveText('after Stage 1, at the same time as Stages 2 and 3');
   await expect(card(page, 'Stage 1 · Fast').getByRole('list', { name: 'Checks' }).getByRole('listitem')).toHaveText(['lint', 'types', 'tests', 'risks']);
   await expect(card(page, 'gate').getByRole('list', { name: 'Checks' })).toHaveText('can this PR merge?');
@@ -95,7 +95,12 @@ test.describe('the pipeline on a wide screen', () => {
     const box = async (title: string) => (await card(page, title).boundingBox())!;
     const [pr, pkgs, fast, smoke, e2e, evidence, gate] = await Promise.all(['Stage 0 · PR checks', 'Stage 0 · New packages', 'Stage 1 · Fast', 'Stage 2 · Smoke', 'Stage 3 · End to end', 'Evidence', 'gate'].map(box));
     expect(Math.abs(pr.x - pkgs.x), 'Stage 0 jobs share a column').toBeLessThan(2);
-    expect(pkgs.y, 'stacked').toBeGreaterThan(pr.y);
+    expect(pr.y, 'PR checks sits under the main chain').toBeGreaterThan(pkgs.y + pkgs.height);
+    expect(Math.abs(pkgs.y - fast.y), 'New packages → Stage 1 is one row').toBeLessThan(2);
+    // An arrow means "the next column waits for this card": only the gate waits for PR checks.
+    await expect(card(page, 'Stage 0 · PR checks').locator('.arrow')).toHaveCount(0);
+    await expect(card(page, 'Stage 0 · New packages').locator('.arrow')).toHaveCount(1);
+    await expect(card(page, 'Evidence').locator('.arrow')).toHaveCount(1);
     expect(fast.x, 'Stage 1 right of Stage 0').toBeGreaterThan(pr.x + pr.width);
     expect(smoke.x, 'Smoke right of Stage 1').toBeGreaterThan(fast.x + fast.width);
     expect(e2e.x, 'End to end right of Smoke').toBeGreaterThan(smoke.x + smoke.width);
