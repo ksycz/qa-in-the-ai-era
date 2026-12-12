@@ -12,7 +12,7 @@ pair: risk-based-testing
 gateJobs: []
 labs:
   - lab: quality-golden-path
-    label: risks.yml · the tier and five risks, each linked to a requirement
+    label: risks.yml · five risks, each with a likelihood and linked to a requirement
     path: risks.yml
   - lab: quality-golden-path
     label: quality.yml · the Tier 1 bar the gates read
@@ -45,9 +45,9 @@ The Tier 1 column is the lab's bar. Each cell says whether the lab builds it as 
 | Lint, types, unit tests | Required (lab: built) | Required | Required |
 | Every risk has a test naming it | Required (lab: built) | Required for the risks listed | Optional |
 | Mutation score on changed code | At least 80% (lab: built, from `quality.yml`) | On the core logic only, bar set by the owners | Not run on PRs |
-| Property-based tests for rules with limits | Required (lab: instruction in `AGENTS.md` line 23, no check) | Where a rule has a limit | Not required |
+| Property-based tests for rules with limits | Required (lab: instruction in `AGENTS.md` line 26, no check) | Where a rule has a limit | Not required |
 | Smoke and end-to-end | Smoke, plus at least one e2e test per risk (lab: built) | Smoke | Smoke if it has a UI or API |
-| Reviewers | One approval, never from the person who ran the agent. A code owner too when the quality configuration changes (lab: instruction in `AGENTS.md` line 39; enforced only in the team ruleset, not in the live demo) | One reviewer | One reviewer |
+| Reviewers | One approval, never from the person who ran the agent. A code owner too when the quality configuration changes (lab: instruction in `AGENTS.md` lines 37 and 46; enforced only in the team ruleset, not in the live demo) | One reviewer | One reviewer |
 | Changing the tier | QA Guild review (lab: `CODEOWNERS` and an instruction in `AGENTS.md`; review enforced only in the team ruleset, not in the live demo) | QA Guild review | QA Guild review |
 | Deploy | Gradual rollout with automatic rollback (lab: planned, ROADMAP "Later": canary release) | Normal deploy | Normal deploy |
 
@@ -57,13 +57,13 @@ The Tier 1 column is the lab's bar. Each cell says whether the lab builds it as 
 
 All examples are from `quality-golden-path` at a pinned commit. It is a demo with one Tier 1 service, a synthetic daily transfer limit, and made-up data. Each block says what is **built** at that commit and what is only **planned**.
 
-### 1. The tier and the risk list (built)
+### 1. The risk list, ranked by likelihood (built)
 
-`risks.yml` names the service and its tier, and lists five risks, each linked to a requirement:
+`risks.yml` names the service and lists five risks. Each one is linked to a requirement and has a likelihood. The header defines the scale:
 
-<LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-20" mark="3-4" />
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-18" mark="3-8,14" />
 
-Note what it doesn't have: no likelihood or impact per risk. By the ISTQB definition it is a risk list rather than a full risk register. With one service whose risks all concern money, there is little to rank. A team with many services of mixed impact would add the scores.
+Each likelihood has its reason written beside it. Impact is not listed per risk. It comes from the service's tier in `quality.yml`, the same for every risk in the file. So the list can be ranked by likelihood within one impact level. A team with many services of mixed impact would score impact per risk too.
 
 The requirement carries the tier too:
 
@@ -95,9 +95,11 @@ Stage 1 (`fast`) runs `npm run check:risks`:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="156-157" />
 
-The script reads each risk and its requirement from `risks.yml`, and fails unless a `describe` title in the unit tests names both:
+The script reads each risk, its requirement and its likelihood from `risks.yml`. It fails unless a `describe` title in the unit tests names both IDs, and it fails a risk whose likelihood is not low, medium or high:
 
-<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="18-33" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="13-25" lang="js" />
+
+<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="38-49" lang="js" />
 
 Tests name the risk and the requirement in their `describe` or test name. The rule is in the writing-tests skill every agent reads:
 
@@ -139,7 +141,7 @@ Its Definition of Tested is the Tier 1 bar in words:
 
 ### 8. The agent changes the tier only on purpose (instruction built, enforcement only in the team setup)
 
-`AGENTS.md` says the quality configuration, `risks.yml` tiers included, belongs to the QA Guild, and may change only when the task is about it and the PR says so:
+`AGENTS.md` says the quality configuration, `risks.yml` and `quality.yml` included, belongs to the QA Guild, and may change only when the task is about it and the PR says so:
 
 <LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="37-37" />
 
@@ -166,7 +168,7 @@ The template asks for them on every code change, and the PR checks fail a code c
 | Risk Coverage as a nightly job instead of by hand | README, "Built here, and only described"; `dashboard/risk-coverage.ts` lines 4 to 6 |
 | A guard hook that asks before an agent edits `risks.yml` or `quality.yml`, so a tier can't be lowered quietly | The owner's plan, not yet in the repo |
 
-Declared but not read by any script, with no plan written down to wire them: `risk_check` and `waivers` in `quality.yml` (lines 9 and 12). Out of scope on purpose: an AI reviewer that approves or merges on its own (ROADMAP, "Not planned").
+Declared but not read by any script, with no plan written down to wire them: `risk_check` and `waivers` in `quality.yml` (lines 10 and 13). Out of scope on purpose: an AI reviewer that approves or merges on its own (ROADMAP, "Not planned").
 
 ## Pitfalls
 
