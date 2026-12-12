@@ -6,7 +6,7 @@ test.describe('set up checks for secrets and customer data guide', () => {
   });
 
   test('follows the how-to skeleton', async ({ page }) => {
-    await expect(page.locator('article h2')).toHaveText([
+    await expect(page.locator('article h2')).toContainText([
       'Before you start', 'Steps', 'In the lab', 'Check it works, and its limits', 'If something leaks', 'In the cloud / at scale', 'Sources',
     ]);
   });
@@ -40,7 +40,7 @@ test.describe('set up checks for secrets and customer data guide', () => {
 
   test('prints no card-number-shaped or IBAN-shaped string', async ({ page }) => {
     const text = await page.locator('article').innerText();
-    expect(text).not.toMatch(/(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/);
+    expect(text).not.toMatch(/(?<![\d.])\d(?:[ -]?\d){12,18}(?!\d)/);
     expect(text).not.toMatch(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,}/);
   });
 

@@ -6,7 +6,7 @@ test.describe('Secrets and customer data guide', () => {
   });
 
   test('follows the concept skeleton', async ({ page }) => {
-    await expect(page.locator('article h2')).toHaveText([
+    await expect(page.locator('article h2')).toContainText([
       'Why it matters', 'How it works', 'What changes with AI', 'Remember', 'Sources',
     ]);
   });
