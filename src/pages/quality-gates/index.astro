@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageTabs from '../../components/nav/PageTabs.astro';
-import GateStages from '../../components/gate/GateStages.astro';
+import GatePipeline from '../../components/gate/GatePipeline.astro';
 import { getGuides, getTestTypes } from '../../lib/content';
 import { loadGate } from '../../lib/gate-load';
 import { findStages, typeStages } from '../../lib/gate';
@@ -17,9 +17,10 @@ const readyMade = all.filter((g) => g.data.gateJobs.length === 0);
 const types = await getTestTypes();
 const { stages, href, repo } = await loadGate();
 
-// Each stage links to the gate pages that explain it, then to the test types that run in it.
+// Each stage links to the gate pages that explain it, and to the test types that run in it.
+const byGuide: Record<string, { title: string; href: string }[]> = {};
+for (const g of guides) for (const s of findStages(stages, g.data.gateJobs, `guides/${g.id}`)) (byGuide[s.job] ??= []).push({ title: g.data.title, href: `/guides/${g.id}` });
 const byStage: Record<string, { title: string; href: string }[]> = {};
-for (const g of guides) for (const s of findStages(stages, g.data.gateJobs, `guides/${g.id}`)) (byStage[s.job] ??= []).push({ title: g.data.title, href: `/guides/${g.id}` });
 // A type can also fit a stage where the lab doesn't run it yet; those get their own muted list.
 const byFit: Record<string, { title: string; href: string }[]> = {};
 for (const t of types) {
@@ -47,8 +48,8 @@ const stageTitle = (job: string) => stages.find((s) => s.job === job)?.title ?? 
 
     <section id="gate">
       <h2>The gate in the golden path</h2>
-      <p class="muted">Every pull request in the <a href={repo}>quality-golden-path</a> lab goes through these stages, read from its <a href={href}>quality.yml</a>. Stage 0 runs at once, beside the rest. Stage 2 runs once Stage 1 passes, and Stage 3 once Stage 2 passes. Evidence runs beside them. Each stage links to its pages and to the test types that run in it.</p>
-      <GateStages stages={stages} extra={byStage} fits={byFit} />
+      <p class="muted">Every pull request in the <a href={repo}>quality-golden-path</a> lab goes through these stages, read from its <a href={href}>quality.yml</a>. Both Stage 0 jobs start at once. Stage 1 waits for New packages, Stage 2 for Stage 1, and Stage 3 for Stage 2. Evidence starts after Stage 1, at the same time as Stages 2 and 3. The gate waits for all of them.</p>
+      <GatePipeline stages={stages} guides={byGuide} types={byStage} fits={byFit} />
     </section>
 
     <section id="checks">

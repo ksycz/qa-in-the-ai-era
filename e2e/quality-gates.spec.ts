@@ -12,7 +12,7 @@ test('the quality gates tab shows the gate, its check pages and the test types',
   await expect(stages.filter({ hasText: 'Stage 0 · PR checks' }).getByRole('list', { name: 'Checks' }).getByRole('listitem').first()).toHaveText('PR title and description');
   await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('list', { name: 'Runs in this stage' }).getByRole('link', { name: 'Fixture type' })).toBeVisible();
   await expect(stages.filter({ hasText: 'Stage 0 · New packages' }).getByRole('link', { name: 'New packages' }).first()).toHaveAttribute('href', '/guides/new-packages');
-  const evidence = stages.filter({ hasText: 'Beside Stages 2–3 · Evidence' });
+  const evidence = stages.filter({ has: page.getByRole('heading', { name: 'Evidence', exact: true }) });
   await expect(evidence.getByRole('link', { name: 'Mutation testing' }).first()).toHaveAttribute('href', '/guides/mutation-testing');
   await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('link', { name: 'Fixture type' })).toHaveAttribute('href', '/test-types/fixture-type');
 
@@ -69,4 +69,59 @@ test('a stage lists the test types that fit there but the lab does not run yet, 
   // The e2e build includes drafts: contract tests fit beside the fast checks, integration tests at the smoke level.
   await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('list', { name: 'Fits here, not in the lab yet' }).getByRole('link', { name: 'Contract', exact: true })).toBeVisible();
   await expect(fits.getByRole('link', { name: 'Integration', exact: true })).toBeVisible();
+});
+
+const pipeline = (page: import('@playwright/test').Page) => page.getByRole('list', { name: 'Quality gate stages' }).locator(':scope > li');
+const card = (page: import('@playwright/test').Page, title: string) => pipeline(page).filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+
+test('the gate reads as a pipeline: stages in running order, each saying when it starts', async ({ page }) => {
+  await page.goto('/quality-gates');
+  const stages = pipeline(page);
+  await expect(stages.getByRole('heading')).toHaveText(['Stage 0 · PR checks', 'Stage 0 · New packages', 'Stage 1 · Fast', 'Evidence', 'Stage 2 · Smoke', 'Stage 3 · End to end', 'gate']);
+  await expect(stages.locator('.when')).toHaveText(['starts at once · only the gate waits for it', 'starts at once', 'after New packages', 'after Stage 1, at the same time as Stages 2 and 3', 'after Stage 1', 'after Stage 2', 'after every stage']);
+  await expect(card(page, 'Evidence').locator('.when')).toHaveText('after Stage 1, at the same time as Stages 2 and 3');
+  await expect(card(page, 'Stage 1 · Fast').getByRole('list', { name: 'Checks' }).getByRole('listitem')).toHaveText(['lint', 'types', 'tests', 'risks']);
+  await expect(card(page, 'gate').getByRole('list', { name: 'Checks' })).toHaveText('can this PR merge?');
+  // "Tests here" is what the eye reads; "Runs in this stage" stays the list's name.
+  const fast = card(page, 'Stage 1 · Fast');
+  await expect(fast.getByText('Tests here', { exact: true })).toBeVisible();
+  await expect(fast.getByRole('list', { name: 'Fits here, not in the lab yet' }).getByRole('listitem').filter({ hasText: 'Contract' })).toHaveText('Contract, fits here');
+});
+
+test.describe('the pipeline on a wide screen', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  test('runs left to right, with the two Stage 0 jobs in one column', async ({ page }) => {
+    await page.goto('/quality-gates');
+    const box = async (title: string) => (await card(page, title).boundingBox())!;
+    const [pr, pkgs, fast, smoke, e2e, evidence, gate] = await Promise.all(['Stage 0 · PR checks', 'Stage 0 · New packages', 'Stage 1 · Fast', 'Stage 2 · Smoke', 'Stage 3 · End to end', 'Evidence', 'gate'].map(box));
+    expect(Math.abs(pr.x - pkgs.x), 'Stage 0 jobs share a column').toBeLessThan(2);
+    expect(pr.y, 'PR checks sits under the main chain').toBeGreaterThan(pkgs.y + pkgs.height);
+    expect(Math.abs(pkgs.y - fast.y), 'New packages → Stage 1 is one row').toBeLessThan(2);
+    // An arrow means "the next column waits for this card": only the gate waits for PR checks.
+    await expect(card(page, 'Stage 0 · PR checks').locator('.arrow')).toHaveCount(0);
+    await expect(card(page, 'Stage 0 · New packages').locator('.arrow')).toHaveCount(1);
+    await expect(card(page, 'Evidence').locator('.arrow')).toHaveCount(1);
+    expect(fast.x, 'Stage 1 right of Stage 0').toBeGreaterThan(pr.x + pr.width);
+    expect(smoke.x, 'Smoke right of Stage 1').toBeGreaterThan(fast.x + fast.width);
+    expect(e2e.x, 'End to end right of Smoke').toBeGreaterThan(smoke.x + smoke.width);
+    expect(gate.x, 'the gate is last').toBeGreaterThan(e2e.x + e2e.width);
+    expect(evidence.y, 'Evidence sits under the main line').toBeGreaterThan(smoke.y + smoke.height);
+    expect(Math.abs(evidence.x - smoke.x), 'Evidence starts under Smoke').toBeLessThan(2);
+    expect(evidence.x + evidence.width, 'and spans to End to end').toBeGreaterThan(e2e.x + e2e.width / 2);
+  });
+});
+
+test.describe('the pipeline on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+  test('is one column in running order, with no sideways scroll', async ({ page }) => {
+    await page.goto('/quality-gates');
+    const boxes = await pipeline(page).evaluateAll((lis) => lis.map((li) => li.getBoundingClientRect().toJSON() as DOMRect));
+    for (let i = 1; i < boxes.length; i++) {
+      expect(Math.abs(boxes[i].x - boxes[0].x), `card ${i} in the one column`).toBeLessThan(2);
+      expect(boxes[i].y, `card ${i} below card ${i - 1}`).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height);
+    }
+    await expect(card(page, 'Evidence').locator('.when')).toBeVisible();
+    const { scroll, client } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+    expect(scroll).toBeLessThanOrEqual(client);
+  });
 });
