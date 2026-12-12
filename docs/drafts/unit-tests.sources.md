@@ -47,7 +47,7 @@ Every source was fetched on **2026-12-12**. Each claim below was checked against
 |---|---|---|
 | https://arxiv.org/abs/2410.21136 | LLM test generation mainly captures actual behaviour | "LLM-based test generation approaches mainly capture the actual program behavior" |
 | https://arxiv.org/abs/2302.06527 | Median 70.2% statement coverage | "The generated tests achieve a median statement coverage of 70.2% and branch coverage of 52.8%" |
-| https://arxiv.org/abs/2308.16557 | Surviving mutants in the prompt; 93.57% | "augmenting prompts with surviving mutants"; "MuTAP achieves a Mutation Score (MS) of 93.57% on synthetic buggy code." |
+| https://arxiv.org/abs/2308.16557 | Surviving mutants in the prompt; 93.57% | "augmenting prompts with surviving mutants"; "MuTAP achieves a Mutation Score (MS) of 93.57% on synthetic buggy code" |
 | https://arxiv.org/abs/2501.12862 | ACH at Meta; 73% accepted | "ACH generates relatively few mutants (aka simulated faults)"; "where engineers accepted 73% of its tests" |
 | https://stryker-mutator.io/docs/ | Killed and survived | "If your tests fail then the mutant is killed."; "If your tests passed, the mutant survived." |
 | https://stryker-mutator.io/docs/stryker-js/incremental/ | Incremental mode; `--mutate` | "only runs mutation testing on the changed code"; example `npx stryker run --incremental --force --mutate src/app.js` |
