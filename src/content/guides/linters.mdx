@@ -1,0 +1,118 @@
+---
+title: Linters when agents write the code
+description: What a linter checks, how it differs from a formatter, a type checker and SAST, and why fast lint feedback matters more when an agent writes the code.
+section: foundations
+order: 6
+gateJobs: []
+format: concept
+pair: set-up-linters-for-agent-code
+tldr: A linter reads code without running it and flags patterns that are likely bugs. It is fast and gives the same answer every time, so an agent can fix its own mistakes in the loop. Keep it in the first, cheap stage of the gate, next to formatting, unused-code and dependency checks, and don't let the agent switch rules off.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [linters, static analysis, ESLint, Biome, oxlint, Ruff, Knip, quality gates]
+labs:
+  - lab: playwright-test-ai-inspector
+    label: eslint.config.mjs · lint rules for tests that can pass without checking anything
+    path: eslint.config.mjs
+  - lab: playwright-ai-qa-workflow
+    label: biome.json · Biome lint and format with Playwright rules
+    path: biome.json
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+An agent adds a payment retry. The code compiles and the tests pass. But one call returns a promise nobody waits for, so an error is lost. A test without an `await` before `expect` ends before the check runs. Both are patterns a linter finds in seconds, before a person reads the diff.
+
+A **linter** reads source code without running it and reports patterns that are likely bugs or break a team rule. It is the cheapest check in a quality gate. It needs no build, no browser and no test data.
+
+## How it works
+
+### A linter and its neighbours
+
+Several tools read code without running it. They answer different questions:
+
+| Tool | Question it answers | Examples |
+|---|---|---|
+| **Formatter** | Does the code look the same everywhere? (spaces, quotes, line length) | Prettier, Biome, Ruff format |
+| **Linter** | Does the code contain a pattern that is likely a bug, or breaks a rule we agreed? | ESLint, oxlint, Biome, Ruff |
+| **Type checker** | Do the types fit together across the whole project? | TypeScript `tsc`, mypy |
+| **Static security analysis (SAST)** | Does data flow from an input to a dangerous place, such as a SQL query? | CodeQL, Semgrep |
+
+Prettier's docs draw the first line clearly: use a formatter for style and "linters for catching bugs" [1]. A formatter changes the file. A linter reports, and some rules can fix. SAST tools often use the same techniques as linters, but they follow data across files and look for security flaws. *(Author's summary.)*
+
+### What else belongs in the cheap stage
+
+The first stage of a gate runs in seconds and fails fast. Besides the linter, it can hold:
+
+- **Formatting check**: fail if the code isn't formatted, so diffs show logic, not spacing.
+- **Unused code and dependencies**: Knip "finds and fixes unused dependencies, exports and files" in JavaScript and TypeScript projects [2].
+- **Known-vulnerable or new dependencies**: an audit of the lockfile. [New packages](/guides/new-packages) covers this.
+- **Architecture and import rules**: for example, "the UI may not import the database layer". dependency-cruiser validates imports "against (your own) rules" [3].
+
+### Rules, configs and suppressions
+
+A linter runs a set of **rules**. Each rule is off, a warning or an error. The project's config file picks the rules. A **suppression** (a disable comment such as `// eslint-disable-next-line`, `// biome-ignore`, or `# noqa`) switches a rule off for one line or file.
+
+Suppressions are normal, but they are also the easiest way to turn a red lint check green. ESLint's docs say inline disabling "should be restricted and used only in situations with a clear and valid reason" [4]. Biome makes a reason part of the comment: "It is required" [5].
+
+### What's current in December 2026
+
+From the projects' own release notes and docs, fetched on 2026-12-12:
+
+- **ESLint** is at v10 (v10.17.0, 11 December 2026) [6]. v10.0.0 (February 2026) removed the old `.eslintrc` system completely, so flat config (`eslint.config.js`) is now the only format [7].
+- **typescript-eslint** adds **type-aware rules**: rules that ask TypeScript for type information, such as `no-floating-promises`. They cost a slower run, because TypeScript must build the project first; for small projects it's "a negligible amount of time" [8].
+- **oxlint**, from the Oxc project, is a linter written in Rust. Its docs say it has more than 885 built-in rules, and that its benchmarks show it "50 to 100 times faster than ESLint" [9]. It now supports type-aware linting, and JavaScript plugins for ESLint compatibility are in alpha [9].
+- **Biome** lints and formats in one tool. v2.5 (June 2026) passed 500 lint rules and added cross-file linting. v2.6 (October 2026) added JavaScript plugins as a developer preview [10].
+- **Ruff** is the Python linter and formatter. Its docs say "Over 900 built-in rules" and 10 to 100 times faster than Flake8 and Black [11].
+- **Knip** finds unused files, exports and dependencies [2].
+
+The speed numbers are the projects' own claims from their own benchmarks. Measure on your own code before you rely on them.
+
+## What changes with AI
+
+- **The loop gets faster feedback.** An agent can run the linter after every edit and fix what it reports before it asks for review. A test run takes minutes; a lint run on changed files takes seconds. *(Author's reasoning.)*
+- **The answer is the same every time.** A rule either fires or it doesn't. That makes it a good signal for an agent, and a fair one in CI. *(Author's reasoning.)*
+- **Agents repeat patterns.** If a model tends to leave a promise without `await`, it does it in every file. One rule catches every copy. *(Author's reasoning.)*
+- **Agents leave leftovers.** Code that an agent rewrote often leaves old exports and files behind. An unused-code check finds them. *(Author's reasoning.)*
+- **The agent can also switch the check off.** A disable comment, a rule set to `off` or a file added to `ignores` makes the check green and proves nothing. Treat lint config like test config: a person decides. See [No tests removed or skipped](/guides/no-tests-removed).
+
+## Pitfalls
+
+- **Warnings nobody reads.** A warning that never fails the build is noise for people and agents. Make a rule an error, or turn it off.
+- **Suppressions without a reason.** Require a reason, report unused suppressions, and count new ones in each pull request.
+- **Agent-editable config.** If the agent can edit the lint config, it can weaken the gate. Protect the config with code owners.
+- **Trusting speed claims.** Benchmarks are the vendor's. Time it in your own CI.
+- **Lint as the only check.** A linter can't tell if the logic matches the requirement. Tests, mutation testing and review still do that.
+
+## Remember
+
+- A linter reads code without running it and reports likely bugs. A formatter only changes how the code looks.
+- Put the linter, the format check, unused code and dependency checks in the first, cheap stage of the gate.
+- Fast, deterministic lint output is feedback an agent can act on in its own loop.
+- A disable comment or a loosened config is a decision a person makes, not the agent.
+- ESLint v10 uses flat config only. oxlint, Biome and Ruff are current Rust-based options; check their speed on your own code.
+- For setup steps, read [Set up linters for agent code](/guides/set-up-linters-for-agent-code).
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Prettier: Prettier vs. Linters](https://prettier.io/docs/comparison) | Formatting rules versus code-quality rules |
+| 2 | [Knip](https://knip.dev/) | Finds unused dependencies, exports and files |
+| 3 | [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) | Validates imports against your own rules |
+| 4 | [ESLint: Configure rules](https://eslint.org/docs/latest/use/configure/rules) | Disable comments, `noInlineConfig`, `reportUnusedDisableDirectives` |
+| 5 | [Biome: Suppressions](https://biomejs.dev/analyzer/suppressions/) | `biome-ignore` needs a reason |
+| 6 | [ESLint blog](https://eslint.org/blog/) | v10.17.0 released 11 December 2026 |
+| 7 | [ESLint v10.0.0 released](https://eslint.org/blog/2026/02/eslint-v10.0.0-released/) | eslintrc removed |
+| 8 | [typescript-eslint: Typed linting](https://typescript-eslint.io/getting-started/typed-linting) | Type-aware rules, `projectService`, cost |
+| 9 | [Oxc: Oxlint linter guide](https://oxc.rs/docs/guide/usage/linter.html) | Rules, speed claim, type-aware backends, JS plugins, running with ESLint |
+| 10 | [Biome blog](https://biomejs.dev/blog/) | v2.5 and v2.6 features |
+| 11 | [Ruff docs](https://docs.astral.sh/ruff/) | Rules and speed claim |
+
+Related pages: [New packages](/guides/new-packages), [No tests removed or skipped](/guides/no-tests-removed), [AGENTS.md vs hooks](/guides/agents-md-vs-hooks), [Quality gate in GitHub Actions](/guides/quality-gate-github-actions).
+
+<LabLinks labs={frontmatter.labs} />
