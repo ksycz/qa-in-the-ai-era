@@ -11,9 +11,8 @@ test('the quality gates tab shows the gate, its check pages and the test types',
   await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('list', { name: 'Checks' }).getByRole('listitem')).toHaveText(['lint', 'types', 'tests', 'risks']);
   await expect(stages.filter({ hasText: 'Stage 0 · PR checks' }).getByRole('list', { name: 'Checks' }).getByRole('listitem').first()).toHaveText('PR title and description');
   await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('list', { name: 'Runs in this stage' }).getByRole('link', { name: 'Fixture type' })).toBeVisible();
-  await expect(stages.filter({ hasText: 'Stage 0 · New packages' }).getByRole('link', { name: 'New packages' }).first()).toHaveAttribute('href', '/guides/new-packages');
-  const evidence = stages.filter({ has: page.getByRole('heading', { name: 'Evidence', exact: true }) });
-  await expect(evidence.getByRole('link', { name: 'Mutation testing' }).first()).toHaveAttribute('href', '/guides/mutation-testing');
+  // The cards stay short: guides are linked from "Gate checks" below, not from the stages.
+  await expect(stages.locator('a[href^="/guides/"]')).toHaveCount(0);
   await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('link', { name: 'Fixture type' })).toHaveAttribute('href', '/test-types/fixture-type');
 
   const checks = page.getByRole('list', { name: 'Gate checks' }).getByRole('listitem');
@@ -89,13 +88,20 @@ test('the gate reads as a pipeline: stages in running order, each saying when it
 });
 
 test.describe('the pipeline on a wide screen', () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
+  test.use({ viewport: { width: 1280, height: 800 } });
   test('runs left to right, with the two Stage 0 jobs in one column', async ({ page }) => {
     await page.goto('/quality-gates');
     const box = async (title: string) => (await card(page, title).boundingBox())!;
     const [pr, pkgs, fast, smoke, e2e, evidence, gate] = await Promise.all(['Stage 0 · PR checks', 'Stage 0 · New packages', 'Stage 1 · Fast', 'Stage 2 · Smoke', 'Stage 3 · End to end', 'Evidence', 'gate'].map(box));
     expect(Math.abs(pr.x - pkgs.x), 'Stage 0 jobs share a column').toBeLessThan(2);
     expect(pr.y, 'PR checks sits under the main chain').toBeGreaterThan(pkgs.y + pkgs.height);
+    expect(Math.abs(evidence.y - pr.y), 'PR checks and Evidence share the second row').toBeLessThan(2);
+    expect(Math.abs(fast.width - pkgs.width), 'columns are equally wide').toBeLessThan(2);
+    expect(Math.abs(fast.y - gate.y), 'tops align in a row').toBeLessThan(2);
+    // On a laptop the second row starts on the first screen of the pipeline. Evidence's top, not the list's
+    // height, is what the reader needs to see, and it doesn't grow when PR checks gets another check.
+    const list = (await page.getByRole('list', { name: 'Quality gate stages' }).boundingBox())!;
+    expect(evidence.y - list.y, 'Evidence starts within 450px of the pipeline top').toBeLessThan(450);
     expect(Math.abs(pkgs.y - fast.y), 'New packages → Stage 1 is one row').toBeLessThan(2);
     // An arrow means "the next column waits for this card": only the gate waits for PR checks.
     await expect(card(page, 'Stage 0 · PR checks').locator('.arrow')).toHaveCount(0);

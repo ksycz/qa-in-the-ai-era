@@ -17,9 +17,9 @@ const readyMade = all.filter((g) => g.data.gateJobs.length === 0);
 const types = await getTestTypes();
 const { stages, href, repo } = await loadGate();
 
-// Each stage links to the gate pages that explain it, and to the test types that run in it.
-const byGuide: Record<string, { title: string; href: string }[]> = {};
-for (const g of guides) for (const s of findStages(stages, g.data.gateJobs, `guides/${g.id}`)) (byGuide[s.job] ??= []).push({ title: g.data.title, href: `/guides/${g.id}` });
+// Each stage links to the test types that run in it; its guides are linked from "Gate checks" below.
+// A guide naming a stage the workflow lacks still fails the build.
+for (const g of guides) findStages(stages, g.data.gateJobs, `guides/${g.id}`);
 const byStage: Record<string, { title: string; href: string }[]> = {};
 // A type can also fit a stage where the lab doesn't run it yet; those get their own muted list.
 const byFit: Record<string, { title: string; href: string }[]> = {};
@@ -49,7 +49,7 @@ const stageTitle = (job: string) => stages.find((s) => s.job === job)?.title ?? 
     <section id="gate">
       <h2>The gate in the golden path</h2>
       <p class="muted">Every pull request in the <a href={repo}>quality-golden-path</a> lab goes through these stages, read from its <a href={href}>quality.yml</a>. Both Stage 0 jobs start at once. Stage 1 waits for New packages, Stage 2 for Stage 1, and Stage 3 for Stage 2. Evidence starts after Stage 1, at the same time as Stages 2 and 3. The gate waits for all of them.</p>
-      <GatePipeline stages={stages} guides={byGuide} types={byStage} fits={byFit} />
+      <GatePipeline stages={stages} types={byStage} fits={byFit} />
     </section>
 
     <section id="checks">
