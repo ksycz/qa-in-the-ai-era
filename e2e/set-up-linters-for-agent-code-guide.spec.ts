@@ -25,7 +25,12 @@ test.describe('set up linters for agent code guide', () => {
     );
   });
 
-  test('says plainly what the lab does not do yet', async ({ page }) => {
-    await expect(page.locator('article')).toContainText(/the lab doesn.t do these yet/);
+  test('says plainly what is built and what is not enforced yet', async ({ page }) => {
+    const article = page.locator('article');
+    await expect(article).toContainText('It reports unused disable comments as errors');
+    await expect(article).toContainText(/It isn.t a required check yet/);
+    await expect(page.locator('.snippet', { hasText: 'Count new suppression comments' }).getByRole('link', { name: /View in repo/ })).toHaveAttribute(
+      'href', /^https:\/\/github\.com\/ksycz\/playwright-test-ai-inspector\/blob\/[0-9a-f]{40}\/\.github\/workflows\/suppressions\.yml#L51-L63$/,
+    );
   });
 });
