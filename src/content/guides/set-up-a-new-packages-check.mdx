@@ -1,0 +1,200 @@
+---
+title: Set up a check for new packages
+description: Set up a check that fails a pull request adding a package that doesn't exist, asks a person to decide on every new one, and keeps install scripts from running. The steps, the labs' code, what each layer misses, and options at scale.
+section: quality-gates
+order: 3.5
+format: how-to
+pair: new-packages
+gateJobs: []
+tldr: Fail a new package that doesn't exist on the registry, require a reason line so a person decides, add age and download floors, and turn install scripts off in CI and on the laptop. Pin versions, commit the lockfile and wait before taking new versions. Each layer misses something; together they cover most of it.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [npm, dependencies, ci, supply chain, quality gates]
+labs:
+  - lab: quality-golden-path
+    label: PR 28 · the new-packages check
+    pr: 28
+  - lab: quality-golden-path
+    label: scripts/new-dependency.mjs · exists on npm and named with a reason
+    path: scripts/new-dependency.mjs
+  - lab: quality-golden-path
+    label: quality.yml · the check in CI, and installs without scripts
+    path: .github/workflows/quality.yml
+  - lab: playwright-test-ai-inspector
+    label: ai/dep-gate/gate.mts · age and download floors
+    path: ai/dep-gate/gate.mts
+  - lab: playwright-test-ai-inspector
+    label: .npmrc · install scripts off on the laptop too
+    path: .npmrc
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This page is for testers and leads who want a check on the packages a pull request adds, whether a person or an agent added them. You need a repo with a `package.json`, a lockfile and CI that runs on every pull request. Why made-up package names are a risk, why install time is the dangerous moment and the warning signs to look for are on [New packages](/guides/new-packages).
+
+## Steps
+
+1. **Fail a new package that doesn't exist on the registry.** See [the golden path](#in-the-lab-quality-golden-path).
+2. **Require a line in the pull request description for every new package**, so a person decides whether it is needed. See the golden path.
+3. **Show the reviewer the [warning signs](/guides/new-packages#warning-signs-of-a-suspicious-package)**, or turn two of them into age and download floors. See [the inspector lab](#in-the-lab-playwright-test-ai-inspector).
+4. **Turn install scripts off in CI and on the laptop**: `npm ci --ignore-scripts` in CI, `ignore-scripts=true` in the repo's `.npmrc`. Check which npm version you actually run. See both labs.
+5. **Pin exact versions and commit the lockfile.** See the golden path.
+6. **Wait before taking new versions**, for example with Renovate. See the inspector lab.
+7. **Ask a person before an agent installs a new package on the laptop.** This is planned in the golden path, not built.
+
+What each layer stops and misses is in [the layers table](#layers-what-each-one-stops-and-misses).
+
+## In the lab
+
+Each example below is from one of the owner's labs at a pinned commit. Each part says what is **built** at that commit and what is only **planned**.
+
+### In the lab: quality-golden-path
+
+The check runs in Stage 0, the PR checks job, which installs nothing. Stage 1 runs `npm ci --ignore-scripts` and does not wait for this job, so the check doesn't hold back that install; the final `gate` job needs both. The check compares `package.json` with the point where the branch left `main`, so only packages this pull request adds count:
+
+<LabSnippet lab="quality-golden-path" path="scripts/new-dependency.mjs" lines="22-26" lang="js" />
+
+Every new package needs a line in the pull request description, so a person decides whether it is needed:
+
+<LabSnippet lab="quality-golden-path" path="scripts/new-dependency.mjs" lines="36-45" lang="js" mark="7-9" />
+
+Then it asks npm whether each one exists. `npm view` answers E404 for a name nobody has published:
+
+<LabSnippet lab="quality-golden-path" path="scripts/new-dependency.mjs" lines="47-59" lang="js" />
+
+A pull request that adds `fastcheck-money` *(made-up name)* fails with `fastcheck-money does not exist on npm: likely a made-up name`. One that adds a real package passes only with a line such as `New dependency: <name>: <why it is needed>`.
+
+Before calling npm, the script checks each name against npm's own naming rule, so a "name" like `--registry=…` can never reach `npm view` as an option:
+
+<LabSnippet lab="quality-golden-path" path="scripts/new-dependency.mjs" lines="16-18" lang="js" />
+
+The step in CI, with the description passed as an environment variable and never pasted into the script:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="98-104" />
+
+Every job that needs packages installs exactly the lockfile, without install scripts. The same step is at lines 156-157, 181-182 and 205-206:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="125-127" />
+
+The rule the agent reads, in `AGENTS.md`:
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="38-38" />
+
+Every direct dependency in `package.json` has an exact version, with no `^` or `~`, and `package-lock.json` is committed. Only the two `overrides` use ranges:
+
+<LabSnippet lab="quality-golden-path" path="package.json" lines="34-50" mark="14-17" />
+
+**Built at this commit:** the check above, `npm ci --ignore-scripts` in CI, exact versions and the lockfile, the `AGENTS.md` rule.
+
+**Planned, not built yet.** Renovate is on the lab's roadmap. The other three are decisions in the owner's notes and aren't in the repo yet:
+
+- **Planned:** an agent guard rule that asks before `npm install <new name>` or `npx` of a tool the project doesn't have. The guard in `.claude/hooks/command-guard.ts` has no such rule today, and its `hookAnswer` only acts on `block`, so an "ask" answer would need a change there too:
+
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="235-237" mark="2" />
+
+- **Planned:** warning signs (age, downloads, install script) printed by the check for the reviewer.
+- **Planned:** `ignore-scripts=true` in the repo's `.npmrc`, after a trial, so local installs skip install scripts too. The golden path has no `.npmrc` at this commit.
+- **Planned:** Renovate with a waiting period for new versions, item 2 under "Next" in the roadmap:
+
+<LabSnippet lab="quality-golden-path" path="ROADMAP.md" lines="60-60" />
+
+The guard idea is covered in more depth on the [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) page. In short, it protects the laptop, where the CI check comes too late.
+
+### In the lab: playwright-test-ai-inspector
+
+The owner's other lab goes further and turns two [warning signs](/guides/new-packages#warning-signs-of-a-suspicious-package) into hard rules. A new package fails if it is younger than 7 days or has fewer than 1,000 downloads a week:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="ai/dep-gate/gate.mts" lines="1-8" lang="ts" />
+
+The numbers come straight from the npm registry and npm's download counts:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="ai/dep-gate/registry.mts" lines="15-17" lang="ts" />
+
+<LabSnippet lab="playwright-test-ai-inspector" path="ai/dep-gate/registry.mts" lines="36-39" lang="ts" />
+
+The gate job itself installs nothing, so no package from the pull request is downloaded inside it. Other jobs in the same run don't wait for it, and they run `npm ci --ignore-scripts`:
+
+<LabSnippet lab="playwright-test-ai-inspector" path=".github/workflows/playwright.yml" lines="349-352" />
+
+Install scripts are off for local installs too, not only in CI. The same file is in `app/.npmrc`:
+
+<LabSnippet lab="playwright-test-ai-inspector" path=".npmrc" lines="1-3" lang="ini" />
+
+And Renovate waits 3 days before it proposes an npm update, with a test that keeps that rule in place:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="renovate.json" lines="6-10" />
+
+<LabSnippet lab="playwright-test-ai-inspector" path="ai/dep-gate/renovate-config.test.mts" lines="23-31" lang="ts" />
+
+**Built at this commit:** all of the above. This lab has no "named with a reason" line; the golden path has no age or download floor. Each does half of the job. Note that this lab's `package.json` uses version ranges (`^`), so the lockfile is what pins its versions.
+## Check it works, and its limits
+
+### Layers: what each one stops and misses
+
+| Layer | Stops | Misses | In the lab |
+|---|---|---|---|
+| Ask a person before a new package (agent guard) | The install on the laptop, before any pull request | Commands the guard doesn't recognise; a person who clicks "yes" without looking | **Planned** (golden path) |
+| New package must exist on the registry | A made-up name nobody has registered yet | A made-up name an attacker has registered: it exists, so it passes | Built (both labs) |
+| New package named with a reason, a person decides | A package nobody meant to add | A reason line the agent wrote itself and a reviewer who doesn't read it | Built (golden path) |
+| Age and download floors | A name registered last week; a package almost nobody uses | An old squat that has collected downloads: the Lasso empty package had more than 30,000 in three months | Built (inspector) |
+| `npm ci --ignore-scripts` in CI | Install scripts in CI; any drift from the lockfile | The laptop; code that runs later when a test imports the package. In both labs the package check runs in parallel with the jobs that install, so it doesn't hold the install back | Built (both labs) |
+| `ignore-scripts=true` in the repo's `.npmrc` (or npm 12's default block with an `allowScripts` list) | Install scripts on the laptop too | `npx`, which runs the tool itself; packages that really need a build step; an allow list the agent edits itself | Built (inspector), **planned** (golden path) |
+| Lockfile and exact versions | A package changing under you without a pull request | A bad package added on purpose, in a reviewed pull request | Built (golden path exact; inspector lockfile only) |
+| Waiting period for new versions (Renovate, `min-release-age`) | A freshly hijacked version of a package you already use | A brand-new package: this layer is about updates | Built (inspector, 3 days), **planned** (golden path) |
+
+Both checks read only the dependency sections of `package.json`. They don't see transitive packages, `npx` calls, or anything installed without being saved.
+
+No layer is enough alone. The existence check is cheap and stops the most common case. The age and download floors cover most freshly registered names. A person's decision covers the rest.
+## In the cloud / at scale
+
+- **A private registry or proxy.** Many companies route installs through their own package cache, which keeps a copy of everything used. OpenSSF's Secure Supply Chain Consumption Framework (S2C2F) lists such a cache as a level 1 practice and a deny list for known bad packages as level 3. It also notes that a central registry alone doesn't stop a developer who installs straight from the public one. If you mix private and public packages, use scopes so a private name can't be taken on the public registry (dependency confusion).
+- **A minimum age on install, not only on updates.** npm has a `min-release-age` setting (since npm 11.10) that installs only versions published more than a given number of days ago, and a `before` setting for a fixed date. pnpm has `minimumReleaseAge` and Yarn has `npmMinimalAgeGate`. Renovate's `minimumReleaseAge` does the same for update pull requests. Set it in the repo's config, so every laptop and runner gets it.
+- **Package scoring.** OpenSSF Scorecard runs automated security checks on open source projects, and deps.dev shows its score next to a package's dependencies and known vulnerabilities. Commercial tools score packages for risk automatically. Treat a score as evidence for the reviewer, not a decision.
+- **Ownership.** In a team, `CODEOWNERS` can send `package.json` and the lockfile to the people who decide on dependencies. The golden path's script says it would be "the team and Security, not QA". QA owns the check, not the decision.
+
+<LabSnippet lab="quality-golden-path" path="scripts/new-dependency.mjs" lines="7-8" lang="js" />
+
+### Other ecosystems
+
+The idea is the same everywhere: check that the name exists, show its history to a person, and don't run its code before they decide.
+
+| Ecosystem | Does it exist? | Don't run its code on install | Wait for new versions |
+|---|---|---|---|
+| npm | `npm view <name>` (E404 if not) | `--ignore-scripts`, `ignore-scripts=true` in `.npmrc`; npm 12 blocks dependency scripts unless `allowScripts` lists them | `min-release-age`, `before`, Renovate `minimumReleaseAge` |
+| pnpm | same registry as npm | Dependency scripts off by default since pnpm 10; allow packages by name | `minimumReleaseAge` |
+| Yarn (current) | same registry as npm | `enableScripts` is false by default | `npmMinimalAgeGate` |
+| PyPI (pip) | `https://pypi.org/pypi/<name>/json` returned 404 for an unknown project when we tried it | `--only-binary :all:` installs wheels only, never source packages | `--uploaded-prior-to` (pip 26.0 and later) |
+| PyPI (uv) | same | | `exclude-newer` |
+| Any | deps.dev covers npm, PyPI, Maven, Go, Cargo, NuGet and RubyGems | | Renovate `minimumReleaseAge` |
+
+pip's `--require-hashes` mode also pins every package to a known file, the Python version of a strict lockfile. With wheels only, there is no source package to build, so no build code runs during the install. That is a reading of what `--only-binary` does; pip's docs say "do not use source packages", not "no code runs".
+## Sources
+
+All fetched and checked on 2026-12-11.
+
+| Source | What it supports |
+|---|---|
+| [Lasso Security: Diving Deeper into AI Package Hallucinations](https://www.lasso.security/blog/ai-package-hallucinations) | March 2024; empty package under a suggested Python name; more than 30,000 authentic downloads in three months |
+| [OWASP: NPM Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html) | Install scripts can run any command; advice against slopsquatting; `--ignore-scripts` and `ignore-scripts=true` |
+| [OpenSSF: npm Best Practices Guide](https://github.com/ossf/package-manager-best-practices/blob/main/published/npm.md) | Private registries with scopes; dependency confusion |
+| [OpenSSF: S2C2F framework](https://github.com/ossf/s2c2f/blob/main/specification/framework.md) | Package cache at level 1, deny list at level 3; developers can still install straight from the public registry |
+| [OpenSSF Scorecard](https://scorecard.dev/) | Automated security checks for open source projects |
+| [deps.dev documentation](https://docs.deps.dev/) | Ecosystems covered |
+| [npm docs: config](https://docs.npmjs.com/cli/v11/using-npm/config) | `ignore-scripts`, `min-release-age`, `before`, `save-exact` |
+| [npm docs: npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci) | Installs exactly the lockfile, fails on a mismatch |
+| [npm 12 docs: npm approve-scripts](https://docs.npmjs.com/cli/v12/commands/npm-approve-scripts) | Dependency install scripts blocked by default; `allowScripts` |
+| [npm CLI changelog](https://github.com/npm/cli/blob/latest/CHANGELOG.md) | `min-release-age` in 11.10.0; npm 12.0.0 (2026-07-08) blocks dependency scripts |
+| [pnpm v10.0.0 changelog](https://github.com/pnpm/pnpm/blob/v10.0.0/pnpm/CHANGELOG.md) | Dependency install scripts off by default |
+| [pnpm: dependency resolution settings](https://pnpm.io/settings/dependency-resolution) | `minimumReleaseAge` |
+| [Yarn: .yarnrc.yml settings](https://yarnpkg.com/configuration/yarnrc) | `enableScripts` false by default; `npmMinimalAgeGate` |
+| [Renovate: minimumReleaseAge](https://docs.renovatebot.com/configuration-options/#minimumreleaseage) | Waits before proposing an update |
+| [pip: Secure installs](https://pip.pypa.io/en/stable/topics/secure-installs/) | `--require-hashes`, `--only-binary :all:` |
+| [pip install](https://pip.pypa.io/en/stable/cli/pip_install/) | `--only-binary` meaning; `--uploaded-prior-to` |
+| [pip changelog](https://pip.pypa.io/en/stable/news/) | `--uploaded-prior-to` added in pip 26.0 |
+| [uv settings](https://docs.astral.sh/uv/reference/settings/) | `exclude-newer` |
+| [PyPI JSON API](https://docs.pypi.org/api/json/) | The `/pypi/<project>/json` route |
+
+<LabLinks labs={frontmatter.labs} />
