@@ -38,7 +38,7 @@ const stageTitle = (job: string) => stages.find((s) => s.job === job)?.title ?? 
 
     <section id="gate">
       <h2>The gate in the golden path</h2>
-      <p class="muted">Every pull request in the <a href={repo}>quality-golden-path</a> lab goes through these stages, read from its <a href={href}>quality.yml</a>. Stages 2 to 4 run side by side once stage 1 passes. Each stage links to its pages and to the test types that run in it.</p>
+      <p class="muted">Every pull request in the <a href={repo}>quality-golden-path</a> lab goes through these stages, read from its <a href={href}>quality.yml</a>. Stage 0 runs at once, beside the rest. Stages 2 to 4 run side by side once stage 1 passes. Each stage links to its pages and to the test types that run in it.</p>
       <GateStages stages={stages} extra={byStage} />
     </section>
 

@@ -71,7 +71,7 @@ The real rule behind the number is **one reason to change per PR**. The line cou
 
 ### In the lab (built)
 
-In `quality-golden-path`, `npm run check:size` runs `scripts/pr-size.mjs`. In CI it is the "PR size" step of the PR checks job (named "Cheap checks" at this commit). That job runs on every change, docs included, and the size step runs on every pull request.
+In `quality-golden-path`, `npm run check:size` runs `scripts/pr-size.mjs`. In CI it is the "PR size" step of Stage 0, the PR checks job. That job runs on every change, docs included, and the size step runs on every pull request.
 
 | Changed lines | What happens |
 |---|---|
@@ -151,7 +151,7 @@ Each example below is from one of the owner's labs at a pinned commit. All of it
 
 ### 1. The limits, in one file owned by the QA Guild
 
-<LabSnippet lab="quality-golden-path" path="quality.yml" lines="7-11" mark="4-5" />
+<LabSnippet lab="quality-golden-path" path="quality.yml" lines="8-12" mark="4-5" />
 
 ### 2. What doesn't count
 

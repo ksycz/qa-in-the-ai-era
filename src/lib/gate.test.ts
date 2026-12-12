@@ -13,7 +13,8 @@ describe('parseGateStages', () => {
   });
 
   it('splits the job name into a title and what the stage checks', () => {
-    expect(stages[1]).toMatchObject({ title: 'Stage 1 · Fast', checks: 'lint, types, tests, risks, payment data' });
+    expect(stages[0]).toMatchObject({ title: 'Stage 0 · PR checks', checks: 'PR title and description, names, payment data, size, tests kept, new packages, secrets' });
+    expect(stages[1]).toMatchObject({ title: 'Stage 1 · Fast', checks: 'lint, types, tests, risks' });
     expect(stages[2]).toMatchObject({ title: 'Stage 2 · Evidence', checks: 'mutation score ≥ 80% on changed code' });
     expect(stages[5]).toMatchObject({ title: 'gate', checks: 'can this PR merge?' });
   });
@@ -21,6 +22,7 @@ describe('parseGateStages', () => {
   it('knows which stages wait for stage 1', () => {
     expect(stages.find((s) => s.job === 'smoke')?.after).toEqual(['fast']);
     expect(stages.find((s) => s.job === 'fast')?.after).toEqual([]);
+    expect(stages.find((s) => s.job === 'cheap')?.after).toEqual([]);
   });
 
   it('fails loudly when the workflow has no jobs', () => {
