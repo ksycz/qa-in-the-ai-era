@@ -17,6 +17,10 @@ test.describe('tests from requirements guide', () => {
     );
   });
 
+  test('keeps the five rules for the agent', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('Never change the requirement to fit the code.');
+  });
+
   test('shows no writer notes', async ({ page }) => {
     await expect(page.locator('article')).not.toContainText('Suggested labs');
   });

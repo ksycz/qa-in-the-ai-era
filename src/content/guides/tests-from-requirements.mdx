@@ -113,7 +113,7 @@ The "If ... then" pattern is the one testers like most. It forces someone to wri
 4. When a requirement is silent or ambiguous, stop and ask. Do not guess a rule and then test the guess.
 5. Never change the requirement to fit the code. If code and requirement disagree, the code is the bug, or a human changes the requirement.
 
-**An instruction is not a guarantee.** The model reads the file and may still not follow it. [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) covers why, and where each kind of rule belongs. For each of these five rules, [the how-to](/guides/write-testable-requirements#check-it-works-and-its-limits) has a table of what can enforce it in the labs and what it cannot see. Only one rule needs a person every time: no script can tell whether an expected value came from the requirement or from the code.
+**An instruction is not a guarantee.** The model reads the file and may still not follow it. [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) covers why, and where each kind of rule belongs. For each of these five rules, [the how-to](/guides/write-testable-requirements#check-it-works-and-its-limits) has a table of what can enforce it in the labs and what it cannot see. No script can tell whether an expected value came from the requirement or from the code.
 
 How strict each rule's enforcement should be depends on the risk. A money rule gets all of them. See [Risk-based testing and service tiers](/guides/risk-based-testing). [Definition of tested](/guides/definition-of-tested) turns this list into the team's written bar for "tested".
 
