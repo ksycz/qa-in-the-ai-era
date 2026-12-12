@@ -12,6 +12,18 @@ reviewed: 2026-12-12
 tags: [end-to-end testing, playwright, ci, github actions]
 labs:
   - lab: quality-golden-path
+    label: quality.yml · Stage 3, the e2e job after smoke, 10 minutes
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: scripts/e2e.mjs · a 2-minute global timeout
+    path: scripts/e2e.mjs
+  - lab: playwright-test-ai-inspector
+    label: tests/auth.setup.ts · sign in once and save the session
+    path: tests/auth.setup.ts
+  - lab: playwright-test-ai-inspector
+    label: playwright.config.ts · 0 retries, a trace on failure
+    path: playwright.config.ts
+  - lab: quality-golden-path
     label: playwright.config.ts · an e2e project, 0 retries, a trace on failure
     path: playwright.config.ts
   - lab: playwright-test-ai-inspector
@@ -68,9 +80,17 @@ test('a customer pays for one item', async ({ page, request }) => {
 });
 ```
 
-The endpoint and names here are examples. Use whatever your app offers for test setup, and never expose it in production. *(Author's reasoning.)*
+This example is generic: neither lab sets up test data through an API, so the endpoint and names are made up. Use whatever your app offers for test setup, and never expose it in production. *(Author's reasoning.)*
 
-For a signed-in user, sign in once in a setup project and save the browser state to a file in `playwright/.auth`, then load it in each test [4]. Add that folder to `.gitignore` [4].
+For a signed-in user, sign in once in a setup project and save the browser state to a file in `playwright/.auth`, then load it in each test [4]. Add that folder to `.gitignore` [4]. The inspector lab's setup project:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="tests/auth.setup.ts" lines="11-19" />
+
+A test group that needs a signed-in user calls `useSignedInSession()`. It loads the saved file, except in seeded-bug and drift runs, which sign in through the form in each test:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="tests/fixtures/auth.fixture.ts" lines="26-38" />
+
+Keep a form sign-in only where the form is under test, or where one shared setup failure would hide every other result.
 
 ### 4. Assert with web-first assertions
 
@@ -84,35 +104,23 @@ In `playwright.config.ts`, with 0 retries, use `retain-on-failure` for traces [6
 
 <LabSnippet lab="quality-golden-path" path="playwright.config.ts" lines="8-22" />
 
+The inspector lab does the same, with screenshots and video kept on failure too:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="playwright.config.ts" lines="55-60" />
+
 Add `screenshot: 'only-on-failure'` if you also want a picture. In CI, upload `test-results/` and `playwright-report/` as artifacts when the job fails, so anyone can open the trace with `npx playwright show-trace`.
 
 ### 6. Run it in CI after smoke, with a time limit
 
-Add a job that waits for the smoke job, installs one browser and runs the suite:
+Add a job that waits for the smoke job, installs one browser and runs the suite. The golden path's Stage 3 job lists `smoke` in `needs`, and stops after 10 minutes:
 
-```yaml
-  e2e:
-    name: "Stage 3 · End to end"
-    needs: [smoke]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --project=e2e --global-timeout=600000
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-report-and-traces
-          path: |
-            playwright-report/
-            test-results/
-```
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="257-295" mark="5,12" />
 
-Pin actions to a full commit SHA in a real workflow. `timeout-minutes` stops the job, and `--global-timeout` stops Playwright first, with a report. *(Author's reasoning.)*
+The job's `timeout-minutes` stops the whole job. Inside it, `scripts/e2e.mjs` gives Playwright a 2-minute `--global-timeout`, so Playwright stops first and still writes its report:
+
+<LabSnippet lab="quality-golden-path" path="scripts/e2e.mjs" lines="9-13" lang="js" />
+
+On failure, the job uploads `playwright-report/` and `test-results/`, with the traces, for 14 days. The inspector lab's end-to-end, API and visual jobs also wait for its smoke job.
 
 Keep `retries: 0`. If your team decides on retries in CI, set `failOnFlakyTests: true` as well, so a test that passes only on a retry still fails the run [7]. See [Handle flaky tests](/guides/handle-flaky-tests).
 

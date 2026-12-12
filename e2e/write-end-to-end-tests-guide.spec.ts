@@ -12,9 +12,14 @@ test.describe('write end-to-end tests guide', () => {
   });
 
   test('runs after smoke with a time limit and no retries', async ({ page }) => {
-    await expect(page.locator('article')).toContainText('needs: [smoke]');
-    await expect(page.locator('article')).toContainText('timeout-minutes: 15');
+    await expect(page.locator('article')).toContainText('needs: [changes, packages, fast, smoke]');
+    await expect(page.locator('article')).toContainText('timeout-minutes: 10');
     await expect(page.locator('article')).toContainText('Keep retries: 0');
+  });
+
+  test('signs in once with a saved session, and says the API setup is generic', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('storageState({ path: AUTH_FILE })');
+    await expect(page.locator('article')).toContainText('This example is generic');
   });
 
   test('links to the concept page', async ({ page }) => {
