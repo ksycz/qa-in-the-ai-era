@@ -52,7 +52,7 @@ Don't create a Pages project and don't use "Connect to Git". The deploy workflow
    - **Add secret**
 4. Delete the note where you pasted them.
 
-That's all. After the next merge to `main`, once `ci` passes there, the site deploys to `https://qa-in-the-ai-era.pages.dev`. The first deploy also creates the Pages project. Since December 2026 the site's main address is `https://testingwithai.dev` (see 4.4); the pages.dev address keeps working.
+That's all. After the next merge to `main`, once `ci` passes there, the site deploys to `https://qa-in-the-ai-era.pages.dev`. The first deploy also creates the Pages project. Since December 2026 the site's main address is `https://testingwithai.dev` (see 4.4); the pages.dev address redirects there.
 
 ## 4. After the first deploy
 
@@ -120,5 +120,12 @@ How it was connected:
 1. Cloudflare → **Workers & Pages** → `qa-in-the-ai-era` → **Custom domains** → **Set up a custom domain**.
 2. Enter `testingwithai.dev` → **Continue** → **Activate domain**. Cloudflare adds the DNS record itself. Do the same for `www.testingwithai.dev`.
 3. Wait until both show **Active** (the HTTPS certificate is ready).
+
+Redirect from pages.dev, so search engines and links settle on one address:
+1. Cloudflare account home → **Bulk Redirects** → **Create Bulk Redirect List** → **Add items** → **Add manually**.
+2. Source URL `qa-in-the-ai-era.pages.dev`, target URL `https://testingwithai.dev`, status `301`. Under **Edit parameters**, tick **Preserve query string**, **Subpath matching** and **Preserve path suffix**. Leave **Include subdomains** off, so preview addresses like `abc123.qa-in-the-ai-era.pages.dev` keep working.
+3. **Next** → **Create Bulk Redirect Rule** → pick the list → **Save and Deploy**.
+
+Every page also names its `testingwithai.dev` address in a canonical link.
 
 The site's own address is set in `astro.config.mjs` (`site`). Change it there if the domain ever changes.

@@ -15,7 +15,8 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Risk-based testing and service tiers, and How to set up a quality gate in GitHub Actions: published
 - Lab drift check: before a lab's pinned commit is bumped, it lists every code excerpt whose lines moved or changed
 - Draft preview: the real site with draft pages shown, to see them in the final design before publishing
-- Own domain: testingwithai.dev (the old pages.dev address still works)
+- Own domain: testingwithai.dev (the old pages.dev address redirects there)
+- News pipeline live: runs daily, and calls Claude through workload identity federation, so no Anthropic key is stored anywhere
 
 ## Next
 - Definition of tested: what must be true before a change counts as tested, which items a gate checks and which a person checks, and why quality does not end with the release (research writer started)
@@ -32,7 +33,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Audits tab, for testers who audit or are audited: ISO/IEC 27001 (information security), ISO 9001 (quality management) and ISO/IEC 42001 (AI management systems). What each standard asks for, what evidence an auditor looks for, and how a team's tests, gates and logs can serve as that evidence. Worked example: the ai-provenance-action lab, which records which changes were AI-assisted, checks them against a policy and keeps a versioned report as audit evidence
 - Playwright MCP: letting an agent drive a real browser, what it is good for in testing, and its risks
 - The golden path's own checks on this site's repo: a secrets scan, the new-packages check, the command guard for coding agents, and the pull request size warning
-- News pipeline: first live run, once the API keys are added
+- News: one item per story. The first run brought three items about the same Playwright release from different sites; the pipeline should keep the best source (official release notes first) and drop the rest
 - Page ideas from the news: once a week an agent reads the approved news and the existing pages and suggests two or three new pages, each with a reason and sources, in one GitHub issue. It suggests only; a person decides
 - SRE for QA: a page per metric (SLIs, SLOs, error budgets and more) and a page about tooling
 - The rest of the content: the remaining test types (synthetic checks and the rest of the 19), the other v1 guides (The Golden Path, Quality metrics & dashboard, The AI-assisted workflow, Reviewing AI-written tests, The test pyramid in the AI era, The QA lead playbook, Testing money and transactions, Building a QA agent), a contract testing guide with its own two-service lab, and the tools radar filled in
