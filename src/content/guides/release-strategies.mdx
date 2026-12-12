@@ -1,0 +1,232 @@
+---
+title: "Release and branching strategies, for testers"
+description: Why Gitflow, GitHub flow, trunk-based work, version numbers and release types change when, where and what you test, and what the gate guards.
+section: foundations
+order: 4
+tldr: The branching model decides where tests run and how long untested code waits. The version scheme decides what a number promises. The release type decides how fast a bad change reaches users and how you take it back. With AI, many small pull requests favour trunk-based work, and an agent's version bump is a claim to check against the diff.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [branching, trunk-based development, gitflow, semantic versioning, release strategy, feature flags, canary release]
+labs:
+  - lab: ai-provenance-action
+    label: release.yml · a release started by a version tag
+    path: .github/workflows/release.yml
+  - lab: ai-provenance-action
+    label: CHANGELOG.md · a hand-written changelog
+    path: CHANGELOG.md
+  - lab: quality-golden-path
+    label: quality.yml · one gate on every pull request and on main
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: rulesets/main.json · gate required, PR up to date with main
+    path: .github/rulesets/main.json
+status: draft
+format: concept
+pair: release-setups-in-practice
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+Ask a tester "which version did you test?" and the answer is often vague. "The release branch, yesterday." "Staging." "Whatever was on develop." Each answer hides a gap between what was tested and what will ship.
+
+That gap comes from choices the team made long ago: how it branches, how it numbers versions and how it releases. Those choices are rarely the tester's. They still decide:
+
+- **when** you can test (on every pull request, or in a window before a release),
+- **where** tests run (on a short-lived branch, on a long-lived integration branch, on a release branch, in production),
+- **what** the quality gate guards (the merge, the release, or the rollout), and
+- **how a bug gets back out** (a hotfix branch, a fix on trunk, a flag switched off, a rollback).
+
+You don't need to pick the model. You need to know which one you're in, and where its blind spots are.
+
+## How it works
+
+### Branching models
+
+#### Gitflow
+
+Vincent Driessen described this model in 2010. It has two branches that live forever:
+
+- `master` (often `main` today) always holds production-ready code. Every merge into it is a new production release, and it is tagged with the version number.
+- `develop` holds the latest work for the next release. Driessen calls it the "integration branch", and it is where nightly builds come from.
+
+Around them are short-lived support branches:
+
+- **Feature branches** start from `develop` and merge back into `develop`.
+- **Release branches** (`release-*`) start from `develop` when it almost matches the next release. The version number is assigned at that moment, not earlier. Only bug fixes go in; new features wait for the next release. The branch then merges into `master` (tagged) and back into `develop`.
+- **Hotfix branches** (`hotfix-*`) start from `master` for an urgent production fix and merge into both `master` and `develop`.
+
+**When it fits.** In a note added in 2020, Driessen says it himself. If your team does continuous delivery, he suggests a much simpler workflow, such as GitHub flow. Gitflow may still fit software that is explicitly versioned, or when you must support several versions in the wild. Martin Fowler adds that when there is one production web app, this structure "easily becomes more complicated than necessary".
+
+**What it means for testing.**
+
+- There are several places to test: feature branches, `develop`, each release branch and each hotfix branch. Decide which ones the gate guards. Usually that is the merge into `develop` and the release branch.
+- A release branch is a regression window. Fixes land there, and every fix must also reach `develop`. A fix that is forgotten on the way back is a regression in the next release.
+- Long-lived branches drift apart. The bigger the merge, the more it needs testing after the merge, not only before.
+- Fowler notes that Gitflow says nothing about how long feature branches live, or how healthy `develop` must be. Your team has to decide both. Ask.
+
+#### GitHub flow
+
+GitHub's own documentation describes a lightweight, branch-based flow: create a branch, make changes, open a pull request, address review comments, merge, delete the branch. Checks configured on pull requests show failures before you merge, and branch protection can block a merge that doesn't meet the rules.
+
+There is no `develop` and no release branch. Fowler describes it as assuming "a single version in production" with frequent integration onto a mainline that is always ready to release. Production fixes go through the same path as any other change, so there is no separate hotfix branch.
+
+**When it fits.** One version in production, such as a web app or a service that nobody installs. Releases are frequent.
+
+**What it means for testing.**
+
+- The pull request is where testing happens. The merge gate is the main defence, because there is no release branch to catch problems later.
+- `main` must stay releasable. A red `main` blocks everyone.
+- The flow sets no limit on how long a branch lives. Fowler reports that, in Scott Chacon's description, a feature branch can be a single line of code or run for a couple of weeks. Long branches bring back the merge risk of Gitflow.
+
+#### Trunk-based development
+
+Everyone integrates into one branch, the trunk (`main`), and the team avoids other long-lived development branches. Two ways in:
+
+- **Straight to trunk**, for very small teams.
+- **Short-lived feature branches** with pull requests, for review and CI before the merge. The trunk-based development site says such a branch "should only last a couple of days", with one developer (or a pair) on it. Fowler's continuous integration pattern merges a healthy commit "usually less than a day's work". The DORA research page describes branches that "typically last no more than a few hours". The numbers differ; the direction is the same.
+
+Two techniques let you merge work that is not finished:
+
+- **Feature flags.** New code ships switched off and is turned on later. Fowler's site (an article by Pete Hodgson) calls flags used this way *release toggles*, and says they implement the principle of separating feature release from code deployment.
+- **Branch by abstraction.** For a long change, put an abstraction around the old code, build the new implementation behind it while it is switched off, flip it on, then remove the old code and the abstraction. The rule: no commit should "jeopardize the ability to go live".
+
+Release branches are optional. A team that releases monthly may cut one a few days before the release, just in time. Bugs are then fixed on trunk first and cherry-picked to the release branch. The other way round is the exception, for a bug you can't reproduce on trunk. Teams that release from trunk often skip release branches and fix forward.
+
+**When it fits.** Teams that want continuous integration and frequent releases. DORA's analysis of its 2016 and 2017 data links better delivery and operational performance to three practices: three or fewer active branches, merging to trunk at least once a day, and no code freezes or integration phases.
+
+**What it means for testing.**
+
+- Every merge must be safe to release, so the merge gate carries most of the weight.
+- Unfinished work is in the code, behind flags. You test flag states, not only branches (see the pitfalls in [Release setups in practice](/guides/release-setups-in-practice)).
+- Fixes go to trunk with a test first. If there is a release branch, the same CI must guard it too.
+
+### Versioning
+
+#### Semantic Versioning (SemVer 2.0.0)
+
+A version is `MAJOR.MINOR.PATCH`:
+
+- **MAJOR** for incompatible API changes,
+- **MINOR** for new, backward compatible functionality (and when something is marked deprecated),
+- **PATCH** for backward compatible bug fixes.
+
+The rules that matter for testers:
+
+- **It only works with a declared public API.** SemVer requires one, in the code or in the documentation. "Breaking" means breaking *that* API. If nobody wrote down what the API is, nobody can say whether a change is a patch or a major.
+- **A released version never changes.** Any change, even a fix, is a new version.
+- **0.x is a special case.** "Major version zero (0.y.z) is for initial development. Anything MAY change at any time." A `0.4.1 → 0.5.0` jump can break you.
+- **Pre-release versions** add a hyphen: `1.0.0-alpha.1`, `1.3.0-rc.1`. They rank below the normal version and "might not satisfy the intended compatibility requirements".
+- **Build metadata** adds a plus sign: `1.0.0+20130313144700` or `1.0.0-beta+exp.sha.5114f85`. It is ignored when versions are compared, so two builds that differ only in metadata rank the same.
+- **Mistakes are fixed forward.** If a breaking change goes out as a minor release, the spec says to release a new minor version that restores compatibility, and never to modify the released one.
+
+#### Calendar Versioning (CalVer)
+
+CalVer puts the release date into the number, for example `YY.0M` (`26.04`) or `YYYY.MINOR` (`2026.2`). calver.org suggests it for projects with a large or changing scope, or that are time-sensitive, for example releases driven by support schedules or security updates.
+
+The key contrast with SemVer: CalVer "deliberately does not attempt to communicate breaking changes". The site's advice is a changelog plus a deprecation policy. For a tester, a CalVer number tells you *when*, not *how risky*. Read the changelog.
+
+#### Versioning by commit SHA
+
+Many services that nobody installs have no version number at all. Every build is identified by the commit it came from, its SHA. This is the author's description of a common practice, not a quote from one source.
+
+- **Precise.** A SHA names exactly one state of the code. "We tested `58800eb`" leaves no room for doubt.
+- **Silent about compatibility.** A SHA says nothing about whether the change is a fix or a break. That information has to come from somewhere else: the pull request, the changelog, contract tests.
+- **Container images: tag versus digest.** Teams often tag an image with the commit SHA. A tag is a name and can be pointed somewhere else. Docker's documentation calls the image *digest* the immutable identifier: pulling by digest guarantees you get the same image every time. A SHA-named tag is a convention; the digest is the guarantee. None of the owner's labs builds container images, so there is no lab example for this.
+- **The same idea for GitHub Actions.** GitHub's security guidance says to pin actions to a full-length commit SHA. A tag, even from an author you trust, "can be moved or deleted".
+
+#### Conventional Commits and changelogs
+
+Conventional Commits is a format for commit messages: `fix:` maps to PATCH, `feat:` to MINOR, and a `!` after the type or a `BREAKING CHANGE:` footer maps to MAJOR. Other types such as `docs:` or `ci:` have no effect on the version unless they include a breaking change. The spec lists generated changelogs and automatic version bumps as uses.
+
+Generated is not the same as good. Keep a Changelog warns that commit log diffs are "full of noise", and that a changelog should be written for people. At the very least it should list deprecations, removals and breaking changes.
+
+For a tester, the commit type is a claim about the change. A `fix:` that changes behaviour other code depends on is a breaking change with the wrong label. Check the claim against the diff.
+
+### Release cadence and types
+
+**Continuous delivery vs continuous deployment.** Fowler: continuous delivery means you *can* deploy any version at any time, but may choose not to. Continuous deployment means every change that passes the pipeline goes to production automatically. Continuous deployment requires continuous delivery. For testers: in continuous deployment the merge gate is the last gate before users. Nothing manual sits in between.
+
+**Release trains.** Releases leave on a fixed schedule, such as every two weeks. Work that is ready catches the train; work that isn't waits for the next one. In Fowler's description, a release branch is cut for each train and, once the train departs, only accepts fixes. Some teams soft-freeze a few days before, and a feature that shows a bug after the soft freeze is reverted off the train rather than fixed on it. Fowler says trains help most when the release itself has friction, such as an external test group or app store review, and that it is often wiser to remove the friction. (SAFe's "Agile Release Train" is a team structure, not the same thing, as Fowler points out.)
+
+**On-demand releases.** With a mainline that is always healthy enough to release, you release whenever you choose and record the release with a tag. Fowler calls this a release-ready mainline and an excellent choice "if a team can do it".
+
+**Release candidates.** A build you intend to release, tested before it becomes final. In SemVer it is a pre-release, such as `1.3.0-rc.1`. The author's reasoning for testers: know exactly what changed between the candidate you tested and the final release. If the version number lives in a file, the final is a new commit; then the diff from the candidate should be the version bump and the changelog, nothing else.
+
+**Hotfixes and backports.** A hotfix is an urgent production fix. In Gitflow it gets its own branch from `master`. In trunk-based work it is fixed on trunk with a test, then cherry-picked to any release branch that needs it. Copying a fix to an older supported version is usually called a backport (the author's wording; the fetched sources say cherry-pick). For testers: every place the fix lands needs its own test run. A cherry-pick into an older branch is new code in an old context.
+
+**Feature flags: release is not deploy.** A deploy puts code on servers. A release turns a feature on for users. Flags split the two. That gives you a safe off switch, and it also gives you a new testing job: the same build behaves differently by configuration.
+
+**Progressive delivery.** In this article, the umbrella term for releasing to users in steps instead of all at once:
+
+- **Blue-green deployment.** Two production environments, as identical as possible. You test the new version in the idle one, then switch the router. Rollback is switching back. Databases are the hard part: change the schema so it supports both versions first.
+- **Canary release.** Deploy the new version to part of the infrastructure, route a small share of users to it, then grow the share as confidence grows. Rollback is routing users back. The cost: several versions run at once, and installed apps or database changes make it harder.
+- **Staged rollout.** The same idea for software you don't route traffic to, such as mobile apps: the new version goes to a growing percentage of users. This is the author's description; it is not from a fetched source.
+
+**Rollback vs roll forward.** Rollback returns to the previous version. Roll forward ships a new fix instead. The trunk-based development site describes high-throughput continuous delivery teams choosing roll-forward: the fix goes into trunk, and the release is from trunk. Rollback is fast only if the old version is still deployable and the data can still be read by it. That is worth a test of its own.
+
+The table that compares the models, and the questions to choose one, are in [Choose a setup for your team](/guides/release-setups-in-practice#choose-a-setup-for-your-team) on the how-to page.
+
+## What changes with AI
+
+These points are the author's reasoning unless a source is named. The same goes for the "What it means for testing" lists, Pitfalls, and the comparison table and questions in [Release setups in practice](/guides/release-setups-in-practice): they apply the sources to testing, and name a source where one says it directly.
+
+- **Many small pull requests favour trunk-based work.** Agents open pull requests fast. Long-lived branches would multiply merge conflicts and regression windows. Short-lived branches and a strong merge gate scale better. See the guides on [pull request size](/guides/pull-request-size) and [setting up a quality gate in GitHub Actions](/guides/quality-gate-github-actions).
+- **Two green pull requests can still break `main` together.** GitHub's documentation says that when branches don't have to be up to date before merging, status checks "may fail after you merge your branch if there are incompatible changes with the base branch". A merge queue tests each pull request against the latest target branch plus the pull requests ahead of it. With many agent pull requests a day, that difference matters more. The golden path lab requires pull requests to be up to date with `main` (see [Release setups in practice](/guides/release-setups-in-practice)).
+- **An agent's version bump is a claim, not a fact.** If an agent bumps the version, writes the changelog or picks the commit type, check it against the diff. A removed field labelled `fix:` is a breaking change labelled as a patch. The question to ask is SemVer's own: what is the public API, and did this change break it?
+- **Test the exact commit you release.** Agents push often, and runs get cancelled and replaced. Write down the SHA you tested, and check it is the SHA that goes out. What counts as tested is the subject of the [Definition of tested](/guides/definition-of-tested) guide.
+- **Flags multiply faster.** An agent asked to "hide it behind a flag" will add one. Fowler's site describes teams that treat flags as inventory with a carrying cost: a removal task when a flag is added, or an expiry date. Ask for that when the agent adds the flag.
+
+## Pitfalls
+
+- **Flags that never leave.** Release toggles should generally go after a week or two. Old flags are untested code paths waiting to be switched on.
+- **Fixes on the release branch only.** Fix on trunk first, then cherry-pick. Otherwise the next release brings the bug back.
+- **A version that lies.** A breaking change shipped as a patch, a `0.x` dependency treated as stable, or a CalVer number read as "safe". Check the change, not the label.
+- **The release window as the test phase.** If all testing waits for the release branch or the train, every defect is found at the worst moment. Move checks to the pull request. See the [risk-based testing](/guides/risk-based-testing) guide for where to spend the effort.
+
+The pitfalls of setting a release up, such as testing a tag that moves or a rollback nobody has tried, are in [Release setups in practice](/guides/release-setups-in-practice).
+
+## Quality does not end with the release
+
+Checking a release once it is live is the reliability side of testing. The [SRE for QA](/sre) area plans pages on synthetic checks in production, canary releases and rollback, observability and incidents. This page stops at the moment the release leaves.
+
+## Remember
+
+- The branching model decides where tests run and how long untested work waits. Know which model you're in.
+- Gitflow's own author points teams doing continuous delivery to a simpler flow.
+- In trunk-based work and GitHub flow, the merge gate is the release gate. Make it strong.
+- A version number is a claim. SemVer needs a declared public API; `0.x` promises nothing; CalVer says when, not how risky.
+- Test the exact commit you release, and pin what you depend on to a SHA or digest.
+- Feature flags split deploy from release, and add flag states to test. Remove them on purpose.
+- Plan how a bad release comes back: rollback, roll forward, or a flag switched off, and test that path too.
+
+## Sources
+
+All fetched and checked on 2026-12-11.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | Tom Preston-Werner, [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) | MAJOR, MINOR, PATCH; declared public API; released versions never change; 0.x; pre-release and build metadata; fixing a wrong release forward |
+| 2 | [Calendar Versioning](https://calver.org/) | Date-based formats; when CalVer fits; it does not signal breaking changes |
+| 3 | Vincent Driessen, [A successful Git branching model](https://nvie.com/posts/a-successful-git-branching-model/) | Gitflow branches, release and hotfix branches, and the 2020 note on continuous delivery |
+| 4 | GitHub Docs, [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow) | The GitHub flow steps; checks and branch protection before merge |
+| 5 | Paul Hammant, [Trunk Based Development](https://trunkbaseddevelopment.com/) | One trunk; direct commits or short-lived branches; optional release branches and fix forward |
+| 6 | [Trunk Based Development: Short-Lived Feature Branches](https://trunkbaseddevelopment.com/short-lived-feature-branches/) | A branch lasts a couple of days, with one developer or a pair |
+| 7 | [Trunk Based Development: Branch by Abstraction](https://trunkbaseddevelopment.com/branch-by-abstraction/) | The steps, and no commit should jeopardize going live |
+| 8 | [Trunk Based Development: Branch for Release](https://trunkbaseddevelopment.com/branch-for-release/) | Just-in-time release branches; fix on trunk, then cherry-pick; roll forward |
+| 9 | Martin Fowler, [Patterns for Managing Source Code Branches](https://martinfowler.com/articles/branching-patterns.html) | Gitflow and GitHub flow compared; integration under a day; release trains; release-ready mainline; hotfix branch |
+| 10 | Pete Hodgson, [Feature Toggles (aka Feature Flags)](https://martinfowler.com/articles/feature-toggles.html), on martinfowler.com | Release toggles separate release from deployment; which flag configurations to test; flags as inventory |
+| 11 | Martin Fowler, [BlueGreenDeployment](https://martinfowler.com/bliki/BlueGreenDeployment.html) | Two environments, switch the router, schema first |
+| 12 | Danilo Sato, [CanaryRelease](https://martinfowler.com/bliki/CanaryRelease.html), on martinfowler.com | Roll out to a small subset first; reroute to roll back; the drawbacks |
+| 13 | Martin Fowler, [ContinuousDelivery](https://martinfowler.com/bliki/ContinuousDelivery.html) | Continuous delivery versus continuous deployment |
+| 14 | DORA, [Trunk-based development](https://dora.dev/capabilities/trunk-based-development/) | Branches last hours; the three practices from 2016 and 2017 data |
+| 15 | [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) | Commit types mapped to SemVer; generated changelogs and version bumps |
+| 16 | [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) | Commit log diffs are noise; list deprecations, removals and breaking changes |
+| 17 | Docker Docs, [docker image pull](https://docs.docker.com/reference/cli/docker/image/pull/) | The image digest is the immutable identifier |
+| 18 | GitHub Docs, [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) | Pin actions to a full-length commit SHA; tags can be moved |
+| 19 | GitHub Docs, [Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) | A merge queue tests against the latest target branch and the pull requests ahead |
+| 20 | GitHub Docs, [Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Without the up-to-date rule, checks may fail after the merge |
+
+The lab examples are synthetic: [ai-provenance-action](https://github.com/ksycz/ai-provenance-action) and [quality-golden-path](https://github.com/ksycz/quality-golden-path).
+
+<LabLinks labs={frontmatter.labs} />

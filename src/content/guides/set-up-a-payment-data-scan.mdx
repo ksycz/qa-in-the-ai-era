@@ -1,0 +1,180 @@
+---
+title: Set up a payment data scan
+description: Set up a check that fails the pull request when a card number or IBAN is in any tracked file, docs included. The steps, the lab's code, what the scan still misses, and the setup pitfalls.
+section: quality-gates
+order: 6.5
+format: how-to
+pair: no-real-payment-data
+gateJobs: []
+tldr: Write the rule down, keep the rules for card numbers and IBANs in one module, read values the way people write them, name every allowed test value with its source, and run the scan on every pull request, docs included. Print file, line and kind, never the value, and test the scan itself. It still misses data outside the repo, cards that skip Luhn and IBANs with a typo.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [payment data, luhn, iban, test data, ci, quality gates]
+labs:
+  - lab: quality-golden-path
+    label: PR 40 · IBAN check digits, test values allowed, scan in Stage 0
+    pr: 40
+  - lab: quality-golden-path
+    label: scripts/payment-data.mjs · the rules for card numbers and IBANs
+    path: scripts/payment-data.mjs
+  - lab: quality-golden-path
+    label: scripts/data-scan.mjs · the scan over tracked files
+    path: scripts/data-scan.mjs
+  - lab: quality-golden-path
+    label: tests/payment-data.test.ts · what the scan must find and let through
+    path: tests/payment-data.test.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+*All data on this page is synthetic. The page has no card-number-shaped or IBAN-shaped strings on purpose.*
+
+## Before you start
+
+This page is for testers and leads who want a check that stops card numbers and IBANs from reaching the repo. You need a repo with CI that runs on every pull request, and a place for a small script and its tests. Why the check exists, what PCI DSS and GDPR say, and how Luhn and MOD 97 work are on [No real payment data](/guides/no-real-payment-data).
+
+## Steps
+
+1. **Write the rule down** where people and agents read it, such as `AGENTS.md`. See [In the lab, section 1](#1-why-the-check-exists-built).
+2. **Keep the rules in one module**: Luhn for card numbers, MOD 97 and the country length for IBANs, so every check that looks for payment data finds the same things. See sections 2 and 3.
+3. **Find values the way people write them**: in one piece or in groups of four, in any case, stuck to text. See section 4.
+4. **Name every allowed test value**, each with a link to the provider's page. See section 5.
+5. **Run the scan on every pull request, docs included, and on the laptop.** See below and section 6.
+6. **Print the file, line and kind of each hit, never the value.** See section 4.
+7. **Test the scan**: what it must find, what it must let through, and with mutation testing. See section 7.
+
+### Where the check runs
+
+In the lab, `npm run check:data` runs in two places:
+
+- **On the laptop,** as one step of `npm run gates`, the command that runs every gate CI runs.
+- **In CI,** as a step of Stage 0 · PR checks, which runs on every pull request, docs-only ones included. A Markdown file can hold an IBAN as easily as a fixture can. The step fails the job, and the single required `gate` job fails with it. (How the stages and the `gate` job fit together is on [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions).)
+
+Its neighbour in Stage 0, the gitleaks secrets scan, looks for keys and tokens, not customer data. The two complement each other, and [Secrets and customer data](/guides/secrets-and-customer-data) explains the full set of layers. This page adds the depth on one of them.
+
+## In the lab
+
+Each example is from the owner's `quality-golden-path` lab at the pinned commit. Each says what is **built** and what is **planned**.
+
+### 1. Why the check exists (built)
+
+The rule is in `AGENTS.md`, in the Definition of Tested, for people and agents alike (more on that list in [Definition of tested](/guides/definition-of-tested)):
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="28-28" />
+
+And the script's header says what it guards against:
+
+<LabSnippet lab="quality-golden-path" path="scripts/data-scan.mjs" lines="1-5" />
+
+### 2. The Luhn check (built)
+
+The rules live in their own module, `scripts/payment-data.mjs`, so every check that looks for payment data finds the same things.
+
+<LabSnippet lab="quality-golden-path" path="scripts/payment-data.mjs" lines="5-16" mark="8,11" />
+
+Line 12 of the file is the "double every second digit, subtract 9" step. Line 15 is "the total ends in 0". The steps are explained on [No real payment data](/guides/no-real-payment-data#card-numbers-length-luhn-and-ranges).
+
+### 3. The IBAN check (built)
+
+The length table, with its source in the comment:
+
+<LabSnippet lab="quality-golden-path" path="scripts/payment-data.mjs" lines="18-22" />
+
+MOD 97, worked one character at a time so it fits in a JavaScript number, and the length check:
+
+<LabSnippet lab="quality-golden-path" path="scripts/payment-data.mjs" lines="24-32" />
+
+### 4. Finding the values in text (built)
+
+The IBAN pattern matches two letters and two check digits, then letters or digits, in one piece or in groups of four separated by spaces, dots or hyphens, in upper or lower case. An IBAN may be stuck to letters before it, and to a letter after it where the letter case changes. It never starts right after a digit, so commit hashes stay quiet. It then tries each possible end until the check digits and length fit, because the text after an IBAN may be a word. Each IBAN found is blanked out of the line, so its digits are not read again as a card number, and the search goes on after it, so an IBAN right after a test IBAN is still found.
+
+The card pattern:
+
+<LabSnippet lab="quality-golden-path" path="scripts/payment-data.mjs" lines="95-100" mark="3" />
+
+No digit may come right before or after, so a card number stuck to letters (`pan_` and the digits) is found, but digits inside a longer number are not. Line 99 keeps only numbers that pass Luhn, are not all zeros and are not a listed test value.
+
+`data-scan.mjs` keeps only the file loop. It skips `package-lock.json`, which is full of long hashes, and prints the file, line and kind of each hit, never the value:
+
+<LabSnippet lab="quality-golden-path" path="scripts/data-scan.mjs" lines="11-17" />
+
+### 5. A named list of test values (built)
+
+The allowlist starts with a rule for keeping it and a link to the provider's page for each kind of value. The values themselves are not shown here; see [Stripe's testing page](https://docs.stripe.com/testing).
+
+<LabSnippet lab="quality-golden-path" path="scripts/payment-data.mjs" lines="34-37" />
+
+### 6. Where it runs (built)
+
+In CI, in Stage 0, with the reason in the comment:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="75-77" />
+
+Locally, as one of the Stage 0 gates `npm run gates` runs:
+
+<LabSnippet lab="quality-golden-path" path="scripts/gates.mjs" lines="20-20" />
+
+### 7. Tests for the check (built)
+
+The rules are tested by calling `findPaymentData` directly. Every card number and IBAN in the tests is built while the test runs, so the scan never finds one in the repo's own test files:
+
+<LabSnippet lab="quality-golden-path" path="tests/payment-data.test.ts" lines="1-3" />
+
+A second file, `tests/data-scan.test.ts`, runs the whole scan in a throwaway repo, as CI does, and checks the workflow runs it in Stage 0. Good practice worth copying: a test for each way the check should fail, and a test for each thing it should let through. The tests also check that a value one digit away from a test value is still found, so the allowlist cannot quietly grow into a pattern.
+
+The scanner is under mutation testing too, so a test that only passes is not enough:
+
+<LabSnippet lab="quality-golden-path" path="stryker.config.mjs" lines="17-18" />
+
+PR #40's description reports a mutation score of 95.92% on the file. See [Mutation testing](/guides/mutation-testing).
+
+### 8. Planned
+
+| Planned | What it would do |
+|---|---|
+| Agent guard: customer-data write | Reuse `findPaymentData` to block an agent from writing a card number or IBAN into a file, before it is committed |
+| Card number ranges | Check the prefix against known card ranges, so fewer timestamps and IMEIs are flagged |
+
+## Check it works, and its limits
+
+### When to use which
+
+| Approach | Use it when | Limit |
+|---|---|---|
+| **Shape + Luhn** | You want a cheap first check with almost no setup | About 1 in 10 long numbers passes Luhn; IBAN-shaped strings are flagged without a check |
+| **+ IBAN MOD 97 and country length** (built in the lab) | Your repo has hashes, codes or IDs that look like IBANs | Still flags documented test IBANs, which are valid on purpose |
+| **+ reading groups of four and any case** (built in the lab) | People or agents write IBANs in printed format | More matches, so more need for the next row |
+| **+ a named allowlist** of documented test values (built in the lab) | Tests need the provider's test cards or test IBANs in files | Every entry must name its source; review every change to the list |
+| **+ card ranges** (not built) | Timestamps, IMEIs or long IDs keep tripping the check | The range list needs an owner and updates |
+| **Build values at run time** (the lab's tests) | Only the tests of the check itself need valid numbers | Generated values are valid but undocumented: no one can tell them from real ones by looking |
+| **A dedicated data-loss-prevention scanner** | You need many data types, many places (logs, storage, tickets) | Cost and setup; still a pattern matcher underneath |
+
+### What the lab's check still misses
+
+- **Names, emails and addresses.** It looks for card numbers and IBANs only.
+- **Cards from schemes that don't use Luhn.** A card number that fails Luhn is not flagged.
+- **Text outside the repo.** PR descriptions, issues and CI logs are not tracked files.
+- **IBANs from countries outside the eight-country table** are checked on MOD 97 and the 15 to 34 character range only, so a wrong length for that country is not caught.
+- **An IBAN followed by a letter in its own case, or right after a digit.** Where it ends, or starts, can't be told from ordinary text, so it is left alone to keep words and hashes quiet.
+- **An IBAN split across two lines.** Each line is read on its own.
+- **A real IBAN with a typo.** The typo breaks its check digits, so it is not flagged, though it is still most of a real person's account number.
+
+## Pitfalls
+
+- **Treating a hit as noise.** Before you add an exception, find out where the value came from. If it might be real, handle it as a leak: see [Secrets and customer data](/guides/secrets-and-customer-data).
+- **A blanket skip.** Skipping a whole folder (`tests/`, `fixtures/`) to quiet false positives skips exactly where agents put data.
+- **A scan nobody tests.** A detector is code. Test what it must catch and what it must let through, and see the result fail when you break it. A test the agent deletes to make the scan pass is caught by [No tests removed or skipped](/guides/no-tests-removed).
+- **Logging what you scan for.** A scanner that prints the full match puts the card number in the CI log. The lab prints file, line and kind only.
+
+## Sources
+
+All fetched and checked on 2026-12-11.
+
+| Source | What it supports |
+|---|---|
+| [Stripe: Testing](https://docs.stripe.com/testing) | "Don't use real card details"; live-mode testing with real details prohibited; test cards; SEPA Direct Debit test account numbers |
+
+The lab examples are synthetic: [quality-golden-path](https://github.com/ksycz/quality-golden-path) (PRs 35 and 40).
+
+<LabLinks labs={frontmatter.labs} />

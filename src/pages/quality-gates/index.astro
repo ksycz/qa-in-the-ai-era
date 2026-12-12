@@ -7,7 +7,10 @@ import { loadGate } from '../../lib/gate-load';
 import { findStages } from '../../lib/gate';
 import { PLANNED_CHECKS } from '../../lib/gate-checks';
 
-const all = (await getGuides()).filter((g) => g.data.section === 'quality-gates');
+const allGuides = await getGuides();
+// A how-to is reached from its concept page's card, so it gets no card of its own.
+const all = allGuides.filter((g) => g.data.section === 'quality-gates' && g.data.format !== 'how-to');
+const howTo = (g: (typeof all)[number]) => allGuides.find((h) => h.id === g.data.pair && h.data.format === 'how-to');
 // A page for a check in the golden path names its stage; a page without one is a gate you can turn on elsewhere.
 const guides = all.filter((g) => g.data.gateJobs.length > 0);
 const readyMade = all.filter((g) => g.data.gateJobs.length === 0);
@@ -50,6 +53,7 @@ const stageTitle = (job: string) => stages.find((s) => s.job === job)?.title ?? 
             <a class="title" href={`/guides/${g.id}`}>{g.data.title}</a>
             <span class="stage">{g.data.gateJobs.map(stageTitle).join(', ')}</span>
             <p>{g.data.description}</p>
+            {howTo(g) && <p class="how-to">How-to: <a href={`/guides/${howTo(g)!.id}`}>{howTo(g)!.data.title}</a></p>}
           </li>
         ))}
         {planned.map((c) => (

@@ -1,0 +1,174 @@
+---
+title: No real payment data
+description: Why a real card number or IBAN must never sit in a repo, what PCI DSS and GDPR say, how a check tells valid from real, why a regex alone is not enough, and what tests should use instead.
+section: quality-gates
+order: 6
+format: concept
+pair: set-up-a-payment-data-scan
+gateJobs: [cheap]
+tldr: A real card number or IBAN in a repo is a compliance problem and a privacy problem, and agents make it more likely. A check cannot tell whether a number is real, only whether it is valid, so it validates more than the shape. Luhn for cards, MOD 97 and the country length for IBANs. A pattern alone flags the wrong strings and misses real ones. Tests should use a provider's documented test values, values that fail their check digits on purpose, or plain account IDs.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [payment data, pci dss, gdpr, luhn, iban, test data, tokenisation, quality gates]
+labs:
+  - lab: quality-golden-path
+    label: PR 40 · IBAN check digits, test values allowed, scan in Stage 0
+    pr: 40
+  - lab: quality-golden-path
+    label: scripts/payment-data.mjs · the rules for card numbers and IBANs
+    path: scripts/payment-data.mjs
+  - lab: quality-golden-path
+    label: scripts/data-scan.mjs · the scan over tracked files
+    path: scripts/data-scan.mjs
+  - lab: quality-golden-path
+    label: tests/payment-data.test.ts · what the scan must find and let through
+    path: tests/payment-data.test.ts
+status: draft
+---
+*All data on this page is synthetic. The page has no card-number-shaped or IBAN-shaped strings on purpose.*
+
+A real card number or IBAN in a repo is a compliance problem and a privacy problem, and it never comes back out of git history cleanly. Agents make it more likely, because they reach for "realistic" data. The lab's check reads every tracked file on every pull request, docs-only ones included. It flags 13 to 19 digit numbers that pass the Luhn check, and IBANs whose MOD 97 check digits and length are right, in one piece or in groups of four, in any case. It lets through a short, named list of Stripe's documented test values. Card number ranges are not checked yet. How to set the check up, step by step, is on [Set up a payment data scan](/guides/set-up-a-payment-data-scan).
+
+This page goes deep on one check. The wider picture (secrets, agent guards, what to do after a leak, GDPR and pseudonymised data) is on [Secrets and customer data](/guides/secrets-and-customer-data).
+
+## Why it matters
+
+*An illustration, not a real incident.* An agent is asked to add a test for a refund that failed in production. It opens the production log line, copies the card number and the customer's IBAN into a fixture, and the test passes. The fixture is now in the repo, in every clone, in the CI logs that print it, and in the agent's conversation.
+
+Two rule books care about that fixture.
+
+*This is a tester's summary, not legal advice. Ask your compliance team or data protection officer about your own case.*
+
+**PCI DSS protects card data.** The PCI Security Standards Council's glossary calls the PAN the "Unique payment card number" that "identifies the issuer and the cardholder account", and says "At a minimum, cardholder data consists of the full PAN." Three requirements matter for a repo. The text below is quoted from the Council's public SAQ D for Merchants for PCI DSS v4.0, which repeats the requirements word for word. The standard itself sits behind a licence agreement, and the v4.0.1 text could not be fetched for this page.
+
+- **3.5.1:** "PAN is rendered unreadable anywhere it is stored". The approaches it lists are one-way hashes, truncation, index tokens and strong cryptography.
+- **6.5.5:** "Live PANs are not used in pre-production environments, except where those environments are included in the CDE and protected in accordance with all applicable PCI DSS requirements." CDE is the cardholder data environment.
+- **6.5.6:** "Test data and test accounts are removed from system components before the system goes into production."
+
+*The author's reading, not the Council's words:* a developer laptop, a CI runner and a test database are pre-production, and a fixture file in plain text uses none of the approaches in 3.5.1. So a real card number in a test fixture would bring the repo, its clones and the CI runners into the cardholder data environment. No team wants that scope.
+
+**GDPR protects personal data.** Article 4(1) defines personal data as "any information relating to an identified or identifiable natural person". A person is identifiable "by reference to an identifier such as a name, an identification number" and others. An IBAN identifies one payment account; the EU's SEPA Regulation defines it as an identifier that "unambiguously identifies an individual payment account". When the account holder is a person, the IBAN relates to them, so it is personal data. *(That step is the author's reasoning from the two definitions. Neither text names IBANs as personal data, and the European Commission's list of examples of personal data does not mention bank accounts.)* A company's IBAN is not a natural person's data, but a scan cannot tell the two apart, so treat every IBAN the same.
+
+A secret can be rotated. A card number can be cancelled, which costs the customer a new card. An IBAN usually stays with a person for years. The cheapest fix is to never let one in.
+
+## How it works
+
+The check answers one question for every tracked text file: is there a string here that could be a real card number or a real IBAN? It cannot know whether a number *is* real. It can only check whether it is *valid*: the right length, the right shape, the right check digits. Every refinement below makes "valid" a closer stand-in for "real".
+
+### Card numbers: length, Luhn and ranges
+
+A card number (the PAN) follows ISO/IEC 7812. Its maximum length is 19 digits. Its first digit is the major industry identifier, and its leading digits are the issuer identification number (IIN), also called the BIN. The IIN used to be six digits; the 2017 edition of ISO/IEC 7812-1 added an eight-digit IIN. The PCI Security Standards Council says the standard "now also defines a format for the use of 8-digit BINs as an alternative to 6-digit BINs", and Visa says it "is now only assigning 8-digit BINs for new payment credentials". Some prefixes are well known: Visa numbers start with 4, and Mastercard numbers with 51 to 55 or 2221 to 2720.
+
+**The Luhn check.** The last digit of most card numbers is a check digit computed with the Luhn formula, which ISO/IEC 7812-1 specifies. It was designed to protect against accidental errors, not malicious attacks. To check a number:
+
+1. Start from the rightmost digit, the check digit, and move left.
+2. Double every second digit. If the result is more than 9, subtract 9.
+3. Add up all the digits.
+4. The number is valid if the total ends in 0.
+
+Wikipedia's worked example uses the account number 1789372997, which is not card-length. Its digits give a sum of 56, so the check digit is 4 and the full number is 17893729974. Run the check on the full number and the total is 56 + 4 = 60, which ends in 0.
+
+Luhn detects every single-digit typo and almost every swap of two neighbouring digits. It does not detect the swap of 09 and 90.
+
+What Luhn means for a scanner: one random number in ten passes it, because the check digit is one of ten values. Luhn turns "every long number" into "every tenth long number". That cuts false alarms by 90%, not to zero. A 13-digit millisecond timestamp has the length of a card number, so about one timestamp in ten is flagged.
+
+Luhn is not only for cards. The same page lists IMEI numbers, which identify mobile phones, among its uses. A Luhn-valid IMEI in a device test fixture looks to a scanner exactly like a card number.
+
+**Card number ranges.** The first digits of a card number name the issuer. A scanner that also checks the prefix against known card ranges flags far fewer timestamps, IMEIs and order IDs. The cost: the ranges change over time, so the list needs an owner. *(The trade-off is the author's reasoning.)* The lab does not check ranges yet.
+
+### IBANs: shape, country and MOD 97
+
+An IBAN (ISO 13616) is two country letters, two check digits, then the national account number (the BBAN), up to 34 characters in all. ISO designated SWIFT as the registration authority for ISO 13616 in 2006. The check digits use MOD 97-10 from ISO/IEC 7064. An IBAN has two forms. The electronic form has no spaces. The paper form is printed "in four-character groups separated by spaces", as Finance Finland's guide puts it. That second form is the one people copy and paste.
+
+To check the check digits, in words:
+
+1. Move the first four characters to the end.
+2. Replace each letter with two digits: A is 10, B is 11, and so on to Z, which is 35.
+3. Read the result as one large number and divide it by 97.
+4. The IBAN is valid if the remainder is 1.
+
+Finance Finland's guide describes the same steps: "If remainder from this division is 1, the IBAN has been formed correctly." Each country's IBAN also has one fixed length: the national part "must be of a fixed length for the country". A scanner that knows the lengths and computes MOD 97 rejects almost every string that only *looks* like an IBAN. *(The "almost every" is the author's reasoning: a random string passes MOD 97 about once in 97 tries.)*
+
+The lab's check does this. It knows the length for eight countries (Austria, Belgium, France, Germany, Italy, the Netherlands, Spain and the United Kingdom). For any other country it checks MOD 97 and the 15 to 34 characters any IBAN has. So about one in 97 strings shaped like two letters, two digits and more, from a country outside the table, is a false alarm. The lab chose that because a missed IBAN costs more than a false alarm.
+
+### Why a regex alone is not enough
+
+A regular expression describes a shape. Payment data has a shape, but so do many other things, and real payment data is often written in shapes the regex does not expect.
+
+| | What happens | Example (described, not printed) |
+|---|---|---|
+| **False positive** | A Luhn-valid number that is not a card | A 13-digit millisecond timestamp (about 1 in 10), an IMEI, a long order ID |
+| **False positive** | An IBAN-shaped string that is not an IBAN | Two capitals, two digits, then letters and digits: part of a hash, a product code, a build ID |
+| **False positive** | A documented test value | A payment provider's published test card, which passes Luhn on purpose |
+| **False negative** | A card number glued to text | `card` followed directly by the digits, or `pan_` and the digits: no word boundary, no match |
+| **False negative** | An IBAN in its printed format | Groups of four separated by spaces, the way people write IBANs |
+| **False negative** | An IBAN in lower case | A value a person or an agent typed, or one normalised to lower case |
+| **False negative** | Data outside tracked files | PR descriptions, issues, CI logs, the agent's conversation |
+| **False negative** | Encoded data | A card number inside a base64 string or a URL-encoded query |
+
+False positives teach people to ignore the check or to add a blanket exception. False negatives let real data through. A good payment-data check fights both: it validates more than the shape, it reads spaces and case the way people write them, and it names every exception. *(Author's reasoning.)*
+
+The lab's check handles the IBAN false positives with MOD 97 and the country length, the test values with a named allowlist, and the glued card numbers, printed IBANs and lower-case IBANs with its patterns. Card number ranges, data outside the repo and encoded data are still open.
+
+### Safe test data
+
+**Card numbers: use the provider's documented test cards.** Payment providers publish test card numbers for their test mode. Stripe's testing page says: "Don't use real card details." It adds that its Services Agreement "prohibits testing in live mode using real payment method details". Adyen says its test card numbers "only work with Adyen's test platform". Braintree says its sandbox "only accepts specific test credit card numbers". These numbers pass Luhn, because a provider's own validation must accept them, so a Luhn scan flags them too. The lab's check lets through four of [Stripe's test cards](https://docs.stripe.com/testing#cards), each named in the code with a link to Stripe's page. Any other provider's test card still fails `check:data` until someone adds it to the list, with its source.
+
+**IBANs: use documented test IBANs, or ones that cannot be real.** Stripe documents test account numbers for SEPA Direct Debit, a table per country, for test payments that succeed or fail. Adyen documents test IBANs for SEPA Direct Debit too. The lab lets through four of [Stripe's SEPA Direct Debit test IBANs](https://docs.stripe.com/testing?payment-method=sepa-direct-debit#non-card-payments). Where no listed value fits, build an IBAN that fails MOD 97 on purpose. It has the right shape for a parser test, the lab's check does not flag it, and it cannot belong to anyone, because no real IBAN fails its own check digits. *(The last step is the author's reasoning.)*
+
+**Tests that only need an account: use an ID.** Most tests do not need a card number or an IBAN at all. A transfer-limit test needs amounts and an account ID such as `customer-001`. Data you never create can't leak.
+
+**In the running system: tokenisation.** A token stands in for the card number, so most of the system never handles the PAN. The PCI glossary defines an index token as "A random value from a table of random values that corresponds to a given PAN." The Council's tokenisation guidelines (an information supplement from 2011) say tokens "may simplify a merchant's validation efforts by reducing the number of system components for which PCI DSS requirements apply". They do not remove it: "All elements of the tokenization system and process, including de-tokenization and PAN storage" stay in scope. For tests this means: most tests can work with tokens and never see a card number. Only the few tests of the tokenisation boundary itself need test cards, and they use the provider's.
+
+## What changes with AI
+
+*The author's reasoning, not from a source.*
+
+- **"Realistic" means "real" to an agent with access.** Asked for a fixture that looks real, an agent with production access copies a production sample. One without access invents one, and an invented 16-digit number that starts like a card and passes Luhn is indistinguishable from a real one.
+- **Agents paste logs.** Debugging a failure, an agent copies a log line into a test, a PR description or an issue. If the app logs card numbers or IBANs, they travel with it.
+- **Agents generate valid data on purpose.** An agent that knows Luhn and MOD 97 will happily generate numbers that pass both, to make a validator test pass. A valid synthetic number and a real one look the same to every scan.
+- **Exceptions grow quietly.** A false positive gets a skip rule. An agent asked to "make the check pass" may widen it. Every exception needs a name and a review.
+- **Volume.** Agents write more fixtures, faster, and fewer people read each one. The check has to be automatic and cheap.
+
+## Pitfalls
+
+- **Trusting "it passed the scan".** The scan finds valid-looking values in tracked files. It does not see PR text, issues, logs or the agent's conversation.
+- **Generating "realistic" numbers.** A Luhn-valid number in a card range is exactly what the scan exists to stop. Use a documented test value, or one that fails its check digits on purpose.
+
+## Remember
+
+- No real card number or IBAN in code, fixtures, logs or test data. PCI DSS and GDPR both apply.
+- The check can only test "valid", not "real". Each extra check (Luhn, MOD 97, country length, card ranges) makes valid a closer stand-in for real.
+- A regex alone gives false positives and false negatives. Read spaces and case the way people write them, validate check digits, and name every exception.
+- Use the provider's documented test cards and test IBANs, or values that fail their check digits on purpose. Most tests need neither: use an account ID.
+- Run the check on every change, docs included, and test the check itself.
+- The scan is one layer. Keeping production data away from the agent is the first one.
+
+## Sources
+
+All fetched and checked on 2026-12-11, except EUR-Lex, which blocked automated fetches that day; its Article 4(1) wording was checked on the published "Secrets and customer data" page and on a reproduction of the GDPR text. The Wikipedia pages are secondary sources, used because the ISO standards are paywalled.
+
+| Source | What it supports |
+|---|---|
+| [GDPR, Regulation (EU) 2016/679, on EUR-Lex](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679) | Article 4(1): definition of personal data, identifiers |
+| [GDPR Article 4, reproduced on gdpr-info.eu](https://gdpr-info.eu/art-4-gdpr/) | Article 4(1) wording "an identifier such as a name, an identification number", checked here because EUR-Lex blocked the fetch |
+| [European Commission: What is personal data?](https://commission.europa.eu/law/law-topic/data-protection/reform/what-personal-data_en) | Its examples do not name bank accounts |
+| [Regulation (EU) 260/2012 (SEPA), Article 2, as adopted](https://www.legislation.gov.uk/eur/2012/260/article/2/adopted) | Definition of IBAN (point 15) |
+| [PCI SSC: SAQ D for Merchants, PCI DSS v4.0](https://listings.pcisecuritystandards.org/documents/PCI-DSS-v4-0-SAQ-D-Merchant.pdf) | Requirements 3.5.1, 6.5.5 and 6.5.6, word for word |
+| [PCI SSC: Glossary](https://www.pcisecuritystandards.org/glossary/) | PAN; cardholder data; index token |
+| [PCI SSC: Tokenization Guidelines (2011)](https://listings.pcisecuritystandards.org/documents/Tokenization_Guidelines_Info_Supplement.pdf) | Tokens reduce scope; the tokenisation system stays in scope |
+| [PCI SSC blog: 8-digit BINs and PCI DSS](https://blog.pcisecuritystandards.org/8-digit-bins-and-pci-dss-what-you-need-to-know) | ISO/IEC 7812-1:2017 allows 8-digit BINs |
+| [Visa: Numerics Initiative](https://www.visa.com/en-us/business/support/numerics-initiative) | Visa assigns only 8-digit BINs for new credentials |
+| [Wikipedia: ISO/IEC 7812](https://en.wikipedia.org/wiki/ISO/IEC_7812) | PAN up to 19 digits; IIN from six to eight digits; first digit is the major industry |
+| [Wikipedia: Payment card number](https://en.wikipedia.org/wiki/Payment_card_number) | IIN and MII; Visa and Mastercard prefixes |
+| [Finance Finland: IBAN and BIC in payments](https://www.finanssiala.fi/wp-content/uploads/2021/03/IBAN-and-BIC-in-payments-1.pdf) | MOD 97 steps; paper and electronic forms |
+| [Central Bank of Kuwait: IBAN implementation](https://www.cbk.gov.kw/en/images/iban-9721_v60_tcm10-9721.pdf) | SWIFT is the ISO 13616 registration authority; MOD 97-10 per ISO/IEC 7064 |
+| [Wikipedia: International Bank Account Number](https://en.wikipedia.org/wiki/International_Bank_Account_Number) | Up to 34 characters; MOD 97 steps; BBAN fixed length per country |
+| [Wikipedia: Luhn algorithm](https://en.wikipedia.org/wiki/Luhn_algorithm) | Specified in ISO/IEC 7812-1; against accidental errors; steps and worked example; single-digit errors and 09/90; "most" card numbers; IMEI |
+| [Stripe: Testing](https://docs.stripe.com/testing) | "Don't use real card details"; live-mode testing with real details prohibited; test cards; SEPA Direct Debit test account numbers |
+| [Adyen: Test card numbers](https://docs.adyen.com/development-resources/test-cards-and-credentials/test-card-numbers) | Test cards only work on Adyen's test platform |
+| [Adyen: Test credentials for alternative payment methods](https://docs.adyen.com/development-resources/test-cards-and-credentials/alternative-payment-method-credentials) | SEPA Direct Debit test IBANs |
+| [Braintree: Testing](https://developer.paypal.com/braintree/docs/reference/general/testing) | Sandbox only accepts specific test card numbers |
+
+
+The lab examples are synthetic: [quality-golden-path](https://github.com/ksycz/quality-golden-path) (PRs 35 and 40).

@@ -136,11 +136,11 @@ Before calling npm, the script checks each name against npm's own naming rule, s
 
 The step in CI, with the description passed as an environment variable and never pasted into the script:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="97-103" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="98-104" />
 
 Every job that needs packages installs exactly the lockfile, without install scripts. The same step is at lines 156-157, 181-182 and 205-206:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="124-126" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="125-127" />
 
 The rule the agent reads, in `AGENTS.md`:
 
@@ -156,13 +156,13 @@ Every direct dependency in `package.json` has an exact version, with no `^` or `
 
 - **Planned:** an agent guard rule that asks before `npm install <new name>` or `npx` of a tool the project doesn't have. The guard in `.claude/hooks/command-guard.ts` has no such rule today, and its `hookAnswer` only acts on `block`, so an "ask" answer would need a change there too:
 
-<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="195-197" mark="2" />
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="235-237" mark="2" />
 
 - **Planned:** warning signs (age, downloads, install script) printed by the check for the reviewer.
 - **Planned:** `ignore-scripts=true` in the repo's `.npmrc`, after a trial, so local installs skip install scripts too. The golden path has no `.npmrc` at this commit.
 - **Planned:** Renovate with a waiting period for new versions, item 2 under "Next" in the roadmap:
 
-<LabSnippet lab="quality-golden-path" path="ROADMAP.md" lines="48-48" />
+<LabSnippet lab="quality-golden-path" path="ROADMAP.md" lines="60-60" />
 
 The guard idea is covered in more depth on the [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) page. In short, it protects the laptop, where the CI check comes too late.
 

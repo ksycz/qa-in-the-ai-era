@@ -1,0 +1,244 @@
+---
+title: "Write requirements you can test from"
+description: A requirement template, a bad requirement rewritten, and a review checklist to copy, then how two labs make an agent test against the requirement and what still needs a person.
+section: foundations
+order: 3.5
+format: how-to
+pair: tests-from-requirements
+gateJobs: []
+tldr: Write each rule with an ID, exact numbers, error cases and an examples table. Review every rule with the checklist before any code exists. Then give the agent the five rules from the concept page in its instruction file, and back them with deny rules, code owners, an ID check, a traceability report, mutation testing and a person reading the test intent.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [requirements, acceptance criteria, requirement template, review checklist, traceability, agents.md, how-to]
+labs:
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · the requirement, with IDs and examples
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: AGENTS.md · the requirement is the oracle
+    path: AGENTS.md
+  - lab: quality-golden-path
+    label: writing-tests/SKILL.md · tautological vs from the requirement
+    path: .claude/skills/writing-tests/SKILL.md
+  - lab: playwright-ai-qa-workflow
+    label: CLAUDE.md · requirements are the source of truth
+    path: CLAUDE.md
+  - lab: playwright-ai-qa-workflow
+    label: scripts/traceability.ts · requirements-to-tests report
+    path: scripts/traceability.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This page is for QA engineers and leads who write or review requirements, and who want an agent to test against them. You need a requirement to work on, and for the lab part, an agent instruction file and a CI pipeline. For why the requirement is the test oracle, read [Tests from requirements, not from the code](/guides/tests-from-requirements).
+
+## Write and review the requirement
+
+### 1. Copy the requirement template
+
+```markdown
+# Requirement: <short name>
+
+**Risk tier:** <1, 2 or 3>   **Status:** draft | accepted   **Owner:** <role>
+
+**As a** <role>, **I want** <goal>, **so that** <value>.
+
+## Rules
+
+| ID | Rule |
+|---|---|
+| REQ-<AREA>-1 | <One rule. Exact numbers and units. Say whether a limit is included.> |
+| REQ-<AREA>-2 | If <invalid input or failure>, then the system shall <response> with <message or code>. |
+| REQ-<AREA>-3 | Only <role> can <action>. Any other role gets <response>. |
+| REQ-<AREA>-4 | <Non-functional need with a number, for example a response time or an accessibility level.> |
+
+## Examples
+
+| Given (state) | When (input or action) | Then (result) | Rule |
+|---|---|---|---|
+| <just under the boundary> | ... | ... | REQ-<AREA>-1 |
+| <exactly at the boundary> | ... | ... | REQ-<AREA>-1 |
+| <just over the boundary> | ... | ... | REQ-<AREA>-1 |
+| <an invalid input> | ... | ... | REQ-<AREA>-2 |
+
+## Out of scope
+
+<What this requirement deliberately does not decide, so nobody guesses it.>
+
+## Open questions
+
+<Each one names its rule ID and the exact gap. Empty before status is accepted.>
+```
+
+### 2. Review each rule with the checklist
+
+For each rule in the requirement:
+
+- **ID.** It has a unique ID that tests can name.
+- **One rule.** It states one thing. No "and" joining two behaviours.
+- **No vague words.** No "fast", "appropriate", "user-friendly", "large", "etc.", "should work". Each becomes a number or a named behaviour.
+- **Numbers and limits.** Every number has a unit. Every limit says whether it is included. You can name the value just below, at, and just above it.
+- **Error cases.** Empty, zero, negative, too long, wrong type, missing. What the user sees for each: the exact message or code.
+- **Order of checks.** When two rules can both fail on the same input, it says which one wins.
+- **Testable.** A test could answer pass or fail. If you cannot say how to test it, ask what it means.
+- **No conflicts.** It does not contradict another rule, another story, or the examples table.
+- **Roles and permissions.** It says who can do this, and what happens to everyone else.
+- **Non-functional needs.** Response time, security, accessibility, audit, data handling: stated with a number or a standard, or written down as out of scope.
+- **Examples.** There is a table of examples, and the boundaries are in it.
+- **Out of scope.** What the rule deliberately does not decide is written down.
+- **Questions closed.** Every silence became a question to the requirement's owner, and the answer went into the text.
+
+### 3. Compare with a bad requirement, rewritten
+
+**Before:**
+
+> Users should be able to transfer money quickly, up to the daily limit. Large or invalid amounts should be handled appropriately.
+
+What a reviewer flags: "quickly" has no number. "Up to" does not say whether the limit itself is allowed. "Large" and "appropriately" cannot pass or fail. There is no limit value, no unit, no error message, no rule for what is left after a rejection, and no word on who may change the limit. It is several rules in one sentence, with no ID.
+
+**After** (the rules and IDs follow the owner's golden path lab: `requirements/daily-transfer-limit.md` and `requirements/transfer-maximum.md`):
+
+| ID | Rule |
+|---|---|
+| REQ-TL-1 | A transfer is approved when the total sent today plus the new amount is less than or equal to the daily limit. Reaching the limit exactly is allowed. |
+| REQ-TL-2 | If the total would go over the limit, then the transfer is rejected entirely, with reason `LIMIT_EXCEEDED`. There are no partial transfers. |
+| REQ-TL-3 | If the amount is not a positive whole number of cents, then the transfer is rejected with reason `INVALID_AMOUNT`. This is checked first, so an invalid amount gets `INVALID_AMOUNT` even when it would also go over the limit. |
+| REQ-TL-4 | Every decision shows how much of today's limit is left. It is never negative. |
+| REQ-TL-5 | The default daily limit is 5,000.00 EUR (500,000 cents). |
+| REQ-TL-7 | One transfer is at most 10,000.00 EUR (1,000,000 cents), whatever the daily limit. If it is larger, then the transfer is rejected with reason `AMOUNT_TOO_LARGE`. The order of checks: an invalid amount first, then this maximum, then the daily limit. |
+
+| Sent today | Amount | Limit | Decision | Left today |
+|---|---|---|---|---|
+| 4,999.99 | 0.01 | 5,000.00 | approved | 0.00 |
+| 4,999.99 | 0.02 | 5,000.00 | rejected `LIMIT_EXCEEDED` | 0.01 |
+| 1,000.00 | 0.00 | 5,000.00 | rejected `INVALID_AMOUNT` | 4,000.00 |
+| 5,000.00 | -1.00 | 5,000.00 | rejected `INVALID_AMOUNT` | 0.00 |
+| 0.00 | 10,000.01 | 5,000.00 | rejected `AMOUNT_TOO_LARGE` | 5,000.00 |
+
+There is no `REQ-TL-6`: that ID belongs to a demo rule that was never merged, and an ID is never reused. The lab also has `REQ-TL-8`, for bad inputs from its own system rather than from the customer: a limit or a day total that is not a whole number of cents, zero or more, is a system error, not a decision.
+
+The first draft of the lab requirement did not say which reason wins when an amount is both invalid and over the limit. A reviewer asked, and the answer went into the text: the order of checks in REQ-TL-3 and REQ-TL-7.
+
+Out of scope: when "today" starts, and currency conversion. Before a team accepts this version, it still has to answer who may change a customer's limit, and how fast a decision must be.
+
+## In the lab
+
+Two of the owner's labs show this end to end. `quality-golden-path` is a demo payment service where the requirement is the oracle and a merge gate checks the tests. `playwright-ai-qa-workflow` is a ticket price calculator where agents plan and generate Playwright tests from human-written requirements, and a human reviews every step.
+
+### The requirement: IDs, a rule per row, and examples (built)
+
+Each rule has an ID. "Less than or equal to" is in bold. REQ-TL-3 says which check comes first. The examples table puts the boundary on both sides. Inputs from the service's own system get a rule of their own, REQ-TL-8. (REQ-TL-5 still holds three facts in one row: the default limit, custom limits, and what a valid limit is. A stricter version would split it.)
+
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="10-37" mark="7,13-15" />
+
+The single-transfer maximum lives in its own file, and that file says why one ID is missing:
+
+<LabSnippet lab="quality-golden-path" path="requirements/transfer-maximum.md" lines="24-26" />
+
+The second lab writes user stories with acceptance criteria. Each criterion has an ID in the form `REQ-<area>.<n>`, and each age band states both of its edges.
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="requirements/prices.md" lines="1-13" />
+
+Risks link back to rules. Each risk names the requirement it threatens:
+
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="5-20" />
+
+### Reviewing the requirement with an agent that only reports (built)
+
+The Playwright lab has a skill that runs a short checklist over every acceptance criterion: ID, testable, boundaries, missing cases, and "silence". It reports questions and never edits the file. A human does.
+
+<LabSnippet lab="playwright-ai-qa-workflow" path=".claude/skills/refine-requirements/SKILL.md" lines="8-28" />
+
+Gaps still get through refinement, so later steps look for them too. Here the plan review caught an AI-written test plan that assumed which error message wins at 10 tickets. The human asked the product owner, and the answer went into the requirement, not just the test. (The note on top explains the old IDs in the entry. When the lab later split two criteria so that each ID holds one rule, the log said where each part went.)
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="docs/review-log.md" lines="21-29" />
+
+### The rules in the agent's instruction file (built)
+
+In `quality-golden-path`, `AGENTS.md` makes the requirement the oracle, tells the agent to ask instead of guessing and never to change a requirement to fit the code, puts the test first, and defines "done" with the IDs. That is all five rules from [part 4 of the concept page](/guides/tests-from-requirements#4-make-the-ai-follow-the-requirement):
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="5-20" mark="5-6" />
+
+The Playwright lab's `CLAUDE.md` says the same about the requirement in fewer words:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="CLAUDE.md" lines="9-15" />
+
+### What a test from the requirement looks like (built)
+
+The golden path's test-writing skill shows the difference side by side. The first test copies the code's formula, so it agrees with any bug in it. The second takes its expected value from the requirement's examples and names the risk and the rule.
+
+<LabSnippet lab="quality-golden-path" path=".claude/skills/writing-tests/SKILL.md" lines="21-42" />
+
+The real test file runs five of the six rows of the requirement's examples table, in the same order. The sixth row, an invalid amount when nothing is left today, has its own test under REQ-TL-3, because it also proves which check comes first. The next `describe` names its risk and its requirement:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="11-36" />
+
+In the Playwright lab, the generated test carries its IDs in the title, and the comments show where each expected value comes from: worked out from the prices in the requirement, not read from the screen.
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="tests/generated/total-rounding-1-1.spec.ts" lines="6-38" />
+
+### What enforces the rules
+
+**Never edit the requirement: deny rules and code owners (built, both labs).** Both labs' agent settings deny the Edit and Write tools on the requirements folder, whatever the agent decides. The golden path's settings:
+
+<LabSnippet lab="quality-golden-path" path=".claude/settings.json" lines="1-7" />
+
+The Playwright lab's:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path=".claude/settings.json" lines="1-6" />
+
+The rule covers those two tools only, so the golden path's command guard also blocks shell commands that change the folder: a redirect, `sed -i`, `tee`, `cp`, `mv`, `rm` or `git checkout`. It reads command text, so a script that writes the file still gets through. A person can also change a requirement. So the golden path also makes the requirement's owner a code owner. A change to `requirements/` needs their review before it merges:
+
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="21-22" lang="txt" />
+
+**Tests name the risk: the risk check (built).** `check:risks` reads every risk and its requirement from `risks.yml`. It fails unless a `describe` title in the unit tests names both. An ID in an `it()` title or a comment does not count.
+
+<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="12-35" lang="js" />
+
+**Every rule has a test: the traceability report (built, second lab).** A script maps each requirement ID to the tests whose titles carry it. A requirement with no browser test fails the run, unless it is on a list of known gaps with a plan. So does a test title with an ID no requirement defines. It runs in CI as `npm run trace`. At the pinned commit the list of known gaps is empty: all 16 acceptance criteria have a test.
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="scripts/traceability.ts" lines="11-19" />
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="scripts/traceability.ts" lines="143-147" />
+
+**Tests catch real bugs: mutation testing and Risk Coverage (built).** The golden path's gate requires a mutation score of at least 80% on changed code. Its dashboard goes one step further: a risk counts as covered only if the test suite detects at least 80% of the mutants in the code that the risk's tests run. In the file's own words, naming a risk in a test is not enough: the code behind it has to be tested well enough that a real bug there fails a test. [Mutation testing](/guides/mutation-testing) explains the gate.
+
+<LabSnippet lab="quality-golden-path" path="src/risk-coverage.ts" lines="1-5" />
+
+**Expected values come from the requirement: a person (built).** No script can tell whether an expected value came from the requirement or from the code. The PR template asks for the requirement, the risks and the test intent in plain words, so the reviewer can check them. A check fails a code change that leaves them out, but only a person can judge the answer:
+
+<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="7-13" />
+
+**Test first: not enforced.** The golden path's `AGENTS.md` asks for it (write the tests first and watch them go red). No check verifies it. A reviewer can ask, and mutation testing catches the worst result of skipping it: tests that pass whatever the code does.
+
+## Check it works, and its limits
+
+Each of the five rules has something that can enforce it, and something that enforcement cannot see:
+
+| Rule | What can enforce it | What it cannot see |
+|---|---|---|
+| Tests name the IDs | A check in CI that every risk is named in a test `describe`, with its requirement | Whether the test really proves that risk |
+| Every rule has a test | A traceability report that fails on an uncovered requirement | Whether the test checks the right value |
+| Tests catch real bugs | Mutation testing on changed code, with a minimum score. See [Mutation testing](/guides/mutation-testing) | Whether the expected value matches the requirement |
+| Expected values come from the requirement | A person reading the test intent in the PR against the requirement. A check can only make sure the intent is written down | Nothing automatic. This one needs a human. |
+| The requirement is not edited to fit | Deny rules for the agent and code owners on the requirements folder | A requirement change a human approves by mistake |
+| Test first | Nothing automatic in [the labs above](#in-the-lab). Reviewers can ask for it; mutation testing catches the worst results of skipping it | |
+
+How strict each row should be depends on the risk. A money rule gets all of them. See [Risk-based testing and service tiers](/guides/risk-based-testing). [Definition of tested](/guides/definition-of-tested) turns this list into the team's written bar for "tested".
+
+## Pitfalls
+
+- **One ID for a paragraph of rules.** A traceability report then shows the paragraph as covered when one of its five rules has a test. Keep one rule per ID.
+- **An ID check that a comment can satisfy.** Make the check look where the intent lives, such as the `describe` title, and pair it with mutation testing.
+- **Editing the requirement in the same PR as the code, without saying so.** A requirement change is a product decision. Make it visible, and have its owner approve it.
+
+## Sources
+
+The lab examples are synthetic: [quality-golden-path](https://github.com/ksycz/quality-golden-path) and [playwright-ai-qa-workflow](https://github.com/ksycz/playwright-ai-qa-workflow), at the commits the snippets link to.
+
+The outside sources behind these practices are on [the concept page](/guides/tests-from-requirements#sources).
+
+<LabLinks labs={frontmatter.labs} />

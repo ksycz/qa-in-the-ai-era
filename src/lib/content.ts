@@ -1,6 +1,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { isVisible, assertLinksResolve, type LinkRef } from './links';
-import { SECTIONS, LAYERS } from '../content/schemas';
+import { pairProblems } from './pairs';
+import { SECTIONS, LAYERS, GUIDE_FORMATS } from '../content/schemas';
 
 export const SECTION_LABEL: Record<(typeof SECTIONS)[number], string> = {
   'ai-assisted': 'AI-assisted testing',
@@ -9,6 +10,7 @@ export const SECTION_LABEL: Record<(typeof SECTIONS)[number], string> = {
   foundations: 'Foundations',
   leading: 'Leading quality',
 };
+export const FORMAT_LABEL: Record<(typeof GUIDE_FORMATS)[number], string> = { concept: 'Concept', 'how-to': 'How-to' };
 export const LAYER_LABEL: Record<(typeof LAYERS)[number], string> = {
   unit: 'Unit',
   service: 'Service',
@@ -50,6 +52,8 @@ export function assertContentIntegrity(): Promise<void> {
     }
     for (const r of radar) for (const p of r.data.pages) refs.push({ from: `radar:${r.id}`, to: p });
     assertLinksResolve(refs, known);
+    const pairs = pairProblems(guides.map((g) => ({ id: g.id, format: g.data.format, pair: g.data.pair })));
+    if (pairs.length) throw new Error(`Guide pairs that don't match:\n${pairs.map((p) => `  ${p}`).join('\n')}`);
   })();
   return integrity;
 }
@@ -58,4 +62,10 @@ export function assertContentIntegrity(): Promise<void> {
 export async function visiblePages(): Promise<Set<string>> {
   const [g, t] = await Promise.all([getGuides(), getTestTypes()]);
   return new Set([...g.map((e) => `guides/${e.id}`), ...t.map((e) => `test-types/${e.id}`)]);
+}
+
+/** The other half of a split topic, if it is built in this build: a draft pair stays hidden in production. */
+export async function getPair(entry: CollectionEntry<'guides'>): Promise<CollectionEntry<'guides'> | undefined> {
+  if (!entry.data.pair) return undefined;
+  return (await getGuides()).find((g) => g.id === entry.data.pair);
 }

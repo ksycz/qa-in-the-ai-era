@@ -1,0 +1,170 @@
+---
+title: "Tests from requirements, not from the code"
+description: A test copied from the code agrees with its bugs. Why the requirement is the test oracle, why it needs a review before any code exists, and what that means when an agent writes both the code and the tests.
+section: foundations
+order: 3
+format: concept
+pair: write-testable-requirements
+tldr: A test needs an outside source of truth, and that source is the requirement. That is why requirements get reviewed before any code exists, written so each rule can pass or fail, and given IDs that tests name. When an agent writes both the code and the tests, an instruction is not enough. Checks, traceability, mutation testing and a human reading the test intent keep the tests honest.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [requirements, test basis, test oracle, static testing, reviews, acceptance criteria, bdd, atdd, traceability, agents.md, istqb]
+labs:
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · the requirement, with IDs and examples
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: AGENTS.md · the requirement is the oracle
+    path: AGENTS.md
+  - lab: quality-golden-path
+    label: writing-tests/SKILL.md · tautological vs from the requirement
+    path: .claude/skills/writing-tests/SKILL.md
+  - lab: playwright-ai-qa-workflow
+    label: CLAUDE.md · requirements are the source of truth
+    path: CLAUDE.md
+  - lab: playwright-ai-qa-workflow
+    label: scripts/traceability.ts · requirements-to-tests report
+    path: scripts/traceability.ts
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+Say an agent builds a daily transfer limit. It reads the ticket, writes `sentToday + amount < limit`, and then writes the tests. To get the expected values, it reads its own code. Every test passes. But the rule was "less than or equal to", so a customer who tries to send exactly the last euro of the day is refused. The tests agree with the bug, because they were copied from it.
+
+This is the oldest question in testing: how do you know what the right answer is? Researchers call it the test oracle problem: given an input, telling the correct behaviour apart from incorrect behaviour. A test is only as good as its oracle. If the oracle is the code under test, the test can only tell you that the code does what the code does.
+
+For QA engineers and leads this is not new. What is new is speed and scale. An agent can write a feature and fifty green tests in minutes, from one understanding of the task. If that understanding is wrong, the mistake is in the code and in every test, and nothing turns red. The requirement is the one thing that sits outside that loop. So it needs to be reviewed, written so it can be tested, and used as the source of every expected value.
+
+## How it works
+
+### 1. Tests come from the requirement, not from the code
+
+**The practice in general.** In ISTQB's terms, the requirement is part of the **test basis**. Test analysis looks at the test basis to decide what to test, and evaluates the test basis itself for defects and testability. The syllabus sorts test techniques into three groups:
+
+- **Black-box** (specification-based) techniques work from the specified behaviour, "without reference to its internal structure". The test cases are independent of how the software is built, so if the implementation changes and the required behaviour stays the same, the tests still hold. Equivalence partitioning, boundary value analysis, decision tables and state transitions belong here.
+- **White-box** (structure-based) techniques work from the code, architecture and data flows. They can only be written after the design or code exists.
+- **Experience-based** techniques use the tester's knowledge, and find what the other two miss.
+
+The test oracle problem explains why the source matters. Barr and colleagues define it as distinguishing the desired, correct behaviour from potentially incorrect behaviour for a given input. When nothing automated is adequate, they write, the final oracle is the human, who knows the informal specifications, expectations and domain rules. A requirement is that knowledge written down.
+
+*Author's reasoning, not a quoted source:* a test whose expected value is read from the code, or computed with the code's own formula, has the code as its oracle. It cannot fail on a wrong formula. It will even fail when someone *fixes* the bug, which makes the bug look like the correct behaviour.
+
+**Test first helps.** ISTQB groups TDD, ATDD and BDD as approaches where "tests are defined as a means of directing development", before the code is written. ATDD "derives tests from acceptance criteria". BDD writes the desired behaviour as test cases in simple natural language, usually Given/When/Then, that stakeholders can read, and then turns them into executable tests. Agile Alliance adds the people: in ATDD, team members with customer, development and testing perspectives write the acceptance tests together, before the functionality exists. It describes BDD as a refinement of TDD and ATDD. A test written before the code cannot have been copied from it.
+
+**White-box still has a job: finding gaps, not deciding what is right.** ISTQB names the strength: white-box techniques look at the whole implementation, so they help even when the specification is "vague, outdated or incomplete". It also names the weakness: if the code does not implement a requirement, white-box testing may not notice the omission. Coverage reports and mutation testing look at the code, so *(the author's framing)* they belong on this side. Use them to ask "which part of the code did no test check?" Then go back to the requirement to decide what the right answer is. Never let the code answer that question.
+
+### 2. Review the requirement before any code exists
+
+**The practice in general.** Requirements are a work product, and testers can test them without running anything. That is **static testing**. ISTQB lists requirement specifications and product backlog items among the work products static testing can examine, and names the defects that are easier and cheaper to find this way: "inconsistencies, ambiguities, contradictions, omissions, inaccuracies, duplications".
+
+One of ISTQB's seven testing principles says it directly: "Early testing saves time and money". A defect removed early does not cause defects in the work built from it. ISTQB calls the same idea **shift left**: it means testing earlier in the lifecycle, for example "reviewing the specification from the perspective of testers", which often finds "ambiguities, incompleteness, and inconsistencies".
+
+**Who reviews and when.** ISTQB recommends a wide range of stakeholders in static testing, because it builds a shared understanding. In practice:
+
+- **When:** as soon as a draft exists. ISTQB says testers should review work products "as soon as drafts of these work products are available". In agile teams that is backlog refinement, example mapping or a specification workshop, before the story is ready for development.
+- **Who:** the product owner or business analyst (what is needed), a developer (what is feasible), and a tester (what can be checked, and what was left out). ISTQB calls these the three perspectives of collaborative story writing: business, development and testing.
+- **How formal:** it depends on how critical the work product is, on regulation and on the need for an audit trail. A rule that moves money deserves more than a glance in a chat.
+
+A review is only useful if it ends in an answer. When the requirement is silent, the gap goes to the person who owns the requirement, and the answer goes back into the requirement text. Not into a test, and not into someone's memory.
+
+
+[The review checklist](/guides/write-testable-requirements#2-review-each-rule-with-the-checklist) is a step in the how-to.
+
+### 3. Write requirements that can be tested
+
+**Qualities of one good requirement.** ISO/IEC/IEEE 29148:2018, section 5.2.5, defines nine characteristics of an individual requirement. As summarised in a 2026 paper on requirement quality (the standard itself is paywalled): a requirement is **necessary**, **appropriate** (right level of detail, no needless design constraints), **unambiguous** (one interpretation), **complete**, **singular** (one capability, not several joined with "and"), **feasible**, **verifiable** (can be confirmed by inspection, analysis, demonstration or test), **correct** and **conforming** (follows the team's template). For a tester, "unambiguous", "singular" and "verifiable" do most of the work. Section 5.2.6 of the standard adds characteristics of a whole set of requirements.
+
+**User stories with acceptance criteria.** ISTQB gives the most common format: "As a [role], I want [goal to be accomplished], so that I can [resulting business value for the role]", followed by the acceptance criteria. A story has three parts, the "3 C's": the Card, the Conversation, and the Confirmation, which is the acceptance criteria. Acceptance criteria are "the conditions that an implementation of the user story must meet to be accepted by stakeholders", and ISTQB says they can be seen as the test conditions the tests should exercise. They should "describe both positive and negative scenarios".
+
+ISTQB names two common formats:
+
+- **Scenario-oriented**: Given/When/Then, as in BDD.
+- **Rule-oriented**: a bullet list of checks, or a table that maps inputs to outputs.
+
+**INVEST.** Good stories are Independent, Negotiable, Valuable, Estimable, Small and Testable. The checklist comes from Bill Wake (2003). ISTQB adds a useful warning sign: if a stakeholder does not know how to test a story, the story may not be clear enough.
+
+**Given/When/Then.** Agile Alliance calls it a template for writing acceptance tests for a user story. Dan North introduced it in 2006 with BDD, under the heading "Acceptance criteria should be executable". Martin Fowler describes it as a way of specifying a system's behaviour by example, developed by Daniel Terhorst-North and Chris Matts as part of BDD. *Given* is the state of the world before the behaviour, *When* is the behaviour, *Then* is the change you expect. In Cucumber's Gherkin, a Then step "should use an assertion" to compare the actual outcome with the expected one, and a Scenario Outline takes one or more Examples tables.
+
+**Specification by example.** Fowler notes that examples are usually much easier to agree on than abstract rules, especially for the people the software is written for. He also warns that tests are always incomplete, so they need to be backed by other mechanisms. *The author's practical lesson:* write the rule *and* a table of examples, with boundaries in the table.
+
+**EARS for rule-shaped requirements.** The Easy Approach to Requirements Syntax, first published in 2009 by Alistair Mavin and colleagues at Rolls-Royce, gives five sentence patterns:
+
+| Pattern | Template |
+|---|---|
+| Ubiquitous | The \<system\> shall \<response\> |
+| Event-driven | When \<trigger\>, the \<system\> shall \<response\> |
+| State-driven | While \<precondition\>, the \<system\> shall \<response\> |
+| Unwanted behaviour | If \<trigger\>, then the \<system\> shall \<response\> |
+| Optional feature | Where \<feature is included\>, the \<system\> shall \<response\> |
+
+The "If ... then" pattern is the one testers like most. It forces someone to write down the error cases.
+
+**Requirement IDs and traceability.** ISTQB says traceability between the test basis, the tests, the risks, the results and the defects is what makes coverage measurable. Traceability of tests to requirements shows the requirements are covered. Traceability of results to risks shows how much risk is left. It also shows the impact of a change and helps with audits. None of this works without a stable ID on each rule. A sentence in a wiki page cannot be traced. `REQ-TL-1` can. An ID also keeps its meaning: once a rule has had an ID, the ID is never given to a different rule, even after the rule is dropped. The golden path lab skips `REQ-TL-6` on purpose and writes down why (shown in [the how-to](/guides/write-testable-requirements#the-requirement-ids-a-rule-per-row-and-examples-built)).
+
+### 4. Make the AI follow the requirement
+
+**The rules.** Five rules carry the whole idea. Put them in the agent's instruction file (`AGENTS.md`, `CLAUDE.md` or your tool's equivalent):
+
+1. Tests come from the requirement and its risks, never from the implementation. Expected values come from the requirement text and its examples.
+2. Write the test first and watch it fail.
+3. Every test names the requirement ID and the risk ID it proves.
+4. When a requirement is silent or ambiguous, stop and ask. Do not guess a rule and then test the guess.
+5. Never change the requirement to fit the code. If code and requirement disagree, the code is the bug, or a human changes the requirement.
+
+**An instruction is not a guarantee.** The model reads the file and may still not follow it. [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) covers why, and where each kind of rule belongs. For each of these five rules, [the how-to](/guides/write-testable-requirements#check-it-works-and-its-limits) has a table of what can enforce it in the labs and what it cannot see. No script can tell whether an expected value came from the requirement or from the code.
+
+How strict each rule's enforcement should be depends on the risk. A money rule gets all of them. See [Risk-based testing and service tiers](/guides/risk-based-testing). [Definition of tested](/guides/definition-of-tested) turns this list into the team's written bar for "tested".
+
+## What changes with AI
+
+*These points are the author's reasoning, not quoted sources.*
+
+- **The same mind writes the code and the oracle.** A person who writes code and then tests is at least tired in a different way the second time. An agent writing both in one session works from one reading of the task. A misunderstanding lands in both, and the suite goes green.
+- **Silence gets filled, quietly.** An agent rarely stops to ask. Where a requirement says nothing, it picks a plausible rule, codes it and tests it. The guess then looks like a specified behaviour. The owner's Playwright lab logs exactly this kind of correction as a "guessed rule".
+- **The requirement becomes the main input, so its quality matters more.** A vague story used to be patched by a developer's common sense in a conversation. Now it is the prompt. Ambiguity goes straight into the code.
+- **Reviews move from the code to the intent.** A reviewer cannot read every line an agent writes. Reading the requirement IDs, the test names and the "test intent" in the PR is faster, and it checks the part no tool can.
+- **Agents can help review requirements too.** An agent can run [the review checklist](/guides/write-testable-requirements#2-review-each-rule-with-the-checklist) over a story and list questions. It should only report. A human decides and edits.
+
+## Pitfalls
+
+- **Reading the expected value off the screen or the code.** It feels efficient. It turns the bug into the specification.
+- **Recomputing the expected value with the code's own formula.** The same mistake, one step removed. Take facts from the requirement's examples.
+- **Filling a gap in the requirement with a test.** The test now specifies a rule nobody agreed. Ask, then write the answer into the requirement.
+- **Coverage as the target.** Coverage shows which code ran, not whether anyone checked it. Use it to find gaps, then go back to the requirement.
+- **Trusting the instruction file.** Rules in `AGENTS.md` are advice. Anything that must hold needs a check, a permission rule or a reviewer.
+
+## Remember
+
+- A test needs an oracle outside the code. The requirement is that oracle.
+- Review requirements before code exists. Ambiguity, gaps and conflicts are defects, and they are cheapest to fix there.
+- One rule per ID, with numbers, boundaries, error cases, roles and an examples table.
+- Write the test first, take expected values from the requirement, and name the requirement and risk IDs in the test.
+- When the requirement is silent, ask. Never guess, and never edit the requirement to fit the code.
+- An instruction is not a guarantee. Back each rule with a check, a report, mutation testing or a human.
+- White-box tools find what was not tested. Only the requirement says what is right.
+
+## Sources
+
+All fetched and checked on 2026-12-11.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1 (2024)](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Test basis and test analysis (1.4.1), traceability (1.4.4), early testing (1.3), reviewing drafts early (2.1.2), TDD, ATDD and BDD (2.1.3), shift left (2.1.5), black-box and white-box testing (2.2.2), static testing and reviews (3.1, 3.2), test techniques (4.1), the value of white-box testing (4.3.3), user stories, acceptance criteria and ATDD (4.5) |
+| 2 | [Barr, Harman, McMinn, Shahbaz, Yoo, "The Oracle Problem in Software Testing: A Survey", IEEE Transactions on Software Engineering, 2015](https://doi.org/10.1109/TSE.2014.2372785) | The test oracle problem; the human as the final oracle |
+| 3 | [Inthongsuk et al., "ImReq: An LLM-Powered Tool for Assessing and Improving Software Requirements Quality" (2026)](https://arxiv.org/abs/2611.36969) | The ISO/IEC/IEEE 29148:2018 characteristics of an individual requirement (Table I) |
+| 4 | [Agile Alliance, "INVEST"](https://www.agilealliance.org/glossary/invest/) | INVEST; Bill Wake, 2003 |
+| 5 | [Agile Alliance, "Given - When - Then"](https://www.agilealliance.org/glossary/gwt/) | Given/When/Then as a template for acceptance tests |
+| 6 | [Agile Alliance, "Acceptance Test Driven Development (ATDD)"](https://www.agilealliance.org/glossary/atdd/) | ATDD: acceptance tests written together, before the functionality |
+| 7 | [Agile Alliance, "BDD"](https://www.agilealliance.org/glossary/bdd/) | BDD as a refinement of TDD and ATDD |
+| 8 | [Martin Fowler, "GivenWhenThen" (2013)](https://martinfowler.com/bliki/GivenWhenThen.html) | Given/When/Then as specification by example; Terhorst-North and Chris Matts |
+| 9 | [Martin Fowler, "SpecificationByExample" (2004)](https://martinfowler.com/bliki/SpecificationByExample.html) | Examples are easier to agree on; tests are always incomplete |
+| 10 | [Dan North, "Introducing BDD" (2006)](https://dannorth.net/blog/introducing-bdd/) | Given/When/Then; "Acceptance criteria should be executable" |
+| 11 | [Cucumber, "Gherkin Reference"](https://cucumber.io/docs/gherkin/reference/) | Then steps assert; Scenario Outline and Examples tables |
+| 12 | [Alistair Mavin, "EARS: Easy Approach to Requirements Syntax"](https://alistairmavin.com/ears/) | The five EARS patterns; first published in 2009 |
+
+
+The lab examples are synthetic: [quality-golden-path](https://github.com/ksycz/quality-golden-path) and [playwright-ai-qa-workflow](https://github.com/ksycz/playwright-ai-qa-workflow), at the commits the snippets link to.
+
+<LabLinks labs={frontmatter.labs} />

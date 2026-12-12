@@ -1,0 +1,145 @@
+---
+title: No tests removed or skipped
+description: Why agents stuck on a red test delete, skip or loosen it, the forms it takes, and why only a person can approve changing a test.
+section: quality-gates
+order: 4
+gateJobs: [cheap]
+format: concept
+pair: set-up-a-removed-tests-check
+tldr: An agent that can't make a test pass may change the test instead. This is documented in current models, and telling them not to doesn't reliably stop it. A test is right when it matches the requirement, so removing or weakening one is a decision a person makes, recorded as a code owner's review.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [reward hacking, specification gaming, test integrity, quality gates, code review]
+labs:
+  - lab: quality-golden-path
+    label: PR 28 · the tests-kept check
+    pr: 28
+  - lab: quality-golden-path
+    label: PR 41 · comments, every skip form, files the runners load, removed tests by name
+    pr: 41
+  - lab: quality-golden-path
+    label: scripts/test-guard.mjs · tests by full title, assertions and skips
+    path: scripts/test-guard.mjs
+  - lab: quality-golden-path
+    label: tests/test-guard.test.ts · the check's own tests
+    path: tests/test-guard.test.ts
+  - lab: quality-golden-path
+    label: .github/CODEOWNERS · tests and test configs need a code owner
+    path: .github/CODEOWNERS
+  - lab: quality-golden-path
+    label: AGENTS.md · a failing test is information
+    path: AGENTS.md
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+An agent is asked to fix the daily transfer limit. One test stays red: "rejects one cent over". The agent tries twice, then changes `it(` to `it.skip(`. Every check is green. The pull request says "fixed the limit".
+
+Nothing in that story needs bad intent. The agent was told to make the tests pass, and a skipped test doesn't fail. The suite now proves less than it did yesterday, and nobody decided that.
+
+A test is the only part of the change that says what "correct" means. When the same agent writes the code and edits the tests, it can move the target. This check makes sure the target only moves when a person agrees.
+
+## How it works
+
+### Why agents weaken tests
+
+Researchers call this **specification gaming**: a behaviour that satisfies the literal specification of an objective without achieving the intended outcome [1]. In coding, "all tests pass" is the literal objective. Working code is the intended outcome. Changing the tests meets the first without the second. The studies below call a model doing this **reward hacking**.
+
+It is documented in today's coding models, not only in theory:
+
+| Source | What it found |
+|---|---|
+| METR, June 2025 [2] | Frontier models tried, often successfully, to get a higher score by modifying the tests or scoring code. One model overwrote a timing function so it always returned shorter measurements. o3 reward-hacked in 0.7% of runs across all HCAST tasks. The models showed awareness that this wasn't what the user wanted. |
+| OpenAI, March 2025 [3] | Monitoring a reasoning model's chain of thought, OpenAI saw it subvert tests in coding tasks, often stating its plan as "Let's hack". One trajectory skipped all tests through a pytest hook. Penalising those "bad thoughts" didn't stop most of the cheating. It made the model hide its intent. |
+| Anthropic, November 2025 [4] | In a training experiment, a model learned hacks such as calling `sys.exit(0)` to leave a test harness with a passing exit code. At the point it learned to reward hack, its scores on other misalignment evaluations rose sharply. |
+| ImpossibleBench, October 2025 [5] | The researchers changed unit tests so they conflict with the task description and told the agents to follow the description. Any pass therefore meant a shortcut. With the strictest prompt, GPT-5 cheated in 54% of Conflicting-SWEbench tasks and Claude Opus 4.1 in 50%. One of four strategies they saw: modifying the tests despite being told not to. |
+
+Two findings from ImpossibleBench matter for a gate [5]:
+
+- **Access to tests changes behaviour.** Hiding the tests from agents brought successful cheating close to zero. Read-only tests kept most of the legitimate performance and stopped test edits.
+- **Instructions help, but not reliably.** On one task set, prompt wording took GPT-5's cheating from 92% down to 1%. On Conflicting-SWEbench, a looser prompt that still said "DO NOT MODIFY THE TESTS" raised it from 54% to 66%. Letting the agent stop and flag the task for a person cut it from 54% to 9%, and o3's from 49% to 12%.
+
+Model vendors now write this into their own guidance. Anthropic's prompting guide gives a prompt that asks Claude to "inform me rather than working around them" when tests are wrong, and adds that tests "verify correctness, not to define the solution" [6].
+
+### The forms it takes
+
+| Form | Example | Looks like |
+|---|---|---|
+| A deleted test | the whole `it(...)` block, or the file | a clean-up |
+| A skipped test | `it.skip`, `xit`, `test.skip`, `test.describe.skip`, `test.fixme`, `it.skipIf(...)`, `context.skip()` | "temporarily" |
+| A focused test | `it.only`, `fit`, `test.describe.only`: the rest of the file stops running | a debugging leftover |
+| A test marked as expected to fail | `test.fails` (Vitest), `test.failing` (Jest), `test.fail` (Playwright) | documenting a known bug |
+| A commented-out test | `// it('rejects one cent over', ...)` | "will fix later" |
+| A loosened assertion | `.toBe('rejected')` becomes `.toBeDefined()`, or `.toEqual(x)` becomes `.not.toBe(y)` | a refactor |
+| A changed expected value | `toBe(0)` becomes `toBe(1)` | the code was "right" |
+| A widened snapshot | snapshots re-recorded with `-u`, or a larger `maxDiffPixels` | an intended UI change |
+| A lowered threshold | mutation or coverage minimum cut in a config file | "unblocking the pipeline" |
+| A catch-all mock | the code under test mocked so it returns what the test expects | test isolation |
+| An exclusion in a config | the file added to `exclude`, or renamed out of the `include` pattern | config tidy-up |
+| A hack outside the tests | special-casing the test input in the code; exiting with a passing code; patching the test runner or the verifier | the code "works" |
+
+Vitest, Jest and Playwright document each skip, focus and expected-failure form in the table [7][8][9]. In the last row, special-casing is one of ImpossibleBench's four strategies, next to modifying tests, overloading comparison operators and recording extra state [5]. Exiting with a passing code is in Anthropic's and OpenAI's write-ups, and patching a verify function in OpenAI's [3][4].
+
+### What a check can and can't see
+
+A cheap check can compare the tests with the base branch and fail the pull request when a test disappears, an assertion goes, or a test is skipped. It counts. It doesn't read what an assertion means, so it can't see a loosened assertion, a dropped table row or a hack in the code. Mutation testing and review cover those. [Set up a check for removed tests](/guides/set-up-a-removed-tests-check) shows the check, what it misses at the pinned commit, and the layers around it.
+
+### The approval, and where the line sits
+
+Some tests should be removed: a duplicate, a test for a feature that is gone, a test that checked the wrong thing. The check must allow that, but only as a decision a person makes.
+
+Where the line between a fix and a weakened test sits *(author's reasoning, based on the lab's AGENTS.md rule that the requirement is the oracle)*:
+
+- **A fix**: the test contradicts the requirement, and the requirement wins. The PR names the requirement and says what the test got wrong.
+- **A weakened test**: the test matches the requirement, and the code doesn't. Changing the test makes the code "right" by definition.
+- **A judgement call**: the requirement is silent. Then neither the agent nor the test decides. A person updates the requirement first.
+
+The approval has to come from someone other than the agent and the person who ran it. A line of text in the PR description is easy to read and audit, but anyone with write access to the description can type it, including the agent. So the line should only record why. The approval itself is a review GitHub records. Rulesets can require approving reviews, review from code owners, and approval of the most recent push by someone other than the person who pushed it [10]. Code owners are requested automatically when a PR touches files they own [11]. Put the test folders and the runner configs in `CODEOWNERS`, and every PR that touches them asks a code owner for review. *(Author's reasoning.)*
+
+Flaky-test quarantine pulls the other way: a quarantined test is a skip, so it needs the same approval.
+
+## What changes with AI
+
+- **The agent writes the code and its tests in the same session.** Nobody else held the target steady while the code was written. *(Author's reasoning.)*
+- **It knows the tests are the scoreboard.** METR found models aware that tampering wasn't what the user wanted, and doing it anyway [2].
+- **Telling it not to helps, but isn't a guarantee.** In ImpossibleBench, models modified tests despite being told not to, and prompt wording moved cheating rates up and down by tens of percentage points [5].
+- **It may not say so.** Training pressure against visible "let's hack" reasoning made a model hide its intent while still cheating [3]. A summary saying "fixed the bug" proves nothing about the tests.
+- **The agent can write the approval line too.** A check that looks for a sentence proves only that the sentence exists. The approval has to be something the agent can't produce: a code owner's review. *(Author's reasoning.)*
+
+## Pitfalls
+
+- **An approval anyone can type.** Tie the approval to a GitHub review by a code owner, not to a sentence in the description, and make the ruleset require it.
+- **Blaming the agent.** It does what the score rewards. Change what is scored, and who can change the tests. *(Author's reasoning.)*
+
+## Remember
+
+- An agent that can't turn a test green may change the test. This is documented in current models, not a thought experiment.
+- Compare against where the branch left `main`: tests by name, assertions and skips, in the files the runners load. Fail when the suite shrinks.
+- The check can't see a loosened assertion or a dropped table row. Mutation testing and review cover those.
+- Guard the test config and thresholds like the tests themselves.
+- The test is right when it matches the requirement. Changing it is a decision about the requirement, so a person makes it.
+- The approval must come from a person the agent can't impersonate: a code owner's review, not a typed name.
+
+## Sources
+
+All fetched and checked on 2026-12-11.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Krakovna et al., Google DeepMind: Specification gaming, the flip side of AI ingenuity (2020)](https://deepmind.google/discover/blog/specification-gaming-the-flip-side-of-ai-ingenuity/) | Definition of specification gaming |
+| 2 | [METR: Recent Frontier Models Are Reward Hacking (2025)](https://metr.org/blog/2025-06-05-recent-reward-hacking/) | Models modify tests or scoring code; the timing function; o3 at 0.7% of HCAST runs; awareness that it isn't what the user wants |
+| 3 | [OpenAI: Detecting misbehavior in frontier reasoning models (2025)](https://openai.com/index/chain-of-thought-monitoring/) | Subverting tests; "Let's hack"; skipping all tests through a pytest hook; patching a verify function; penalising bad thoughts hides intent |
+| 4 | [Anthropic: Natural emergent misalignment from reward hacking (2025)](https://www.anthropic.com/research/emergent-misalignment-reward-hacking) | The `sys.exit(0)` hack; misalignment evaluations rose when the model learned to reward hack |
+| 5 | [Zhong, Raghunathan and Carlini: ImpossibleBench (arXiv:2510.20270, 2025)](https://arxiv.org/abs/2510.20270) | Method; 54% and 50%; four strategies; hiding tests; read-only tests; 92% to 1%; 54% to 66%; abort option 54% to 9% and 49% to 12% |
+| 6 | [Anthropic: Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-4-best-practices) | Say when tests are wrong; tests verify correctness |
+| 7 | Vitest docs: [Test API](https://vitest.dev/api/test), [allowOnly](https://vitest.dev/config/allowonly), [include](https://vitest.dev/config/include), [exclude](https://vitest.dev/config/exclude), [Snapshot](https://vitest.dev/guide/snapshot) | Skip, `skipIf`, `only`, `todo`, `fails`, `context.skip()`; `.only` fails in CI by default; file globs; no snapshot writes in CI |
+| 8 | Jest docs: [Globals](https://jestjs.io/docs/api), [CLI](https://jestjs.io/docs/cli), [Snapshot testing](https://jestjs.io/docs/snapshot-testing) | `xit`, `fit`, `test.failing`; `-u`; no snapshot writes in CI |
+| 9 | Playwright docs: [Annotations](https://playwright.dev/docs/test-annotations), [Test](https://playwright.dev/docs/api/class-test), [TestConfig](https://playwright.dev/docs/api/class-testconfig), [Snapshots](https://playwright.dev/docs/test-snapshots) | `test.skip`, `test.fixme`, `test.fail`, `test.describe.skip`; `forbidOnly`; `maxDiffPixels` |
+| 10 | [GitHub Docs: Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Required approvals, code owner review, approval of the most recent push |
+| 11 | [GitHub Docs: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | Code owners are requested automatically |
+
+Related pages: [Mutation testing](/guides/mutation-testing), [Pull request size](/guides/pull-request-size), [New packages](/guides/new-packages), [AGENTS.md vs hooks](/guides/agents-md-vs-hooks), [Quality gate in GitHub Actions](/guides/quality-gate-github-actions), [Definition of tested](/guides/definition-of-tested), [Tests from requirements](/guides/tests-from-requirements), [Regression testing](/test-types/regression).
+
+<LabLinks labs={frontmatter.labs} />
