@@ -1,14 +1,14 @@
 - id: quality-golden-path
   repo: https://github.com/ksycz/quality-golden-path
-  commit: 58800eb47122fd2a9223253b690dcdb5f546a639
+  commit: d996d60319b0add521b5a44aaaa58c64a068842f
   description: "Demo: quality standards for teams where coding agents write the code. Tests from the requirement, a mutation-testing gate in CI, and a quality dashboard. Synthetic payment service, made-up data."
 - id: playwright-ai-qa-workflow
   repo: https://github.com/ksycz/playwright-ai-qa-workflow
-  commit: 0a0677e17076840735a2692ad3bf4f217e5f8495
+  commit: 40995144905fbc432d0a9caf6728a5bac3dc687c
   description: "AI-assisted QA workflow with Playwright: requirements, a human-written test strategy, AI-planned and generated tests, planted bugs, healing and a requirements-to-tests traceability report. Every AI step is reviewed and logged."
 - id: playwright-test-ai-inspector
   repo: https://github.com/ksycz/playwright-test-ai-inspector
-  commit: dc3cee9dfbaf04803b50bbecfaa0d6afbe213d43
+  commit: 0f21271696b84df189399952d6b037ea3c7f72fa
   description: "Playwright + TypeScript test framework for a demo shop, with offline AI tools for failure analysis, flaky-test detection, failure trends and PR summaries. Parallel CI matrix, page objects, visual tests."
 - id: qa-agent-mini
   repo: https://github.com/ksycz/qa-agent-mini
@@ -16,7 +16,7 @@
   description: "A mini QA agent built step by step to learn how agents are made: tools, a loop with hard limits, skills, and an eval that measures it against planted bugs."
 - id: ai-provenance-action
   repo: https://github.com/ksycz/ai-provenance-action
-  commit: 8dc0e400ffb961851a467de0bcd1dbe3e7310f59
+  commit: 47dbf860bee4949e504692389f692cc7dcefe903
   description: "GitHub Action that records declared AI-assisted PR changes, evaluates policy, and publishes an audit report."
 - id: prompt-testing
   repo: https://github.com/ksycz/prompt-testing

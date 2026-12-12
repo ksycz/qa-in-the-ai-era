@@ -10,7 +10,7 @@ reviewed: 2026-12-11
 tags: [risk-based testing, service tiers, quality gates, risk register, mutation testing, istqb]
 labs:
   - lab: quality-golden-path
-    label: risks.yml · the tier and four risks, each linked to a requirement
+    label: risks.yml · the tier and five risks, each linked to a requirement
     path: risks.yml
   - lab: quality-golden-path
     label: quality.yml · the Tier 1 bar the gates read
@@ -110,9 +110,9 @@ All examples are from `quality-golden-path` at a pinned commit. It is a demo wit
 
 ### 1. The tier and the risk list (built)
 
-`risks.yml` names the service and its tier, and lists four risks, each linked to a requirement:
+`risks.yml` names the service and its tier, and lists five risks, each linked to a requirement:
 
-<LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-17" mark="3-4" />
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-20" mark="3-4" />
 
 Note what it doesn't have: no likelihood or impact per risk. By the ISTQB definition it is a risk list rather than a full risk register. With one service whose risks all concern money, there is little to rank. A team with many services of mixed impact would add the scores.
 
@@ -124,9 +124,9 @@ The requirement carries the tier too:
 
 `quality.yml` holds the tier and the numbers the gates read:
 
-<LabSnippet lab="quality-golden-path" path="quality.yml" lines="1-12" mark="2-4" />
+<LabSnippet lab="quality-golden-path" path="quality.yml" lines="1-13" mark="2-5" />
 
-Read lines 2 to 4 carefully. Only the numbers are wired: `mutation_score_min` and the PR size limits. `tier`, `risk_check` and `waivers` are declared for review, and no script reads them yet. At this commit, nothing switches a gate on or off by tier. The repo has one Tier 1 service, so every gate always runs.
+Read lines 2 to 5 carefully. Only the numbers are wired: `mutation_score_min` and the PR size limits. `tier`, `standard_version`, `risk_check` and `waivers` are declared for review and marked "not read by any gate yet". At this commit, nothing switches a gate on or off by tier. The repo has one Tier 1 service, so every gate always runs.
 
 ### 3. How the bar reaches the gate (built)
 
@@ -134,21 +134,21 @@ Stryker reads `mutation_score_min` from `quality.yml` and uses it as the break t
 
 <LabSnippet lab="quality-golden-path" path="stryker.config.mjs" lines="5-10" lang="js" />
 
-<LabSnippet lab="quality-golden-path" path="stryker.config.mjs" lines="21-22" lang="js" />
+<LabSnippet lab="quality-golden-path" path="stryker.config.mjs" lines="22-23" lang="js" />
 
 In CI that is Stage 2, the `evidence` job, labelled with the tier:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="140-155" mark="15" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="144-159" mark="15" />
 
 ### 4. Every risk has a test naming it (built)
 
 Stage 1 (`fast`) runs `npm run check:risks`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="127-128" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="133-134" />
 
-The script reads the risk IDs from `risks.yml` and fails if no test file mentions one:
+The script reads each risk and its requirement from `risks.yml`, and fails unless a `describe` title in the unit tests names both:
 
-<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="10-21" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="18-33" lang="js" />
 
 Tests name the risk and the requirement in their `describe` or test name. The rule is in the writing-tests skill every agent reads:
 
@@ -156,9 +156,9 @@ Tests name the risk and the requirement in their `describe` or test name. The ru
 
 A real one, from the unit tests:
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="29-35" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="30-36" />
 
-Know the check's limits. It looks only at `tests/**/*.test.ts`, it matches text (a comment with the ID would count), and it doesn't check the `requirement:` link. It answers "is every risk named?", not "is every risk proven?".
+Know the check's limits. It reads only `describe` titles in `tests/**/*.test.ts`, so the end-to-end tests don't count. It matches text, so a `describe` left inside a comment would still count. It answers "is every risk named?", not "is every risk proven?".
 
 ### 5. Proven, not just named: Risk Coverage (built, run by hand)
 
@@ -174,7 +174,7 @@ It runs by hand (`npm run risk-coverage`) and is not a gate. The README says so 
 
 Stage 4 drives the transfer page in a real browser, with tests named after each risk:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="187-190" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="191-194" />
 
 <LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="22-22" />
 
@@ -186,13 +186,13 @@ Stage 4 drives the transfer page in a real browser, with tests named after each 
 
 Its Definition of Tested is the Tier 1 bar in words:
 
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="19-25" />
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="22-31" />
 
 ### 8. The agent changes the tier only on purpose (instruction built, enforcement only in the team setup)
 
 `AGENTS.md` says the quality configuration, `risks.yml` tiers included, belongs to the QA Guild, and may change only when the task is about it and the PR says so:
 
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="30-30" />
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="37-37" />
 
 `CODEOWNERS` gives those files to the Guild:
 
@@ -202,15 +202,15 @@ The team version of the branch ruleset requires a code owner's review (`.github/
 
 ### 9. Reviewers get the risks on the PR (built)
 
-The template asks for them on Tier 1 changes:
+The template asks for them on every code change, and the PR checks fail a code change that leaves them out:
 
-<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="7-11" />
+<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="7-13" />
 
 ### Planned, not built at the pinned commit
 
 | Idea | Where it is written down |
 |---|---|
-| Switching gates on and off by tier. Today the repo has one Tier 1 service, so every gate always runs | `quality.yml` lines 3 and 4; README, "Built here, and only described" |
+| Switching gates on and off by tier. Today the repo has one Tier 1 service, so every gate always runs | `quality.yml` lines 3 to 5; README, "Built here, and only described" |
 | Tiering per change: pick the gates from the tier of the files touched, not of the whole repo | ROADMAP, "Later" |
 | Risk Coverage as a nightly job instead of by hand | README, "Built here, and only described"; `dashboard/risk-coverage.ts` lines 4 to 6 |
 | A guard hook that asks before an agent edits `risks.yml` or `quality.yml`, so a tier can't be lowered quietly | The owner's plan, not yet in the repo |
@@ -223,7 +223,7 @@ The Tier 1 column is the lab's bar. Each cell says whether the lab builds it as 
 
 | Bar | Tier 1: money moves, customer data, access, safety | Tier 2 (example to adapt): important, not customer-critical | Tier 3 (example to adapt): internal, low impact |
 |---|---|---|---|
-| The PR checks job (named "Cheap checks" at this commit): title, size, secrets, new packages, tests kept | Every PR (lab: built) | Every PR | Every PR |
+| Stage 0 · PR checks: title, size, secrets, payment data, new packages, tests kept | Every PR (lab: built) | Every PR | Every PR |
 | Lint, types, unit tests | Required (lab: built) | Required | Required |
 | Every risk has a test naming it | Required (lab: built) | Required for the risks listed | Optional |
 | Mutation score on changed code | At least 80% (lab: built, from `quality.yml`) | On the core logic only, bar set by the owners | Not run on PRs |

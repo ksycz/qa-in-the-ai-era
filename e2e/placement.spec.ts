@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-const PINNED = 'https://github.com/ksycz/quality-golden-path/blob/58800eb47122fd2a9223253b690dcdb5f546a639/.github/workflows/quality.yml';
+// Any pinned commit: the pin moves with data/labs.yaml, the link must name one commit, never a branch.
+const PINNED = /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.github\/workflows\/quality\.yml$/;
 
 test('a test type shows its kind, its pyramid tier and its stage in the quality gate', async ({ page }) => {
   await page.goto('/test-types/fixture-type');

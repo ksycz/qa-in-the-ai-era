@@ -112,7 +112,7 @@ The golden path's AGENTS.md opens with the one idea every agent must carry: the 
 
 Its guardrails are written for an agent, and each one names the check that enforces it. The text explains; the check proves.
 
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="27-31" />
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="33-38" />
 
 Claude Code reads it through a two-line `CLAUDE.md`, the import the Claude Code docs recommend:
 
@@ -158,11 +158,19 @@ The same lab's CLAUDE.md says "Never edit it" about `requirements/`, and the set
 
 <LabSnippet lab="playwright-ai-qa-workflow" path=".claude/settings.json" lines="1-6" />
 
+The golden path does the same. Its AGENTS.md tells the agent to ask when a requirement is unclear, and never to change one to fit the code:
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="9-10" />
+
+Its settings deny the `Edit` and `Write` tools in `requirements/`:
+
+<LabSnippet lab="quality-golden-path" path=".claude/settings.json" lines="1-7" />
+
 ### 5. A command guard hook (built for shell commands only)
 
-The golden path switches on one `PreToolUse` hook for the `Bash` tool. It lives in the repo, so it is reviewed and the same for everyone who clones it:
+The golden path switches on one `PreToolUse` hook for the `Bash` tool, in the same settings file. It lives in the repo, so it is reviewed and the same for everyone who clones it:
 
-<LabSnippet lab="quality-golden-path" path=".claude/settings.json" lines="1-15" />
+<LabSnippet lab="quality-golden-path" path=".claude/settings.json" lines="8-20" />
 
 The guard's header says what it is for, and what it is not:
 
@@ -196,17 +204,17 @@ What the owner learned running it, including the limit of any guard that reads t
 
 ### 7. Where secrets and new packages are enforced today: CI (built)
 
-At this commit, secrets and unknown packages are not caught by a hook. They are caught before merge, by the PR checks job (named "Cheap checks" at this commit): new packages must exist on npm and be named in the PR, and gitleaks scans for secrets. Stage 1 also fails on real card numbers and IBANs.
+At this commit, secrets and unknown packages are not caught by a hook. They are caught before merge, by Stage 0, the PR checks job: new packages must exist on npm and be named in the PR, and gitleaks scans for secrets. The same job also fails on real card numbers and IBANs.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="91-102" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="97-108" />
 
 One required check, `gate · can this PR merge?`, sums up all stages:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="224-229" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="228-233" />
 
-The repo keeps a copy of the team ruleset that makes the gate required and asks for a code owner's review. The file itself enforces nothing; GitHub does. Its comment says the live demo uses no required approvals, because one account cannot approve its own PR.
+The repo keeps a copy of the team ruleset that makes the gate required, asks for a code owner's review, and requires a PR to be up to date with `main`. The file itself enforces nothing; GitHub does. Its comment says the live demo uses no required approvals, because one account cannot approve its own PR.
 
-<LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="1-29" mark="16,25" />
+<LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="1-29" mark="16,24-25" />
 
 ### 8. Limits in code, not only in the prompt: an agent you build yourself (built)
 
@@ -228,9 +236,9 @@ The lab tested this with a hidden sentence on the page that asks the agent to op
 
 ### 9. Who owns the rules (built)
 
-<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-9" lang="txt" />
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-17" lang="txt" />
 
-`AGENTS.md`, `CLAUDE.md`, `quality.yml` and `.github/` belong to the QA Guild. Note what is missing: `.claude/`, where the hook and its settings live, is not in CODEOWNERS at this commit.
+`AGENTS.md`, `CLAUDE.md`, `quality.yml` and `.github/` belong to the QA Guild. So do the tests and the configs that decide which tests run, so removing a test needs a code owner's review. `requirements/` is listed too, for the product owner. Note what is missing: `.claude/`, where the hook and the deny rule for `requirements/` live, is not in CODEOWNERS at this commit.
 
 ## When to use which
 
@@ -248,9 +256,9 @@ A rule can live in two places. The strongest pairing is a line in AGENTS.md that
 |---|---|---|---|
 | Write tests from the requirement, not the code | AGENTS.md, plus a skill for the how | Needs judgment; applies to every change | GP `AGENTS.md` 5–7, `.claude/skills/writing-tests/SKILL.md` |
 | A test that fails under a planted bug has done its job: report it, don't heal it | AGENTS.md / CLAUDE.md, plus the subagent's own prompt | Telling an app bug from a test bug is judgment | PW `CLAUDE.md` 32–36, healer agent 47–49 |
-| Build and test commands, folder layout | AGENTS.md | Context the agent needs on every task | GP `AGENTS.md` 9–17 |
+| Build and test commands, folder layout | AGENTS.md | Context the agent needs on every task | GP `AGENTS.md` 12–20 |
 | Never run `git reset --hard`, force push, `rm -rf src` | Hook (or a deny rule for simple cases) | Must never happen; visible in the command | GP `command-guard.ts`, built |
-| Never edit `requirements/` | Deny permission rule, plus one line in CLAUDE.md | Must never happen; the path says it all | PW `.claude/settings.json`, built |
+| Never edit `requirements/` | Deny permission rule, plus one line in CLAUDE.md | Must never happen; the path says it all | PW and GP `.claude/settings.json`, built |
 | Never read `.env` or keys | Deny rule or hook, plus secrets kept out of files | Whatever the agent reads goes to the model | GP: **planned** (Task 1b) |
 | Ask a human before editing QA Guild files | Hook answering `ask`, plus CODEOWNERS | Sometimes right, always needs a human | GP: **planned** (Task 1b); CODEOWNERS built |
 | No new package without a reason; no package that doesn't exist | CI gate now; a hook answering `ask` later | Installing runs install scripts on the laptop before CI | GP: CI built (`check:deps`); hook **planned** |
@@ -267,7 +275,7 @@ A rule can live in two places. The strongest pairing is a line in AGENTS.md that
 - **One screen of what applies to every task.** Commands, layout, the oracle, the few lines of judgment. Move "how to do X" into a skill.
 - **Each line passes a test:** would the agent get this wrong without it? If not, delete it. Claude Code's best-practices page says that after `/init` writes a first draft, "the work is mostly removing lines".
 - **When the agent keeps breaking a line,** the file is too long or the line is a rule that can't have exceptions. Claude Code's best-practices page says the second kind "belongs in a hook".
-- **Name the check next to the rule.** "`npm run check:tests` fails a PR with fewer tests" tells the agent and the reviewer where the truth lives, and makes the line go out of date loudly if the check is renamed.
+- **Name the check next to the rule.** "`npm run check:tests` fails a PR that removes a test" tells the agent and the reviewer where the truth lives, and makes the line go out of date loudly if the check is renamed.
 - **Review it like code.** Put AGENTS.md, CLAUDE.md, `.claude/` and the CI config in CODEOWNERS, owned by the QA Guild. A change to an agent's rules is a change to the quality bar.
 
 ## In the cloud / at scale

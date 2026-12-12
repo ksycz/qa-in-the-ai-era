@@ -21,7 +21,7 @@ test.describe('quality gate in GitHub Actions guide', () => {
     const gate = page.locator('.snippet', { hasText: 'name: "gate · can this PR merge?"' });
     await expect(gate).toContainText('if: always()');
     await expect(gate.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.github\/workflows\/quality\.yml#L224-L231$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.github\/workflows\/quality\.yml#L228-L235$/,
     );
   });
 

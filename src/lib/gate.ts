@@ -7,7 +7,7 @@ export interface GateStage {
   job: string;
   /** "Stage 1 · Fast" */
   title: string;
-  /** "lint, types, tests, risks, payment data" */
+  /** "lint, types, tests, risks" */
   checks: string;
   /** Other shown stages this one waits for. */
   after: string[];

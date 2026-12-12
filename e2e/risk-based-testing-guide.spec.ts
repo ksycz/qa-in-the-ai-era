@@ -12,14 +12,14 @@ test.describe('Risk-based testing guide', () => {
   });
 
   test('shows the risk check from the golden path at a pinned commit', async ({ page }) => {
-    const check = page.locator('.snippet', { hasText: 'const untested = riskIds.filter' });
+    const check = page.locator('.snippet', { hasText: 'const untested = risks.filter' });
     await expect(check.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/risk-check\.mjs#L10-L21$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/risk-check\.mjs#L18-L33$/,
     );
   });
 
   test('says no script reads the tier at the pinned commit', async ({ page }) => {
-    await expect(page.locator('article')).toContainText('no script reads them yet');
+    await expect(page.locator('article')).toContainText('marked "not read by any gate yet"');
   });
 
   test('the tier table shows the lab\'s Tier 1 bar and labels Tier 2 and 3 as an example', async ({ page }) => {
@@ -31,7 +31,7 @@ test.describe('Risk-based testing guide', () => {
     await expect(headers.nth(3)).toContainText('example to adapt');
     await expect(headers.nth(1)).not.toContainText('example');
     await expect(table.locator('tr', { hasText: 'Mutation score on changed code' })).toContainText('80%');
-    await expect(table.locator('tr', { hasText: 'Cheap checks' })).toContainText('lab: built');
+    await expect(table.locator('tr', { hasText: 'Stage 0 · PR checks' })).toContainText('lab: built');
   });
 
   test('links the related guides', async ({ page }) => {

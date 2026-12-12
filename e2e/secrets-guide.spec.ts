@@ -16,14 +16,14 @@ test.describe('Secrets and customer data guide', () => {
     const luhn = page.locator('.snippet', { hasText: 'const luhn = (digits)' });
     await expect(luhn).toContainText('sum % 10 === 0');
     await expect(luhn.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/data-scan\.mjs#L10-L20$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/payment-data\.mjs#L5-L16$/,
     );
   });
 
   test('the layers table says what each layer stops and misses', async ({ page }) => {
     const table = page.locator('h2:has-text("Layers") ~ table').first();
     await expect(table.locator('th')).toHaveText(['Layer', 'Stops', 'Misses']);
-    await expect(table.locator('tr', { hasText: 'Payment-data scan' })).toContainText('spaced groups of four');
+    await expect(table.locator('tr', { hasText: 'Payment-data scan' })).toContainText('card numbers from the few schemes');
   });
 
   test('the agent guards for secret files are marked as planned', async ({ page }) => {

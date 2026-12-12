@@ -116,7 +116,7 @@ Each example below is from one of the owner's labs at a pinned commit. Each part
 
 ### In the lab: quality-golden-path
 
-The check runs in the PR checks job (named "Cheap checks" at this commit), which installs nothing. Stage 1 runs `npm ci --ignore-scripts` and does not wait for this job, so the check doesn't hold back that install; the final `gate` job needs both. The check compares `package.json` with the point where the branch left `main`, so only packages this pull request adds count:
+The check runs in Stage 0, the PR checks job, which installs nothing. Stage 1 runs `npm ci --ignore-scripts` and does not wait for this job, so the check doesn't hold back that install; the final `gate` job needs both. The check compares `package.json` with the point where the branch left `main`, so only packages this pull request adds count:
 
 <LabSnippet lab="quality-golden-path" path="scripts/new-dependency.mjs" lines="22-26" lang="js" />
 
@@ -136,15 +136,15 @@ Before calling npm, the script checks each name against npm's own naming rule, s
 
 The step in CI, with the description passed as an environment variable and never pasted into the script:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="91-97" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="97-103" />
 
-Every job that needs packages installs exactly the lockfile, without install scripts. The same step is at lines 152-153, 177-178 and 201-202:
+Every job that needs packages installs exactly the lockfile, without install scripts. The same step is at lines 156-157, 181-182 and 205-206:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="118-120" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="124-126" />
 
 The rule the agent reads, in `AGENTS.md`:
 
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="31-31" />
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="38-38" />
 
 Every direct dependency in `package.json` has an exact version, with no `^` or `~`, and `package-lock.json` is committed. Only the two `overrides` use ranges:
 
