@@ -7,7 +7,7 @@ test.describe('set up a payment data scan guide', () => {
 
   test('follows the how-to skeleton', async ({ page }) => {
     await expect(page.locator('article h2')).toHaveText([
-      'Before you start', 'Steps', 'In the lab', 'Check it works, and its limits', 'Pitfalls', 'Sources',
+      'Before you start', 'Steps', 'In the lab', 'Check it works, and its limits', 'Pitfalls', 'Sources', 'See it in the lab',
     ]);
   });
 
