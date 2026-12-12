@@ -153,8 +153,8 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       return;
     }
     if (a.sourceType === 'other') {
-      remember(e);
-      dropped.push(`- ${c.url} (unreliable source: ${a.reason})`);
+      remember(e, false); // a twin may be the official page: it gets its turn on a later run
+      dropped.push(`- ${c.url} (unreliable source)`);
       return;
     }
     accepted.push({

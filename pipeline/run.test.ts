@@ -176,6 +176,16 @@ describe('runPipeline', () => {
     expect(second.items.map((i) => i.url)).toEqual(['https://site2.example/post']);
   });
 
+  test('an aggregator copy judged "other" does not hide the official page of the same story', async () => {
+    const copy = cand(1, { url: 'https://aggregator.example/x' });
+    const official = cand(2, { title: 'Story number 1 about testing agents', url: 'https://github.com/a/b/releases/tag/v1' });
+    const assess = async (c: Candidate) => ({ ...good(), sourceType: c.url.includes('aggregator') ? ('other' as const) : ('official' as const) });
+    const first = await runPipeline(deps({ search: async () => [copy, official], assess }));
+    expect(first.seen).not.toHaveProperty(['https://github.com/a/b/releases/tag/v1']);
+    const second = await runPipeline(deps({ seen: first.seen, search: async () => [copy, official], assess }));
+    expect(second.items.map((i) => i.url)).toEqual(['https://github.com/a/b/releases/tag/v1']);
+  });
+
   test('counts API errors (failed searches and model calls that threw), not refusals', async () => {
     const r = await runPipeline(
       deps({
@@ -197,7 +207,7 @@ describe('runPipeline', () => {
     const r = await runPipeline(deps({ assess: async () => ({ ...good(5), sourceType: 'other' }) }));
     expect(r.items).toEqual([]);
     expect(r.seen['https://site1.example/post']).toBe('2026-12-11');
-    expect(r.report).toMatch(/Dropped[\s\S]*https:\/\/site1\.example\/post[\s\S]*unreliable source/i);
+    expect(r.report).toMatch(/Dropped[\s\S]*https:\/\/site1\.example\/post[\s\S]*unreliable source\)/i);
   });
 
   test('results from a blocked domain or its subdomains never reach the model and are listed in the report', async () => {
