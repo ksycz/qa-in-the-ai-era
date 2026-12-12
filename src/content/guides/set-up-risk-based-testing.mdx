@@ -47,7 +47,7 @@ The Tier 1 column is the lab's bar. Each cell says whether the lab builds it as 
 | Mutation score on changed code | At least 80% (lab: built, from `quality.yml`) | On the core logic only, bar set by the owners | Not run on PRs |
 | Property-based tests for rules with limits | Required (lab: instruction in `AGENTS.md` line 26, no check) | Where a rule has a limit | Not required |
 | Smoke and end-to-end | Smoke, plus at least one e2e test per risk (lab: built) | Smoke | Smoke if it has a UI or API |
-| Reviewers | One approval, never from the person who ran the agent. A code owner too when the quality configuration changes (lab: instruction in `AGENTS.md` lines 37 and 46; enforced only in the team ruleset, not in the live demo) | One reviewer | One reviewer |
+| Reviewers | One approval, never from the person who ran the agent. A code owner too when the quality configuration changes (lab: instruction in `AGENTS.md` lines 39 and 48; enforced only in the team ruleset, not in the live demo) | One reviewer | One reviewer |
 | Changing the tier | QA Guild review (lab: `CODEOWNERS` and an instruction in `AGENTS.md`; review enforced only in the team ruleset, not in the live demo) | QA Guild review | QA Guild review |
 | Deploy | Gradual rollout with automatic rollback (lab: planned, ROADMAP "Later": canary release) | Normal deploy | Normal deploy |
 
@@ -85,15 +85,15 @@ Stryker reads `mutation_score_min` from `quality.yml` and uses it as the break t
 
 <LabSnippet lab="quality-golden-path" path="stryker.config.mjs" lines="22-23" lang="js" />
 
-In CI that is Stage 2, the `evidence` job, labelled with the tier:
+In CI that is the `evidence` job, labelled with the tier. It has no stage number: it runs after Stage 1, beside Stages 2 and 3, and neither waits for it:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="167-182" mark="15" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="203-218" mark="15" />
 
 ### 4. Every risk has a test naming it (built)
 
 Stage 1 (`fast`) runs `npm run check:risks`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="156-157" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="191-192" />
 
 The script reads each risk, its requirement and its likelihood from `risks.yml`. It fails unless a `describe` title in the unit tests names both IDs, and it fails a risk whose likelihood is not low, medium or high:
 
@@ -123,9 +123,9 @@ It runs by hand (`npm run risk-coverage`) and is not a gate. The README says so 
 
 ### 6. At least one end-to-end test per Tier 1 risk (built)
 
-Stage 4 drives the transfer page in a real browser, with tests named after each risk:
+Stage 3 drives the transfer page in a real browser, with tests named after each risk. It starts once the smoke tests pass:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="214-217" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="254-258" />
 
 <LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="22-22" />
 
@@ -143,7 +143,7 @@ Its Definition of Tested is the Tier 1 bar in words:
 
 `AGENTS.md` says the quality configuration, `risks.yml` and `quality.yml` included, belongs to the QA Guild, and may change only when the task is about it and the PR says so:
 
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="37-37" />
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="39-39" />
 
 `CODEOWNERS` gives those files to the Guild:
 

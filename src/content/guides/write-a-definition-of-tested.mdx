@@ -146,7 +146,7 @@ The check sees that the answers are there. Whether they are true is for the revi
 
 All stages feed one job, `gate · can this PR merge?`, which is the only required check on `main`. One name covers every item the gate can check.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="251-257" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="292-298" />
 
 For how to build a gate like this, see [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions).
 
@@ -160,7 +160,7 @@ Note how it treats coverage: the report is read for lines that didn't run, and e
 
 The report fails CI on a new gap, on a known gap that is now covered, and on a test title with an unknown ID:
 
-<LabSnippet lab="playwright-ai-qa-workflow" path="scripts/traceability.ts" lines="143-147" />
+<LabSnippet lab="playwright-ai-qa-workflow" path="scripts/traceability.ts" lines="196-200" />
 
 ## Check it works, and its limits
 
@@ -171,9 +171,9 @@ The table maps the template to the golden path lab, at the pinned commit. "Built
 | Item | Golden path today | Where |
 |---|---|---|
 | 1. From requirement and risks | **Built.** `check:risks` fails if a risk in `risks.yml` has no `describe` in the unit tests that names both the risk ID and its requirement ID. Whether the expected values come from the requirement is left to the reviewer. | Stage 1 · Fast |
-| 2. Test types by tier | **Built for one tier.** Unit and property tests, smoke and end to end all run for every code change. `quality.yml` declares a tier, but marks that key "not read by any gate yet": the lab has one Tier 1 service, so every gate always runs. | Stages 1 to 4 |
+| 2. Test types by tier | **Built for one tier.** Unit and property tests, smoke and end to end all run for every code change. `quality.yml` declares a tier, but marks that key "not read by any gate yet": the lab has one Tier 1 service, so every gate always runs. | Stages 1 to 3 |
 | 3. Boundaries | **A person.** Required in `AGENTS.md`; mutation testing catches a missing boundary test indirectly. | Review |
-| 4. Tests catch bugs | **Built.** Mutation score of at least 80% on changed code, read from `quality.yml`. | Stage 2 · Evidence |
+| 4. Tests catch bugs | **Built.** Mutation score of at least 80% on changed code, read from `quality.yml`. | Evidence, beside Stages 2 and 3 |
 | 5. Explored by hand | **A person.** In the lab's definition: the PR says under "How to test locally" what was tried and what it found. The gate only checks that this section has more than the default commands. | Review |
 | 6. Nothing removed or weakened | **Built.** `check:tests` compares test titles, assertions and skips with `main`. A drop needs a `Test removed:` line saying why; the approval is a code owner's review on GitHub. | PR checks, and review |
 | 7. Non-functional | **A person.** In the lab's definition: added where the risk calls for them. No automated non-functional check runs yet; accessibility checks are on the roadmap as "Later". | Review |

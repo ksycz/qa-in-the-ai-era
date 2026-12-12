@@ -1,15 +1,18 @@
 ---
 import GateStages from './GateStages.astro';
 import { loadGate } from '../../lib/gate-load';
-import { findStages, pyramidPlacement, PYRAMID_TIERS } from '../../lib/gate';
+import { typeStages, pyramidPlacement, PYRAMID_TIERS, type GateStage } from '../../lib/gate';
 import type { LAYERS, KINDS } from '../../content/schemas';
 
-interface Props { typeId: string; layer: (typeof LAYERS)[number]; kind: (typeof KINDS)[number]; gateJobs: string[]; }
-const { typeId, layer, kind, gateJobs } = Astro.props;
+interface Props { typeId: string; layer: (typeof LAYERS)[number]; kind: (typeof KINDS)[number]; gateJobs: string[]; gateFit?: string[]; }
+const { typeId, layer, kind, gateJobs, gateFit = [] } = Astro.props;
 const { stages, href } = await loadGate();
-const mine = findStages(stages, gateJobs, typeId);
-const names = mine.map((s) => s.title);
-const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+const { runs: mine, fits } = typeStages(stages, { gateJobs, gateFit }, typeId);
+const listOf = (ss: GateStage[]) => {
+  const names = ss.map((s) => s.title);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+};
+const list = listOf(mine);
 const pyramid = pyramidPlacement(layer, kind);
 const TIER_LABEL = { system: 'System', service: 'Service', unit: 'Unit' } as const;
 ---
@@ -27,7 +30,7 @@ const TIER_LABEL = { system: 'System', service: 'Service', unit: 'Unit' } as con
     <p class="label">Quality gate in the golden path</p>
     <GateStages stages={stages} current={mine.map((s) => s.job)} label="Quality gate stages" />
     <p class="note">
-      {mine.length ? <>Runs in <b>{list}</b>. Every stage must pass before a PR can merge.</> : <>Not in the golden path gate yet.</>}
+      {mine.length ? <>Runs in <b>{list}</b>. Every stage must pass before a PR can merge.</> : fits.length ? <>Not in the golden path gate yet. It fits at the level of <b>{listOf(fits)}</b>.</> : <>Not in the golden path gate yet.</>}
       {' '}<a href={href}>quality.yml</a>
     </p>
   </div>

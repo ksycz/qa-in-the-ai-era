@@ -12,7 +12,7 @@ test('the quality gates tab shows the gate, its check pages and the test types',
   await expect(stages.filter({ hasText: 'Stage 0 · PR checks' }).getByRole('list', { name: 'Checks' }).getByRole('listitem').first()).toHaveText('PR title and description');
   await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('list', { name: 'Runs in this stage' }).getByRole('link', { name: 'Fixture type' })).toBeVisible();
   await expect(stages.filter({ hasText: 'Stage 0 · New packages' }).getByRole('link', { name: 'New packages' }).first()).toHaveAttribute('href', '/guides/new-packages');
-  const evidence = stages.filter({ hasText: 'Stage 2 · Evidence' });
+  const evidence = stages.filter({ hasText: 'Beside Stages 2–3 · Evidence' });
   await expect(evidence.getByRole('link', { name: 'Mutation testing' }).first()).toHaveAttribute('href', '/guides/mutation-testing');
   await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('link', { name: 'Fixture type' })).toHaveAttribute('href', '/test-types/fixture-type');
 
@@ -57,4 +57,16 @@ test('test types are tiles, like the ready-made gates: name, stage and what each
   await expect(unit).toContainText('Fast tests for one piece of logic in isolation.');
   await expect(types.getByRole('link', { name: 'Mutation', exact: true })).toBeVisible();
   await expect(page.getByText('Which test answers which question')).toHaveCount(0);
+});
+
+test('a stage lists the test types that fit there but the lab does not run yet, apart from those it runs', async ({ page }) => {
+  await page.goto('/quality-gates');
+  const stages = page.getByRole('list', { name: 'Quality gate stages' }).locator(':scope > li');
+  const smoke = stages.filter({ hasText: 'Stage 2 · Smoke' });
+  const fits = smoke.getByRole('list', { name: 'Fits here, not in the lab yet' });
+  await expect(fits.getByRole('link', { name: 'Fixture fit' })).toHaveAttribute('href', '/test-types/fixture-fit');
+  await expect(smoke.getByRole('list', { name: 'Runs in this stage' }).getByRole('link', { name: 'Fixture fit' })).toHaveCount(0);
+  // The e2e build includes drafts: contract tests fit beside the fast checks, integration tests at the smoke level.
+  await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('list', { name: 'Fits here, not in the lab yet' }).getByRole('link', { name: 'Contract', exact: true })).toBeVisible();
+  await expect(fits.getByRole('link', { name: 'Integration', exact: true })).toBeVisible();
 });

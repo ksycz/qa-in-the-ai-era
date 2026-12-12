@@ -60,6 +60,8 @@ export const testTypeSchema = z.object({
   kind: z.enum(KINDS),
   /** Job ids of the stages in the golden path's quality gate (.github/workflows/quality.yml) that run this type. */
   gateJobs: z.array(z.string()).default([]),
+  /** Job ids of the stages where this type belongs but the lab doesn't run it yet. */
+  gateFit: z.array(z.string()).default([]),
   ...authored,
 });
 

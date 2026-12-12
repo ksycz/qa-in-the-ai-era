@@ -61,7 +61,7 @@ SonarQube does not run your tests. Your test tool writes a coverage report, and 
 
 ## Next to the golden path
 
-The golden path splits the same jobs across stages: lint and types in Stage 1, a mutation score on changed code in Stage 2. If your team runs SonarQube:
+The golden path splits the same jobs across stages: lint and types in Stage 1, a mutation score on changed code in the Evidence job, which runs beside Stages 2 and 3. If your team runs SonarQube:
 
 - run it next to Stage 1, on every pull request that changes code;
 - keep [mutation testing](/guides/mutation-testing) as the check on test strength, because coverage can't do that job;

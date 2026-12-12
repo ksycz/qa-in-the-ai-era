@@ -12,10 +12,10 @@ reviewed: 2026-12-12
 tags: [smoke testing, playwright, ci, deploy, quality gates]
 labs:
   - lab: quality-golden-path
-    label: quality.yml · Stage 3, the smoke job
+    label: quality.yml · Stage 2, the smoke job
     path: .github/workflows/quality.yml
   - lab: quality-golden-path
-    label: smoke/transfer-api.smoke.ts · four API smoke tests
+    label: smoke/transfer-api.smoke.ts · three API smoke tests
     path: smoke/transfer-api.smoke.ts
   - lab: quality-golden-path
     label: playwright.config.ts · a smoke project and an e2e project
@@ -89,9 +89,9 @@ A failed smoke test after a deploy means users may already see the break. Decide
 
 ### In the lab
 
-The golden path runs smoke tests as Stage 3 of its quality gate. They are API calls only, so the job needs no browser download. Playwright starts the real server and calls it:
+The golden path runs smoke tests as Stage 2 of its quality gate, after the fast checks. The end-to-end stage waits for it, so a service that doesn't start stops the run before the slow browser tests. The smoke tests are API calls only, so the job needs no browser download. The job has a 5-minute time limit, and the tests have a global timeout of their own. Playwright starts the real server and calls it:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="191-212" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="227-252" mark="12" />
 
 The smoke tests are their own Playwright project, chosen by folder and file name:
 

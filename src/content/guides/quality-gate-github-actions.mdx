@@ -36,12 +36,12 @@ This page is for testers and leads who want a quality gate in GitHub Actions tha
 
 ## Step by step
 
-The worked example is the golden path lab, `ksycz/quality-golden-path`, pinned at commit `5fe2416`. Its workflow is `.github/workflows/quality.yml`:
+The worked example is the golden path lab, `ksycz/quality-golden-path`, pinned at commit `76d9981`. Its workflow is `.github/workflows/quality.yml`:
 
 1. `changes` decides from the changed files whether the PR is code or docs-only.
-2. Stage 0 · PR checks: the PR title and description, names, no real payment data, size, removed tests and secrets. It runs at once, beside the rest. Stage 0 · New packages checks every package the PR adds, and every job that installs packages waits for it.
+2. Stage 0 · PR checks: the PR title and description, names, no real payment data, size, removed tests, switched-off checks and secrets. It runs at once, beside the rest. Stage 0 · New packages checks every package the PR adds, and every job that installs packages waits for it.
 3. Stage 1 · Fast: lint, types, tests, every risk has a test.
-4. Stages 2 Evidence ([mutation testing](/guides/mutation-testing)), 3 Smoke and 4 E2E run in parallel after Stage 1.
+4. Stage 2 · Smoke runs after Stage 1, and Stage 3 · End to end runs after smoke passes. Evidence ([mutation testing](/guides/mutation-testing)) has no stage number. It runs after Stage 1, beside Stages 2 and 3, and neither waits for it.
 5. `gate · can this PR merge?` is the single required check.
 
 Each check inside the stages has its own page under [Quality gates](/quality-gates). This site's own `.github/workflows/ci.yml` is a second, simpler example: one job, no stages.
@@ -50,37 +50,41 @@ Each check inside the stages has its own page under [Quality gates](/quality-gat
 
 Put each stage in its own job. Use `needs` for real order ("mutation testing only makes sense once the tests pass") and leave it out where stages are independent, so they run in parallel.
 
-Stage 2 needs `changes`, `packages` and `fast`, and only runs for code changes:
+Evidence needs `changes`, `packages` and `fast`, and only runs for code changes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="166-172" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="201-208" mark="7-8" />
 
-Stage 3 needs the same three jobs, so it runs beside Stage 2, not after it:
+Stage 2 · Smoke needs the same three jobs, so it runs beside Evidence, not after it:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="191-197" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="227-233" mark="6-7" />
 
-In the lab, Stages 2, 3 and 4 all have `needs: [changes, packages, fast]` (lines 171, 196, 220). The README says a full run takes about a minute.
+Stage 3 · End to end also needs `smoke`. If the service doesn't start or answer, the slow browser stage is skipped instead of run:
 
-Stage 0, the PR checks job, has no `needs` (lines 54-60), so it runs in parallel with `changes` and Stage 1. Nothing waits for it, which saves time. A failure there still fails the gate, because the summary job needs it.
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="255-262" mark="7-8" />
 
-The new-packages job is the one exception to "leave it out". Every job that runs `npm ci` lists it in `needs`, so a package it rejects is never installed and its code never runs. The order here protects the runner, not just the result (lines 105-112):
+In the lab, Evidence and Smoke have `needs: [changes, packages, fast]` (lines 207 and 232). End to end has `needs: [changes, packages, fast, smoke]` (line 261). The README says a full run takes about a minute.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="105-112" />
+Stage 0, the PR checks job, has no `needs` (lines 56-62), so it runs in parallel with `changes` and Stage 1. Nothing waits for it, which saves time. A failure there still fails the gate, because the summary job needs it.
+
+The new-packages job is the one exception to "leave it out". Every job that runs `npm ci` lists it in `needs`, so a package it rejects is never installed and its code never runs. The order here protects the runner, not just the result (lines 140-147):
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="140-147" />
 
 ### 2. Add one summary job and make it the only required check
 
 The summary job needs every other job, runs even when one of them failed, and turns their results into one answer. `needs` lists all seven jobs. `if: always()` makes it run when a stage failed, so it can report the failure instead of being skipped:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="251-258" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="292-299" mark="6-7" />
 
 Failed or cancelled fails the gate. Skipped passes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="301-308" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="342-349" />
 
 Three details worth copying:
 
-- **The job results come in through `env`** (lines 238-251), never pasted into the script.
+- **The job results come in through `env`** (lines 303-316), never pasted into the script.
 - **A cancelled stage fails the gate.** GitHub does not count `cancelled` as success for a required check either [2].
-- **The comment at the top of the job says the name is load-bearing** (lines 229-231). Renaming the job means changing the ruleset in the same step.
+- **The comment at the top of the job says the name is load-bearing** (lines 293-294). Renaming the job means changing the ruleset in the same step.
 
 A note on `always()`: the lab keeps `always()`, as GitHub's troubleshooting page recommends for a required check that depends on other jobs [2]. The expressions reference generally prefers `!cancelled()` for running a job "regardless of its success or failure", and warns against `always()` for tasks that could hang [8].
 
@@ -111,7 +115,7 @@ Be clear about what is built here. The file's own comment (line 2) says it **enf
 
 Two settings to decide on purpose:
 
-- **Strict or loose.** "Strict" means the branch must be up to date with `main` before merging. GitHub calls it the default; it costs more runs [4]. The lab's team copy uses strict (line 24 of `main.json`). With loose checks, a PR can pass on a stale base and fail after the merge [4]. The lab also runs the gate on every push to `main` (lines 18-19 of `quality.yml`), which catches that case after the fact.
+- **Strict or loose.** "Strict" means the branch must be up to date with `main` before merging. GitHub calls it the default; it costs more runs [4]. The lab's team copy uses strict (line 24 of `main.json`). With loose checks, a PR can pass on a stale base and fail after the merge [4]. The lab also runs the gate on every push to `main` (lines 21-22 of `quality.yml`), which catches that case after the fact.
 - **Merge queue.** If you use one, the workflow also needs the `merge_group` trigger, or the required check never reports for queued PRs [2]. Not used in the lab.
 
 ### 4. Run only what the change needs, without path filters on a required workflow
@@ -122,7 +126,7 @@ The safer pattern: the workflow always runs. A first job looks at the changed fi
 
 The `changes` job fetches full history and runs `scripts/changes.mjs` against the base branch:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="37-52" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="39-54" />
 
 Docs-only means every changed file is documentation. Files that are policy (`requirements/`, `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.github/`) always count as code. No changed files at all also runs every gate, to be safe:
 
@@ -134,16 +138,16 @@ Which files count as documentation is in `scripts/lib.mjs`, shared with the othe
 
 Stage 1 runs only when `changes` says `code == 'true'`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="133-140" mark="7-8" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="168-175" mark="7-8" />
 
 Two choices here are worth copying:
 
 - **It reads the files, never the PR title** (`changes.mjs`, line 4). An agent can label a code change `docs:`.
 - **When in doubt, run everything.** Unknown means code.
 
-Stage 0 has no such `if`, so it runs on every PR, docs included (comment on line 54).
+Stage 0 has no such `if`, so it runs on every PR, docs included (comment on line 56).
 
-**Where PR text still counts.** Stage 0 does read the description, for things only a person can declare: a reason for a large PR, why a test was removed, why a new package is needed (lines 73-98 and 126-131). The gate doesn't verify those claims. It makes sure they are written down, where the reviewer sees them. An agent can write a reason too. That is why a person reviews it. The how-tos for a [pull request size check](/guides/set-up-a-pull-request-size-check) and a [new packages check](/guides/set-up-a-new-packages-check) cover those checks.
+**Where PR text still counts.** Stage 0 does read the description, for things only a person can declare: a reason for a large PR, why a test was removed, why a new package is needed (lines 83-133 and 161-166). The gate doesn't verify those claims. It makes sure they are written down, where the reviewer sees them. An agent can write a reason too. That is why a person reviews it. The how-tos for a [pull request size check](/guides/set-up-a-pull-request-size-check) and a [new packages check](/guides/set-up-a-new-packages-check) cover those checks.
 
 ### 5. Keep it fast and cheap
 
@@ -151,11 +155,11 @@ Stage 0 has no such `if`, so it runs on every PR, docs included (comment on line
 
 **Cancel superseded runs.** A new push to the same branch cancels the old run [1][9]. The group is per ref, so each PR has its own group, and a push to `main` doesn't cancel a PR run:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="31-34" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="33-36" />
 
 **Cache dependencies.** `actions/setup-node` with `cache: npm` creates and restores the npm cache for you [10]:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="145-149" mark="2" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="180-184" mark="2" />
 
 One detail from GitHub's caching reference: a cache created by a `pull_request` run is scoped to that PR's merge ref, and other PRs can't restore it. PR runs can restore caches from the base branch [10]. Running the gate on `push` to `main` too, as the lab does, keeps a fresh cache on `main` for every PR to start from. Caches not used for 7 days are removed [10].
 
@@ -182,19 +186,19 @@ jobs:
 
 **Least-privilege token.** Set the default `GITHUB_TOKEN` permission to read-only for contents and raise it only per job, where needed [6][11]. If you set any permission, every one you don't list becomes `none` [1]. No job in the lab's gate needs to write:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="22-24" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="24-26" />
 
 **Lock or pin actions.** GitHub's secure-use reference now calls a workflow dependency lockfile the strongest protection: it records the exact commit of every action, including the actions those actions use [6][12]. For repositories that can't adopt a lockfile, pin each action to a full-length commit SHA [6]. A tag can be moved if the action's repository is compromised; a SHA can't [6][12]. The lab pins every action in its workflows to a full SHA, with the version as a comment. **No lockfile in the lab** at the pinned commit.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="143-146" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="178-181" />
 
-**Use `pull_request`, not `pull_request_target`, for a gate that runs the PR's code.** `pull_request_target` runs in the context of the base repository's default branch, can have write access and secrets, and GitHub says to avoid it "if you need to build or run code from the pull request" [5][6]. On `pull_request` from a fork, secrets other than `GITHUB_TOKEN` are not passed, and the token is read-only [5]. The lab uses `pull_request` (lines 13-19).
+**Use `pull_request`, not `pull_request_target`, for a gate that runs the PR's code.** `pull_request_target` runs in the context of the base repository's default branch, can have write access and secrets, and GitHub says to avoid it "if you need to build or run code from the pull request" [5][6]. On `pull_request` from a fork, secrets other than `GITHUB_TOKEN` are not passed, and the token is read-only [5]. The lab uses `pull_request` (lines 16-21).
 
 **Never interpolate PR text into `run:`.** `${{ }}` expressions are filled in *before* the shell script runs, so a PR title like `a"; ls $GITHUB_WORKSPACE"` becomes a command [13]. Put the value in an environment variable and use the variable in the script [6][13]. In the lab, title and body reach the scripts through `env`, with a comment on each line saying so:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="61-73" mark="5,13" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="76-88" mark="5,13" />
 
-Two more habits the lab follows, without a source of their own: `actions/checkout` with `persist-credentials: false`, so no git credentials stay on disk for later steps (line 45), and `npm ci --ignore-scripts`, so packages' install scripts don't run (lines 124-126). For new packages and secrets in the diff, see the guides on [new packages](/guides/new-packages) and on [secrets and customer data](/guides/secrets-and-customer-data).
+Two more habits the lab follows, without a source of their own: `actions/checkout` with `persist-credentials: false`, so no git credentials stay on disk for later steps (line 47), and `npm ci --ignore-scripts`, so packages' install scripts don't run (line 184). For new packages and secrets in the diff, see the guides on [new packages](/guides/new-packages) and on [secrets and customer data](/guides/secrets-and-customer-data).
 
 ### 7. Protect the gate files with CODEOWNERS
 
@@ -214,7 +218,7 @@ In the lab, `@ksycz` stands in for a team such as a QA guild. As noted in step 3
 
 **Job summaries.** Anything a step appends to `$GITHUB_STEP_SUMMARY` shows up as Markdown on the run's summary page. Summaries from all steps of a job are grouped into one job summary [15]. The lab's summary job writes one table with every stage, a badge and the reason for each skip:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="277-300" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="318-341" />
 
 Each stage also writes its own section, with an `if: always()` step so it reports even when the stage failed. `scripts/ci-summary.mjs` lists every surviving mutant, or each smoke and E2E test with a pass or fail mark:
 
@@ -224,7 +228,7 @@ Each stage also writes its own section, with an `if: always()` step so it report
 
 **Artifacts for failed test reports.** Upload the report only when a step failed, and keep it for a limited time with `retention-days` [16]. On failure, the lab keeps the Playwright HTML report and traces for 14 days:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="235-245" mark="4,11" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="276-286" mark="4,11" />
 
 ## Common traps
 
@@ -240,7 +244,7 @@ Each stage also writes its own section, with an `if: always()` step so it report
 | Stage selection from the PR title or labels | An agent writes `docs:` on a code change and skips the heavy stages | Decide from the changed files. Treat policy files as code |
 | `pull_request_target` to get secrets into a test run | PR code can run with write access and secrets [5][6] | Use `pull_request`. Keep secrets out of jobs that run PR code |
 | Actions pinned to a tag like `@v4` | A moved tag runs new code in your gate [6][12] | Lockfile, or pin to a full commit SHA [6] |
-| PR title or description checks without the `edited` trigger | By default `pull_request` runs only on `opened`, `synchronize` and `reopened` [5]. Fixing the title or description doesn't re-run the check, so it stays red until the next push | Add `edited` to `types`, as the lab does (lines 15-17) |
+| PR title or description checks without the `edited` trigger | By default `pull_request` runs only on `opened`, `synchronize` and `reopened` [5]. Fixing the title or description doesn't re-run the check, so it stays red until the next push | Add `edited` to `types`, as the lab does (lines 17-20) |
 | No `timeout-minutes` | A hung job holds a runner for up to 360 minutes [1] | Set a timeout per job |
 | Workflow files without an owner | A PR can weaken its own gate | CODEOWNERS on `/.github/` and required code owner review [4][14] |
 | Admins on the bypass list "just in case" | The gate is optional for whoever is on the list | Empty bypass list, or a short named one you review. On classic branch protection, turn on "Do not allow bypassing the above settings" [3][7] |
@@ -296,6 +300,6 @@ All fetched and checked on 2026-12-11.
 | 15 | [GitHub Docs: Workflow commands, "Adding a job summary"](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) | `$GITHUB_STEP_SUMMARY`; step summaries grouped per job |
 | 16 | [GitHub Docs: Store and share data with workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data) | `retention-days` on `upload-artifact` |
 
-Worked example: [quality-golden-path](https://github.com/ksycz/quality-golden-path) at commit `5fe2416`, files `.github/workflows/quality.yml`, `.github/rulesets/main.json`, `.github/CODEOWNERS`, `scripts/changes.mjs`, `scripts/ci-summary.mjs` and `README.md`. Second example: this site's own `.github/workflows/ci.yml`. The `integration_id` 15368 was checked against GitHub's API for the GitHub Actions app.
+Worked example: [quality-golden-path](https://github.com/ksycz/quality-golden-path) at the pinned commit `76d9981`, files `.github/workflows/quality.yml`, `.github/rulesets/main.json`, `.github/CODEOWNERS`, `scripts/changes.mjs`, `scripts/ci-summary.mjs` and `README.md`. Second example: this site's own `.github/workflows/ci.yml`. The `integration_id` 15368 was checked against GitHub's API for the GitHub Actions app.
 
 <LabLinks labs={frontmatter.labs} />
