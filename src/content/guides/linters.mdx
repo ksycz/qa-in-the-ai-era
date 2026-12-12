@@ -74,7 +74,7 @@ From the projects' own release notes and docs, fetched on 2026-12-12:
 
 ### In the lab
 
-Two of the owner's labs use a linter as a gate for tests that look fine but check nothing. In `playwright-test-ai-inspector`, ESLint with `eslint-plugin-playwright` fails a test that has no assertion. Helpers whose names start with `expect`, and one shared journey helper, count as assertions:
+Two of the owner's labs use a linter as a gate for tests that look fine but check nothing. In `playwright-test-ai-inspector`, ESLint lints the whole repo, and `eslint-plugin-playwright` fails a test that has no assertion. Helpers whose names start with `expect`, and one shared journey helper, count as assertions:
 
 <LabSnippet lab="playwright-test-ai-inspector" path="eslint.config.mjs" lines="63-69" lang="js" />
 
