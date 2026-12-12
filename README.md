@@ -118,7 +118,7 @@ pull request ──▶ ci (lint · typecheck · tests · builds · e2e + axe) �
                                                        ci passes on main ──▶ deploy to Cloudflare Pages
 ```
 
-Deploy secrets live only in GitHub Secrets. One-time setup: [docs/OWNER-SETUP.md](docs/OWNER-SETUP.md).
+Deploy and news secrets live only in GitHub Secrets. The news workflow has no Anthropic key at all: it signs in to Claude through workload identity federation, with a token that lasts minutes. One-time setup: [docs/OWNER-SETUP.md](docs/OWNER-SETUP.md).
 
 ## Contributing
 
