@@ -6,9 +6,15 @@ test.describe('quality gate in GitHub Actions guide', () => {
   });
 
   test('follows the how-to skeleton', async ({ page }) => {
-    await expect(page.locator('article h2')).toContainText([
-      'Why it matters', 'How it works', 'What changes with AI', 'Step by step', 'Common traps', 'Checklist', 'Remember', 'Sources',
+    await expect(page.locator('article h2')).toHaveText([
+      'Before you start', 'Step by step', 'Common traps', 'Checklist', 'Remember', 'Sources',
     ]);
+  });
+
+  test('is a how-to and points to its concept page for the why', async ({ page }) => {
+    await expect(page.locator('article .format')).toHaveText('How-to');
+    await expect(page.locator('h2:has-text("Before you start") + p a'))
+      .toHaveAttribute('href', '/guides/how-quality-gates-work-in-github-actions');
   });
 
   test('the steps are a numbered sequence from 1 to 8', async ({ page }) => {
@@ -39,7 +45,7 @@ test.describe('quality gate in GitHub Actions guide', () => {
 
   test('every source links out', async ({ page }) => {
     const sources = page.locator('h2:has-text("Sources") ~ table a');
-    await expect(sources).toHaveCount(17);
+    await expect(sources).toHaveCount(16);
     await expect(sources.first()).toHaveAttribute('href', 'https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax');
   });
 });
