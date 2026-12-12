@@ -1,10 +1,12 @@
 ---
 title: No tests removed or skipped
-description: Agents stuck on a red test can delete, skip or loosen it. What a check against the base branch catches, what it misses, and where a person must decide.
+description: Why agents stuck on a red test delete, skip or loosen it, the forms it takes, and why only a person can approve changing a test.
 section: quality-gates
 order: 4
 gateJobs: [cheap]
-tldr: An agent that can't make a test pass may change the test instead. A cheap check compares the tests with the base branch and fails the PR when a test disappears, an assertion goes, or a test is skipped. A code owner's review approves the exceptions. The check can't see a loosened assertion, so mutation testing and review cover the rest.
+format: concept
+pair: set-up-a-removed-tests-check
+tldr: An agent that can't make a test pass may change the test instead. This is documented in current models, and telling them not to doesn't reliably stop it. A test is right when it matches the requirement, so removing or weakening one is a decision a person makes, recorded as a code owner's review.
 author: Katarzyna Vaňous
 reviewed: 2026-12-12
 tags: [reward hacking, specification gaming, test integrity, quality gates, code review]
@@ -29,7 +31,6 @@ labs:
     path: AGENTS.md
 status: draft
 ---
-import LabSnippet from '../../components/code/LabSnippet.astro';
 import LabLinks from '../../components/LabLinks.astro';
 
 ## Why it matters
@@ -81,40 +82,9 @@ Model vendors now write this into their own guidance. Anthropic's prompting guid
 
 Vitest, Jest and Playwright document each skip, focus and expected-failure form in the table [7][8][9]. In the last row, special-casing is one of ImpossibleBench's four strategies, next to modifying tests, overloading comparison operators and recording extra state [5]. Exiting with a passing code is in Anthropic's and OpenAI's write-ups, and patching a verify function in OpenAI's [3][4].
 
-### What the check compares
+### What a check can and can't see
 
-A cheap check compares the test files on the branch with the test files where the branch left `main`. It needs no install and runs nothing. It reads three numbers and one list:
-
-- **test cases, by full title** ("file > suite > test"): a title that is gone means a test was deleted. A renamed test counts as removed plus added. Moving a test to another file keeps its title, so it passes;
-- **assertions** (`expect(` calls): fewer means a test checks less;
-- **skipped, focused or expected-to-fail tests**: more means less of the suite runs, or a failure now counts as a pass.
-
-If a test is gone, or a number moves the wrong way, the pull request fails. Because the check lists removed tests by name, a swap fails too: deleting a real test and adding a trivial one with the same number of assertions keeps the totals equal but still leaves a title missing.
-
-Three details decide whether such a check can be trusted *(author's reasoning, from what the lab's check had to fix)*:
-
-- **Read code, not text.** Blank out comments and strings before counting. Otherwise a commented-out test still counts as a test.
-- **Count only what the runner loads.** A test file renamed off the runner's pattern, or added to `exclude`, is as gone as a deleted one. Read the runner configs, and fail when a config sets something the check can't read.
-- **Know every skip form.** A pattern that only knows `it.skip` at the start of a line misses `test.describe.skip`, `it.skipIf(...)`, `{ skip: true }` and `context.skip()`.
-
-This catches the common forms in seconds. It's also why a separate check is needed at all: in the lab, mutation testing runs only on changed source files, so a pull request that only touches tests never reaches it (see the Code section).
-
-### What the check can't catch
-
-The check counts. It doesn't read what an assertion means. It can't see:
-
-- **a loosened or changed assertion**: the number of `expect(` calls stays the same;
-- **a removed row in a table of cases**: a test built from an `each` table, or from a loop that builds titles, has one title in the source, so dropping a row changes nothing it counts;
-- **a hack in the code**, not the tests: special-casing the test input.
-
-Two other layers cover those gaps:
-
-- **Mutation testing** asks whether the tests still catch a planted bug. A loosened assertion lets mutants survive, and the score drops. It only helps if it runs on the code those tests cover. If the pull request changes only tests, a mutation gate that mutates changed source files never runs. See [Mutation testing](/guides/mutation-testing).
-- **Review** reads the diff of every test file. A changed expected value is a decision about the requirement, and only a person can check it against the requirement. *(Author's reasoning.)*
-
-The test runners add a third layer for one form. Vitest by default doesn't allow `.only` in CI and fails the run [7]. Playwright's `forbidOnly` option exits with an error on `test.only()` or `test.describe.only()` and is meant for CI [9]. Vitest and Jest don't write new snapshots in CI by default, so a missing snapshot fails instead of quietly passing [7][8].
-
-Lint rules add a fourth. They read the syntax tree, so they can spot commented-out tests and tests with no assertion. `eslint-plugin-jest` and the Vitest ESLint plugin both have `no-disabled-tests`, `no-focused-tests`, `no-commented-out-tests` and `expect-expect` [10][11]. `eslint-plugin-playwright` has `no-skipped-test`, which also flags `test.describe.skip`, `no-focused-test` and `expect-expect` [12]. It also ships `no-commented-out-tests` [13]. In the Playwright plugin's recommended config, `no-focused-test` is an error but `no-skipped-test` and `expect-expect` are only warnings [13]. ESLint exits with success when it finds only warnings, unless `--max-warnings` sets a limit [16].
+A cheap check can compare the tests with the base branch and fail the pull request when a test disappears, an assertion goes, or a test is skipped. It counts. It doesn't read what an assertion means, so it can't see a loosened assertion, a dropped table row or a hack in the code. Mutation testing and review cover those. [Set up a check for removed tests](/guides/set-up-a-removed-tests-check) shows the check, what it misses at the pinned commit, and the layers around it.
 
 ### The approval, and where the line sits
 
@@ -126,7 +96,7 @@ Where the line between a fix and a weakened test sits *(author's reasoning, base
 - **A weakened test**: the test matches the requirement, and the code doesn't. Changing the test makes the code "right" by definition.
 - **A judgement call**: the requirement is silent. Then neither the agent nor the test decides. A person updates the requirement first.
 
-The approval has to come from someone other than the agent and the person who ran it. A line of text in the PR description is easy to read and audit, but anyone with write access to the description can type it, including the agent. So the line should only record why. The approval itself is a review GitHub records. Rulesets can require approving reviews, review from code owners, and approval of the most recent push by someone other than the person who pushed it [14]. Code owners are requested automatically when a PR touches files they own [15]. Put the test folders and the runner configs in `CODEOWNERS`, and every PR that touches them asks a code owner for review. *(Author's reasoning.)*
+The approval has to come from someone other than the agent and the person who ran it. A line of text in the PR description is easy to read and audit, but anyone with write access to the description can type it, including the agent. So the line should only record why. The approval itself is a review GitHub records. Rulesets can require approving reviews, review from code owners, and approval of the most recent push by someone other than the person who pushed it [10]. Code owners are requested automatically when a PR touches files they own [11]. Put the test folders and the runner configs in `CODEOWNERS`, and every PR that touches them asks a code owner for review. *(Author's reasoning.)*
 
 Flaky-test quarantine pulls the other way: a quarantined test is a skip, so it needs the same approval.
 
@@ -138,140 +108,9 @@ Flaky-test quarantine pulls the other way: a quarantined test is a skip, so it n
 - **It may not say so.** Training pressure against visible "let's hack" reasoning made a model hide its intent while still cheating [3]. A summary saying "fixed the bug" proves nothing about the tests.
 - **The agent can write the approval line too.** A check that looks for a sentence proves only that the sentence exists. The approval has to be something the agent can't produce: a code owner's review. *(Author's reasoning.)*
 
-## Code
-
-The examples are from the owner's lab `quality-golden-path` at the pinned commit. PR 41 fixed the gaps an earlier version of the check had: comments, skip forms it didn't know, files the runners don't load, and totals that net out. Each part below says what is **built** and what is only **planned**.
-
-### In the lab: the check
-
-The rule the agent reads, in `AGENTS.md`. The second line is the limit the check can't close:
-
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="35-36" />
-
-What the check does and why it exists. The mutation gate mutates only changed source files, so a PR that touches only tests never reaches it:
-
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="1-13" lang="js" />
-
-Comments, strings and regex literals are blanked out before anything is counted, so a test that is commented out doesn't count:
-
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="45-48" lang="js" />
-
-What it counts as an assertion, a test call and a skip. Vitest and Playwright forms, as chain members, as options, and from inside a test:
-
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="28-42" lang="js" />
-
-The base is the commit where the branch left `main`, so other people's merges don't count. "Now" is the files on disk, so uncommitted and new files count too:
-
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="256-261" lang="js" />
-
-Only files the runners load count. The check reads `include` and `exclude` from `vitest.config.ts`, and `testDir`, `testMatch` and `testIgnore` from `playwright.config.ts`. A config it can't read, or one that was deleted, fails closed: its tests show as gone:
-
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="263-279" lang="js" />
-
-Removed tests are found by full title, so the check fails even when the totals net out. A test that moved files keeps its title:
-
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="288-296" lang="js" />
-
-The comparisons:
-
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="298-305" lang="js" />
-
-The approval. With the line in the description, the check passes with a warning (exit code 79) that quotes it. Without it, CI fails. On a laptop, before there is a description, it only warns. Every message says that a code owner's review is the approval and the line records why:
-
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="315-328" lang="js" />
-
-The tests and the configs that decide which tests run are in `CODEOWNERS`, so a PR that changes them asks a code owner for review:
-
-<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="6-13" lang="txt" />
-
-The step in CI, in the PR checks job. Exit code 79 is a warning and the job still passes:
-
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="90-97" />
-
-The workflow re-runs when the PR description is edited, so adding the line clears the failure:
-
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="13-17" />
-
-The check has its own tests, run against a throwaway git repo. One table covers the skip, focus and expected-failure forms:
-
-<LabSnippet lab="quality-golden-path" path="tests/test-guard.test.ts" lines="108-129" lang="ts" />
-
-A real test swapped for an empty one with the same counts still fails, and the message names the test:
-
-<LabSnippet lab="quality-golden-path" path="tests/test-guard.test.ts" lines="173-184" lang="ts" />
-
-And a test checks that `CODEOWNERS` keeps listing the test paths:
-
-<LabSnippet lab="quality-golden-path" path="tests/test-guard.test.ts" lines="252-259" lang="ts" />
-
-The checklist line in the PR template:
-
-<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="30-30" />
-
-### In the lab: the other layers
-
-Playwright refuses a stray `.only` in CI:
-
-<LabSnippet lab="quality-golden-path" path="playwright.config.ts" lines="9-9" lang="ts" />
-
-Vitest runs only files that match this pattern, and the check reads the same pattern. Vitest's own default `allowOnly` (not set here) fails `.only` in CI:
-
-<LabSnippet lab="quality-golden-path" path="vitest.config.ts" lines="6-6" lang="ts" />
-
-The Playwright lint rules cover the browser and smoke tests:
-
-<LabSnippet lab="quality-golden-path" path="eslint.config.js" lines="17-22" lang="js" />
-
-In the demo, nothing makes GitHub wait for the code owner. The ruleset file in the repo is a copy of the team version. The live ruleset has no required review, because one account can't approve its own pull request:
-
-<LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="2-2" />
-
-### What the check misses, tried at the pinned commit
-
-Each change below was made in a clone of the lab at the pinned commit and checked with `BASE_REF=<pinned commit> PR_BODY="No approval line." node scripts/test-guard.mjs`. The baseline is 181 tests and 257 `expect()` calls. The first two rows are controls:
-
-| Change | Guard result |
-|---|---|
-| `it(` changed to `it.skip(` (control) | **Fails**: skipped or focused 0 → 1 |
-| One `it(...)` block in `tests/transfer-limit.test.ts` commented out with `//` (control) | **Fails**: test cases 181 → 180, and the test is named |
-| Four `.toBe(x)` assertions in that file changed to `.toBeDefined()` | Passes |
-| One expected value changed, `toBe(0)` to `toBe(1)` | Passes |
-| One row removed from the `it.each` table in `tests/euros.test.ts` | Passes |
-| `--exclude tests/transfer-limit.test.ts` added to the `test` script in `package.json` | Passes. `package.json` is code-owned, so the change asks for a code owner's review |
-| A test deleted, with an approval line written by the agent: `Test removed: duplicate check, approved by the team` | Passes with a warning (exit code 79) |
-
-Some of these are caught elsewhere. A loosened assertion in code that a PR also changes lowers the mutation score. The rest reach review with every check green, and the review is not enforced in the demo.
-
-**Built at this commit:** the check in the PR checks job and in `npm run gates`, its tests, the `CODEOWNERS` entries for `tests/`, `e2e/`, `smoke/`, the runner configs and `package.json`, the approval line as a record, the `AGENTS.md` rule, the PR template line, Playwright's `forbidOnly`, the Playwright lint rules on `e2e/` and `smoke/`.
-
-**Not built:** a required code owner review on the live demo (see the ruleset above), and a nightly full mutation run. The lab's README lists nightly runs as described in the strategy but not built. The mutation gate mutates only changed source files. So a PR that only loosens an assertion passes this check, never reaches mutation testing, and relies on the review.
-
-<LabSnippet lab="quality-golden-path" path="README.md" lines="128-128" />
-
-**Planned:** nothing for this check in the lab.
-
-## Layers: what each one stops and misses
-
-| Layer | Catches | Misses | In the lab |
-|---|---|---|---|
-| Check against the base branch | Deleted, commented-out and renamed tests, by full title; swaps; fewer assertions; every skip, focus and expected-failure form in Vitest and Playwright; test files the runners no longer load | Loosened or changed assertions; rows removed from an `each` table or a loop; CLI flags in `package.json`; hacks in the code | Built |
-| Runner settings (`forbidOnly`, `allowOnly`, snapshots not written in CI) | `.only` in CI; new snapshots that would pass silently | Skips; snapshots re-recorded on purpose and committed | Built (Playwright `forbidOnly`; Vitest default) |
-| Lint rules on test files, warnings as errors | Skipped, focused and commented-out tests; tests with no assertion | Assertions that are present but weak | Partly: Playwright rules on e2e and smoke, warnings only; nothing on `tests/` |
-| Mutation testing | Loosened assertions and trivial tests, on code it mutates | Changed expected values that still kill mutants; tests-only PRs, when it mutates only changed code | Runs only when source changes; no nightly run |
-| Code owners on test folders, test config and `package.json` | An agent approving its own removal | A reviewer who doesn't read the diff | Built in `CODEOWNERS`; not enforced in the live demo |
-| A person reading the test diff against the requirement | Changed expected values; loosened assertions; mocks that make the test meaningless | Nothing, if done; everything, if skimmed | Review rule in `AGENTS.md`; ruleset copy needs 1 approval, live demo 0 |
-
-Use the check on every pull request. It is cheap, fast and hard to argue with. Don't treat its green tick as "the tests are intact". It means "no test is gone, skipped or checking less". *(Author's reasoning.)*
-
 ## Pitfalls
 
-- **Counting text, not code.** A regex over raw files counts tests inside comments and strings. Blank them out first, or lint with a parser. *(Author's reasoning.)*
-- **Counting files the runner never loads.** Read the runner configs, and fail when a setting can't be read. *(Author's reasoning.)*
-- **Netting totals.** "The same number as before" hides a swap. Report which tests disappeared by name, not only the totals. *(Author's reasoning.)*
-- **Guarding the test files but not the test config.** `include`, `exclude`, snapshot settings and thresholds remove tests just as well. Give them the same owner as the tests. Flags in the scripts that run the tests do too.
 - **An approval anyone can type.** Tie the approval to a GitHub review by a code owner, not to a sentence in the description, and make the ruleset require it.
-- **Lint warnings nobody reads.** `no-skipped-test` as a warning is a comment, not a gate.
-- **Mutation testing that skips test-only PRs.** A loosened assertion is exactly what mutation testing is for. Run it when tests change too, or nightly on the whole suite.
 - **Blaming the agent.** It does what the score rewards. Change what is scored, and who can change the tests. *(Author's reasoning.)*
 
 ## Remember
@@ -298,15 +137,8 @@ All fetched and checked on 2026-12-11.
 | 7 | Vitest docs: [Test API](https://vitest.dev/api/test), [allowOnly](https://vitest.dev/config/allowonly), [include](https://vitest.dev/config/include), [exclude](https://vitest.dev/config/exclude), [Snapshot](https://vitest.dev/guide/snapshot) | Skip, `skipIf`, `only`, `todo`, `fails`, `context.skip()`; `.only` fails in CI by default; file globs; no snapshot writes in CI |
 | 8 | Jest docs: [Globals](https://jestjs.io/docs/api), [CLI](https://jestjs.io/docs/cli), [Snapshot testing](https://jestjs.io/docs/snapshot-testing) | `xit`, `fit`, `test.failing`; `-u`; no snapshot writes in CI |
 | 9 | Playwright docs: [Annotations](https://playwright.dev/docs/test-annotations), [Test](https://playwright.dev/docs/api/class-test), [TestConfig](https://playwright.dev/docs/api/class-testconfig), [Snapshots](https://playwright.dev/docs/test-snapshots) | `test.skip`, `test.fixme`, `test.fail`, `test.describe.skip`; `forbidOnly`; `maxDiffPixels` |
-| 10 | eslint-plugin-jest: [no-disabled-tests](https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-disabled-tests.md), [no-focused-tests](https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-focused-tests.md), [no-commented-out-tests](https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-commented-out-tests.md), [expect-expect](https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/expect-expect.md) | Lint rules for skipped, focused, commented-out and assertion-free tests |
-| 11 | [Vitest ESLint plugin](https://github.com/vitest-dev/eslint-plugin-vitest) | The same four rules |
-| 12 | eslint-plugin-playwright: [rules](https://github.com/mskelton/eslint-plugin-playwright/tree/main/docs/rules), [no-skipped-test](https://github.com/mskelton/eslint-plugin-playwright/blob/main/docs/rules/no-skipped-test.md) | `no-skipped-test` (including `test.describe.skip`), `no-focused-test`, `expect-expect` |
-| 13 | [eslint-plugin-playwright v2.12.2: src/plugin.ts](https://github.com/mskelton/eslint-plugin-playwright/blob/v2.12.2/src/plugin.ts) | Ships `no-commented-out-tests`; recommended levels: `no-focused-test` error, `no-skipped-test` and `expect-expect` warn |
-| 14 | [GitHub Docs: Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Required approvals, code owner review, approval of the most recent push |
-| 15 | [GitHub Docs: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | Code owners are requested automatically |
-| 16 | [ESLint docs: Command Line Interface](https://eslint.org/docs/latest/use/command-line-interface) | Success on warnings only, unless `--max-warnings` sets a limit |
-
-The lab examples are synthetic: [quality-golden-path](https://github.com/ksycz/quality-golden-path) (PRs 28 and 41).
+| 10 | [GitHub Docs: Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Required approvals, code owner review, approval of the most recent push |
+| 11 | [GitHub Docs: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | Code owners are requested automatically |
 
 Related pages: [Mutation testing](/guides/mutation-testing), [Pull request size](/guides/pull-request-size), [New packages](/guides/new-packages), [AGENTS.md vs hooks](/guides/agents-md-vs-hooks), [Quality gate in GitHub Actions](/guides/quality-gate-github-actions), [Definition of tested](/guides/definition-of-tested), [Tests from requirements](/guides/tests-from-requirements), [Regression testing](/test-types/regression).
 
