@@ -1,0 +1,179 @@
+---
+title: API testing
+description: What an API test checks, where it sits between unit and browser tests, positive, negative and authorisation cases from the OWASP API Security Top 10, how it relates to contract testing, and what goes wrong when agents write API tests.
+section: foundations
+order: 6.8
+format: concept
+pair: write-api-tests
+gateJobs: []
+tldr: An API test calls the running service over HTTP and checks what comes back, the status, the body and its schema, the headers and the errors, including who may see what. It sits below the UI and above unit tests, so it is faster and steadier than a browser test. Contract tests check the agreement between services; API tests check the provider's own behaviour. Agents tend to write API tests that only check for a 200, copy today's response as the expected value and skip the negative and authorisation cases. Write the cases from the requirement instead.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [API testing, Playwright, OpenAPI, OWASP, contract testing]
+labs:
+  - lab: quality-golden-path
+    label: tests/transfer-api.test.ts · status codes and 400 errors for the transfer API
+    path: tests/transfer-api.test.ts
+  - lab: quality-golden-path
+    label: smoke/transfer-api.smoke.ts · API smoke tests against the real server
+    path: smoke/transfer-api.smoke.ts
+  - lab: playwright-test-ai-inspector
+    label: tests/api/products-api.spec.ts · the @api tests for the catalogue API
+    path: tests/api/products-api.spec.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Why it matters
+
+Most rules in a modern app live behind an API (application programming interface): the web page, the mobile app and other services all call the same endpoints. If the transfer limit is wrong in the API, it is wrong everywhere.
+
+You can test those rules through the browser, but that is slow and fragile. Ham Vocke's *Practical Test Pyramid* says end-to-end tests "are notoriously flaky" [3]. You can test them with unit tests, but a unit test doesn't see the routing, the parsing, the status code or the auth check. An API test sends a real request to the running service and checks the real answer. It catches the bugs that live between the code and the user.
+
+It also catches the bugs attackers look for first. The OWASP API Security Top 10 (2023) puts **broken object level authorisation** at number one [8]: one user can read another user's data by changing an ID in the request. No unit test and no happy-path browser test will find that.
+
+## How it works
+
+### What an API test checks
+
+An API test sends one request and checks the answer. A good one checks more than "it worked":
+
+- **Status code.** The exact code the requirement asks for: `201` for a created resource, `400` for bad input, `404` for a missing one. RFC 9110 (the HTTP standard) defines them. For example, `400` means the server will not process the request "due to something that is perceived to be a client error" [4].
+- **Response body.** The values that matter for the rule, such as `status: "rejected"` and the reason.
+- **Schema.** The shape of the body: which fields exist, their types, which are required. Check it against the API's OpenAPI file (see below).
+- **Headers.** `Content-Type`, `Location` after a create, `Allow` after a `405`, cache and security headers.
+- **Error responses.** A clear error in a stable format, not a stack trace or an HTML page. RFC 9457 defines a standard "problem detail" for errors in HTTP APIs [5].
+- **Authentication and authorisation.** Authentication asks "who are you?". Authorisation asks "may you do this?". Test both. No valid token should give `401`, and a valid token for the wrong user `403` [4]. Some APIs answer `404` instead, so they don't reveal that the object exists.
+- **Input validation.** Missing fields, wrong types, values just inside and just outside each limit.
+- **Idempotency.** A method is idempotent when sending the same request twice has the same effect as sending it once. RFC 9110 lists `PUT`, `DELETE` and the safe methods as idempotent [4]. `POST` is not, so a payment API often takes an idempotency key. Test that a repeat doesn't pay twice.
+- **Pagination.** The first page, the last page, an empty page, a page size over the maximum, and no item lost or repeated between pages.
+- **Business rule boundaries.** The same boundary values you would use in a unit test, sent through the API: exactly at the limit, one cent over.
+
+### Where API tests sit
+
+API tests sit below the UI and above unit tests. In the test pyramid, Vocke's advice is to write "lots of small and fast unit tests", some coarser tests, and "very few high-level tests" [3]. API tests are in the middle layer.
+
+They are faster and steadier than browser tests because there is no browser, no page to render and no waiting for elements. Playwright's docs describe the API client as a way to send requests "without loading a page" [1]. A few hundred API tests can run in the time of a few dozen browser tests.
+
+In the gate, they usually run after the unit tests, against a service started in CI. Run them on every pull request. A short set can also run after each deploy as a [smoke test](/guides/smoke-tests).
+
+### Positive, negative and security cases
+
+Write three kinds of case for each endpoint:
+
+1. **Positive.** A valid request gets the right answer.
+2. **Negative.** A bad request gets the right error. Missing fields, wrong types, values over the limit, unknown IDs, the wrong method.
+3. **Security.** Use the OWASP API Security Top 10 (2023) [8] as a checklist. Three items are easy to test with plain API tests:
+   - **API1, broken object level authorisation (BOLA).** Log in as user A, request user B's object by its ID, and expect a refusal. OWASP says these checks belong "in every function that accesses a data source using an ID from the user" [8], and advises: "Write tests to evaluate the vulnerability of the authorization mechanism" [9].
+   - **API3, broken object property level authorisation.** Check that the response leaves out fields the user shouldn't see, and that the API ignores fields the user shouldn't set, such as `role: "admin"` in a sign-up body [8].
+   - **API5, broken function level authorisation.** Call an admin endpoint as a normal user and expect a refusal. OWASP says access should be denied "by default" [10].
+
+Keep it practical. You don't need a security scanner to start. Two users and a table of "who may call what" cover most of it.
+
+### Tools
+
+**Playwright** has an API client built in. The `request` fixture gives each test an `APIRequestContext` that you can use to "trigger API endpoints, configure micro-services, prepare environment or the service to your e2e test" [2]. It picks up `baseURL` and `extraHTTPHeaders` from the config [1], so a token can be set once. The same client can set up data for a browser test and check the server state after it [1].
+
+**Schema validation** checks the body against the API's OpenAPI file. OpenAPI is "a standard, programming language-agnostic interface description for HTTP APIs" [6]. In OpenAPI 3.1, the Schema Object is "a superset of the JSON Schema Specification Draft 2020-12" [6], so a JSON Schema validator such as **Ajv** can check a response against it [7]. One schema check per endpoint replaces dozens of "this field exists" lines.
+
+**Other tools.** In Java, **REST Assured** is common. Its site describes it as a way to "Test REST services in Java the way you would describe them" [13].
+
+### Test data and environments
+
+Playwright's best practices say each test "should be completely isolated from another test and should run independently" [12]. For API tests that means:
+
+- **Don't depend on order.** A test that needs an order creates it. It never relies on the test above it.
+- **Create and clean up your own data.** Use unique IDs per test, set them up through the API in a `beforeAll` or a fixture, and delete them afterwards. Playwright's own example creates a repository in `beforeAll` and deletes it in `afterAll` [1].
+- **Never point write tests at production.** Use a test environment, a local server or seeded data. Read-only checks after a deploy are the exception.
+
+### API tests and contract tests
+
+The two are often confused, because both send HTTP requests and both look at responses. They answer different questions.
+
+| | Contract test | API test |
+|---|---|---|
+| **What it checks** | The agreement between a consumer and a provider: the requests one sends and the answers the other gives | The provider's behaviour: business rules, errors, auth, validation |
+| **How it runs** | Each side alone. The consumer runs against a mock, the provider replays the recorded requests | Calls the running provider over HTTP |
+| **Who owns it** | Both sides. The consumer writes it, the provider must keep it green | The provider team |
+| **When it runs** | Every pull request on either side, and `can-i-deploy` before a release | Every pull request on the provider, against a service started in CI |
+| **What it misses** | Business logic. Pact says functional testing "is what the provider's own tests should do" [11] | Which consumers use which fields. It can't tell the provider that removing a field breaks checkout |
+
+**Schema validation sits between them.** An API test that checks responses against the OpenAPI file proves the provider matches its published schema. A schema diff, such as oasdiff, proves the schema didn't break. Neither says which consumer reads which field.
+
+**They work together.** API tests prove the provider does the right thing. Contract tests prove it still does what each consumer needs. A contract test with exact business values in it is an API test in the wrong place, and it breaks for the wrong reasons. See [Contract testing](/guides/contract-testing).
+
+**Which to start with:**
+
+- **One service, or a front end and its own back end in one repository:** API tests, with schema validation. There is no second consumer to agree a contract with.
+- **A public API:** API tests, plus a schema diff on the OpenAPI file. You can't collect contracts from consumers you don't know [11].
+- **Several services your organisation owns on both sides:** API tests in each provider first, then contract tests between the services that change most often.
+
+### In the lab
+
+The golden path tests its transfer API in two places. `tests/transfer-api.test.ts` calls the request handler in the unit test run, without a network. It has more negative cases than positive ones, one row per broken input:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="42-54" />
+
+Its smoke tests then send real HTTP requests to the started server with Playwright's `request` fixture, including the boundary at one cent over the limit:
+
+<LabSnippet lab="quality-golden-path" path="smoke/transfer-api.smoke.ts" lines="18-22" />
+
+The inspector lab runs seven `@api` tests against its catalogue API with `npm run test:api`. One checks that an unknown API path answers with a JSON error, not the single-page app's HTML:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="tests/api/products-api.spec.ts" lines="94-105" />
+
+Neither lab has authentication on its API, so there are no authorisation cases to show.
+
+## What changes with AI
+
+Agents write API tests fast, and they make the same mistakes again and again:
+
+- **Only checking for a 200.** `expect(response.ok()).toBeTruthy()` and nothing else. The test passes when the API returns the wrong amount, the wrong user's data or an empty list.
+- **Asserting today's response.** The agent calls the endpoint, copies what comes back into `toEqual`, and calls it the expected value. If the API is wrong today, the test now protects the bug.
+- **Skipping negative and auth cases.** Ask for "tests for this endpoint" and you get the happy path. The `400`s, the `401`s and the "user A reads user B's order" case are missing, and those are the ones attackers try.
+- **"Fixing" the test when the API changes shape.** A field is renamed, the test goes red, and the agent updates the test to match. That may be right, or it may be a breaking change that every client will feel. The agent can't tell which.
+
+The fix is the same as for any test an agent writes: the expected values come from the requirement, not from the code. See [Tests from requirements](/guides/tests-from-requirements). Give the agent the rule, the limits, the roles and the error codes, and ask for a test per case. Then review that every endpoint has negative cases and at least one "wrong user" case. A red API test after a shape change goes to a person, who decides whether it is a bug or a planned change. If it is planned, the contract or schema check should agree.
+
+## Pitfalls
+
+- **Status only.** A `200` with the wrong body is still a bug. Check the values that matter and the schema.
+- **Exact copies of whole responses.** They break on every harmless change, such as a new field or a new timestamp. Check the fields the rule is about, and the schema for the rest.
+- **Tests that share data.** One test creates an order and the next one reads it. Run them in parallel or in another order and they fail.
+- **One user only.** Without a second user you can't test BOLA.
+- **Testing through the UI what the API can test.** Keep browser tests for journeys, and move rules and errors down to the API.
+- **Using contract tests for business rules.** "A transfer over the limit is rejected" is an API or unit test, not a contract.
+- **No schema at all.** Dozens of "field exists" lines are slower to read and easier to miss than one schema check.
+
+## Remember
+
+- An API test calls the running service and checks status, body, schema, headers and errors, including who may see what.
+- It sits below the UI and above unit tests. It is faster and steadier than a browser test.
+- For each endpoint, write positive, negative and authorisation cases. Start with BOLA from the OWASP API Security Top 10.
+- API tests check the provider's behaviour. Contract tests check the agreement with each consumer. Schema validation sits between them.
+- Create your own data in each test, and clean it up.
+- Expected values come from the requirement, not from today's response.
+
+The [how-to](/guides/write-api-tests) has the steps, with Playwright examples.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Playwright: API testing](https://playwright.dev/docs/api-testing) | Requests without loading a page; `baseURL` and `extraHTTPHeaders`; set-up and clean-up in `beforeAll` and `afterAll` |
+| 2 | [Playwright: APIRequestContext](https://playwright.dev/docs/api/class-apirequestcontext) | What the API client is for |
+| 3 | [Ham Vocke: The Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html) | The pyramid; end-to-end tests are flaky |
+| 4 | [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) | Status codes 400, 401 and 403; idempotent methods |
+| 5 | [RFC 9457: Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457) | A standard format for errors |
+| 6 | [OpenAPI Specification 3.1.0](https://spec.openapis.org/oas/v3.1.0.html) | What OpenAPI is; Schema Object and JSON Schema |
+| 7 | [Ajv JSON schema validator](https://ajv.js.org/) | Validating JSON against JSON Schema 2020-12 |
+| 8 | [OWASP API Security Top 10 (2023)](https://owasp.org/API-Security/editions/2023/en/0x11-t10/) | The list; BOLA, property level and function level authorisation |
+| 9 | [OWASP API1:2023 Broken Object Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) | Write tests for the authorisation mechanism |
+| 10 | [OWASP API5:2023 Broken Function Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/) | Deny by default |
+| 11 | [Pact docs: What is Pact good for?](https://docs.pact.io/getting_started/what_is_pact_good_for) | Contract tests don't test the provider's functionality; not for public APIs |
+| 12 | [Playwright: Best practices](https://playwright.dev/docs/best-practices) | Test isolation |
+| 13 | [REST Assured](https://rest-assured.io/) | A common Java tool |
+
+Related pages: [API tests](/test-types/api), [Contract testing](/guides/contract-testing), [Smoke tests](/guides/smoke-tests), [Tests from requirements](/guides/tests-from-requirements).
