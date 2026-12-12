@@ -112,11 +112,11 @@ The tests and the configs that decide which tests run are in `CODEOWNERS`, so a 
 
 The step in CI, in the PR checks job. Exit code 79 is a warning and the job still passes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="90-97" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="91-98" />
 
 The workflow re-runs when the PR description is edited, so adding the line clears the failure:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="13-17" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="14-18" />
 
 The check has its own tests, run against a throwaway git repo. One table covers the skip, focus and expected-failure forms:
 
@@ -191,7 +191,7 @@ Some of these are caught elsewhere. A loosened assertion in code that a PR also 
 
 **Not built:** a required code owner review on the live demo (see the ruleset above), and a nightly full mutation run. The lab's README lists nightly runs as described in the strategy but not built. The mutation gate mutates only changed source files. So a PR that only loosens an assertion passes this check, never reaches mutation testing, and relies on the review.
 
-<LabSnippet lab="quality-golden-path" path="README.md" lines="128-128" />
+<LabSnippet lab="quality-golden-path" path="README.md" lines="129-129" />
 
 **Planned:** nothing for this check in the lab.
 

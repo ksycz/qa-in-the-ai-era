@@ -16,10 +16,10 @@ test.describe('set up a new packages check guide', () => {
   });
 
   test('shows the existence check from the golden path at a pinned commit', async ({ page }) => {
-    const check = page.locator('.snippet', { hasText: "execFileSync('npm', ['view', name, 'name']" });
+    const check = page.locator('.snippet', { hasText: "execFileSync('npm', ['view', name, 'name', '--json']" });
     await expect(check).toContainText('does not exist on npm');
     await expect(check.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/new-dependency\.mjs#L47-L59$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/new-dependency\.mjs#L67-L83$/,
     );
   });
 
@@ -32,6 +32,6 @@ test.describe('set up a new packages check guide', () => {
 
   test('every source links out', async ({ page }) => {
     const sources = page.locator('h2:has-text("Sources") ~ table a');
-    await expect(sources).toHaveCount(19);
+    await expect(sources).toHaveCount(20);
   });
 });

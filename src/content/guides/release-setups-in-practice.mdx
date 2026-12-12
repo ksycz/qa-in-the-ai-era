@@ -85,9 +85,9 @@ What this means for a user of the Action: the README shows the SHA-pinned form f
 
 `quality-golden-path` works trunk-based. `AGENTS.md` says to work on a branch, and that `main` accepts changes only through a pull request. The quality workflow runs on every pull request and again on every push to `main`, and a new push cancels the old run:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="13-19" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="14-20" />
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="30-33" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="31-34" />
 
 Only one check is required on `main`, the final `gate` job, so a single name covers every stage that applies. The ruleset on `main` also requires a pull request to be up to date with `main` before it merges (strict status checks). The repo keeps a reviewable copy of it, and the live ruleset has the same setting:
 
@@ -139,7 +139,7 @@ In `ai-provenance-action`: Built at the pinned commit: the release workflow, the
 
 In `quality-golden-path`: Built at the pinned commit: the gate and the protected `main`. Only described, not built: canary releases and production checks on a schedule (README.md line 128, ROADMAP.md line 70).
 
-<LabSnippet lab="quality-golden-path" path="README.md" lines="126-128" />
+<LabSnippet lab="quality-golden-path" path="README.md" lines="127-129" />
 
 ## Pitfalls
 

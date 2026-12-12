@@ -1,6 +1,6 @@
 - id: quality-golden-path
   repo: https://github.com/ksycz/quality-golden-path
-  commit: 3143ecd8fb322b434e8a7eddb1641132c13141de
+  commit: 5fe241633ae36b3a5223bee1153a65d341a607be
   description: "Demo: quality standards for teams where coding agents write the code. Tests from the requirement, a mutation-testing gate in CI, and a quality dashboard. Synthetic payment service, made-up data."
 - id: playwright-ai-qa-workflow
   repo: https://github.com/ksycz/playwright-ai-qa-workflow
@@ -8,7 +8,7 @@
   description: "AI-assisted QA workflow with Playwright: requirements, a human-written test strategy, AI-planned and generated tests, planted bugs, healing and a requirements-to-tests traceability report. Every AI step is reviewed and logged."
 - id: playwright-test-ai-inspector
   repo: https://github.com/ksycz/playwright-test-ai-inspector
-  commit: 0f21271696b84df189399952d6b037ea3c7f72fa
+  commit: 34b3c7a644d1728b566e6892d085b3955758108a
   description: "Playwright + TypeScript test framework for a demo shop, with offline AI tools for failure analysis, flaky-test detection, failure trends and PR summaries. Parallel CI matrix, page objects, visual tests."
 - id: qa-agent-mini
   repo: https://github.com/ksycz/qa-agent-mini
