@@ -1,0 +1,153 @@
+---
+title: Write end-to-end tests
+description: Pick a few journeys by risk, write one with Playwright using page objects, getByRole, web-first assertions and API data setup, keep a trace on failure, and run it in CI after smoke with a time limit.
+section: foundations
+order: 9.5
+gateJobs: []
+format: how-to
+pair: end-to-end-tests
+tldr: List your journeys and keep the few with the highest risk. Write each one with user-facing locators and auto-waiting assertions, set up its data through the API, and give it its own user. Keep a trace when it fails. Run the suite in CI as the stage after smoke, with 0 retries and a time limit.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [end-to-end testing, playwright, ci, github actions]
+labs:
+  - lab: quality-golden-path
+    label: playwright.config.ts · an e2e project, 0 retries, a trace on failure
+    path: playwright.config.ts
+  - lab: playwright-test-ai-inspector
+    label: tests/pages/cart-page.ts · a page object with role locators
+    path: tests/pages/cart-page.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+**Who it's for:** QA engineers and developers who own a web app with a CI pipeline and want a small, stable end-to-end suite.
+
+**What you need:** Playwright Test, a way to start the app in CI, an API you can call to create test data, and test accounts that are not real customers.
+
+**Why:** [End-to-end tests](/guides/end-to-end-tests) explains what an end-to-end test checks and why you keep only a few.
+
+## Steps
+
+### 1. Pick the journeys
+
+1. List the journeys a user takes to reach a goal: sign up, sign in, search, pay, cancel.
+2. Score each one for impact and likelihood, as in [Risk-based testing](/guides/risk-based-testing).
+3. Keep the top few. For each, write one line: the user, the goal and the result they must see.
+4. For every rule inside a journey, such as a limit or a price, check that a unit or API test covers it. The end-to-end test checks the journey, not every value. *(Author's reasoning.)*
+
+### 2. Put locators in a page object
+
+A page object holds the locators and actions for one page. Tests call it, so a renamed button is fixed in one place. Use `getByRole`, `getByLabel` and `getByText`, not CSS or XPath [1][2]. The inspector lab's cart page:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="tests/pages/cart-page.ts" lines="20-50" />
+
+A test ID such as `getByTestId('cart-total')` is fine when no role or label fits. It is an explicit contract with the developers [2].
+
+### 3. Set up the data through the API
+
+Create what the journey needs before the page opens. Playwright's `request` fixture can "prepare server side state" [5]. Give each test its own user or record, so tests can run in parallel [1]:
+
+```ts
+import { test, expect } from '@playwright/test';
+
+test('a customer pays for one item', async ({ page, request }) => {
+  // Setup through the API: a new customer with one item in the basket.
+  const res = await request.post('/api/test/customers', { data: { basket: ['desk-lamp'] } });
+  expect(res.ok()).toBeTruthy();
+  const { id } = await res.json();
+
+  // The journey itself goes through the UI.
+  await page.goto(`/basket?customer=${id}`);
+  await page.getByRole('button', { name: 'Pay now' }).click();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText(/^Order ORD-\d+ is paid$/);
+});
+```
+
+The endpoint and names here are examples. Use whatever your app offers for test setup, and never expose it in production. *(Author's reasoning.)*
+
+For a signed-in user, sign in once in a setup project and save the browser state to a file in `playwright/.auth`, then load it in each test [4]. Add that folder to `.gitignore` [4].
+
+### 4. Assert with web-first assertions
+
+Use `await expect(locator).toHaveText(...)`, `toBeVisible()` and `toHaveURL()`. They wait until the condition is met or the timeout ends [3]. Never add `waitForTimeout`.
+
+Assert the result the user cares about, with the exact value from the requirement. Then, where it matters, reload or call the API to check what the server kept. The golden path does this for its double-click test (see [End-to-end tests](/guides/end-to-end-tests)).
+
+### 5. Keep a trace and a screenshot on failure
+
+In `playwright.config.ts`, with 0 retries, use `retain-on-failure` for traces [6]. The golden path's config:
+
+<LabSnippet lab="quality-golden-path" path="playwright.config.ts" lines="8-22" />
+
+Add `screenshot: 'only-on-failure'` if you also want a picture. In CI, upload `test-results/` and `playwright-report/` as artifacts when the job fails, so anyone can open the trace with `npx playwright show-trace`.
+
+### 6. Run it in CI after smoke, with a time limit
+
+Add a job that waits for the smoke job, installs one browser and runs the suite:
+
+```yaml
+  e2e:
+    name: "Stage 3 · End to end"
+    needs: [smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=e2e --global-timeout=600000
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report-and-traces
+          path: |
+            playwright-report/
+            test-results/
+```
+
+Pin actions to a full commit SHA in a real workflow. `timeout-minutes` stops the job, and `--global-timeout` stops Playwright first, with a report. *(Author's reasoning.)*
+
+Keep `retries: 0`. If your team decides on retries in CI, set `failOnFlakyTests: true` as well, so a test that passes only on a retry still fails the run [7]. See [Handle flaky tests](/guides/handle-flaky-tests).
+
+When the stage gets slow, split it with `--shard=1/4` to `--shard=4/4` in a CI matrix [8], and set `fullyParallel: true` once every test is isolated [9].
+
+## Check it works, and its limits
+
+- **Break it on purpose.** Change the expected text in one test, or rename the button in the app. The stage goes red, and the trace shows the step that failed.
+- **Run it twice in parallel.** `npx playwright test --repeat-each=5 --workers=4`. If a test fails only sometimes, it shares data or waits badly. Fix it before you merge. *(Author's reasoning.)*
+- **Check the order.** Stop the app's server in a branch. Smoke should fail, and the end-to-end stage should not start.
+- **Limits.** An end-to-end test proves one path works today. It does not prove the rules at every boundary, and it does not test a third-party service you replaced with a stub. Those need unit, API and [contract tests](/guides/contract-testing).
+
+## Pitfalls
+
+- **Generated journeys kept without review.** An agent or a recorder can add fifty tests in an hour. Each one adds minutes to every pull request.
+- **CSS or XPath selectors copied from the DOM.** They break when the markup changes.
+- **Data set up through the UI.** Slow, and a bug in that screen fails every test.
+- **One shared test user.** Tests change each other's data in parallel.
+- **A healer that edits expected values.** If a test fails because the app is wrong, leave it red and report it. Write that rule into the agent's instructions; see the [regression card](/test-types/regression).
+- **Trace on first retry with 0 retries.** It never records anything.
+
+## Sources
+
+All fetched and checked on 2026-12-12. Quotes are in `docs/drafts/end-to-end-tests.sources.md`.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Playwright docs: Best Practices](https://playwright.dev/docs/best-practices) | Isolated tests; user-facing locators over XPath or CSS |
+| 2 | [Playwright docs: Locators](https://playwright.dev/docs/locators) | `getByRole()` and explicit contracts such as test IDs |
+| 3 | [Playwright docs: Assertions](https://playwright.dev/docs/test-assertions) | Auto-retrying assertions |
+| 4 | [Playwright docs: Authentication](https://playwright.dev/docs/auth) | Saved authenticated state in `playwright/.auth`, in `.gitignore` |
+| 5 | [Playwright docs: API testing](https://playwright.dev/docs/api-testing) | Prepare server-side state through the API |
+| 6 | [Playwright docs: TestOptions, trace](https://playwright.dev/docs/api/class-testoptions) | `retain-on-failure` trace mode |
+| 7 | [Playwright docs: TestConfig, failOnFlakyTests](https://playwright.dev/docs/api/class-testconfig) | Fail the run on flaky tests |
+| 8 | [Playwright docs: Sharding](https://playwright.dev/docs/test-sharding) | `--shard=x/y` |
+| 9 | [Playwright docs: Parallelism](https://playwright.dev/docs/test-parallel) | `fullyParallel` |
+
+<LabLinks labs={frontmatter.labs} />
