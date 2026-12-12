@@ -13,3 +13,10 @@ test('radar entry links to the pages that use it', async ({ page }) => {
   await page.goto('/radar#stryker');
   await expect(page.locator('#stryker').getByRole('link', { name: 'Mutation testing' })).toHaveAttribute('href', '/guides/mutation-testing');
 });
+
+test('radar lists the linters and contract tools', async ({ page }) => {
+  await page.goto('/radar');
+  for (const id of ['oxlint', 'biome', 'ruff', 'knip', 'pact', 'oasdiff']) {
+    await expect(page.locator(`#${id}`)).toBeAttached();
+  }
+});

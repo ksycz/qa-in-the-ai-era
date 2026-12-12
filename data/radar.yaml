@@ -52,3 +52,45 @@
   area: ai-agents
   what: A Model Context Protocol server that lets an AI agent drive a real browser through Playwright, reading the page's accessibility tree.
   why: Useful for letting an agent explore a page or draft a test. The tests it writes still need a person to check them against the requirement.
+- id: oxlint
+  name: oxlint
+  ring: trial
+  area: static-analysis
+  what: A JavaScript and TypeScript linter written in Rust, from the Oxc project, with more than 885 built-in rules.
+  why: Stable since 1.0 in June 2025, and its docs describe running it before ESLint. Type-aware linting is new and JavaScript plugins are still alpha, so try it next to ESLint first.
+  pages: [guides/linters, guides/set-up-linters-for-agent-code]
+- id: biome
+  name: Biome
+  ring: trial
+  area: static-analysis
+  what: One tool that lints and formats JavaScript, TypeScript, JSON, CSS and more, with more than 500 lint rules in v2.5.
+  why: A single fast tool for the cheap stage, and it needs a reason on every suppression. JavaScript plugins are a developer preview in v2.6, so check that the rules you need exist.
+  pages: [guides/linters, guides/set-up-linters-for-agent-code]
+- id: ruff
+  name: Ruff
+  ring: adopt
+  area: static-analysis
+  what: A Python linter and formatter written in Rust, with over 900 built-in rules; it replaces Flake8, isort and Black.
+  why: Used in major open-source projects such as FastAPI and pandas, and it can flag unused noqa comments. Versions are still 0.x, so pin the version.
+  pages: [guides/linters, guides/set-up-linters-for-agent-code]
+- id: knip
+  name: Knip
+  ring: trial
+  area: static-analysis
+  what: Finds unused files, exports and dependencies in JavaScript and TypeScript projects.
+  why: Agents leave old files and exports behind when they rewrite code. Start with a report, tune the config, then fail CI on new findings.
+  pages: [guides/linters, guides/set-up-linters-for-agent-code]
+- id: pact
+  name: Pact
+  ring: adopt
+  area: contract
+  what: A code-first, consumer-driven contract testing tool for HTTP and message integrations.
+  why: The established way to check that a service still gives its consumers what they expect, without running both in one end-to-end test.
+  pages: []
+- id: oasdiff
+  name: oasdiff
+  ring: trial
+  area: contract
+  what: A command-line tool that compares two OpenAPI specs and reports breaking changes.
+  why: A cheap check that stops an agent from breaking a published API in a pull request. It only sees the spec, so the spec must match the code.
+  pages: []
