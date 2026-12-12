@@ -69,6 +69,16 @@ A schema diff is cheap and needs no consumer tests. It is the right check for a 
 
 Many teams use both: a schema diff on the provider for every pull request, and Pact for the services they own on both sides.
 
+### Contract tests and API tests
+
+An API test calls the running provider and checks its behaviour: business rules, errors, validation and who may see what. A contract test checks something else: that the provider still gives each consumer what that consumer reads.
+
+- **A contract test doesn't check business logic.** Pact says functional testing of the provider "is what the provider's own tests should do" [6]. "A refund over the limit is rejected" is an API test or a unit test.
+- **An API test doesn't know the consumers.** It can pass while a renamed field breaks checkout, because nothing in it says checkout reads that field.
+- **Schema validation sits between them.** An API test that checks responses against the OpenAPI file proves the provider matches its schema. A schema diff proves the schema didn't break. Neither names the consumer that depends on a field.
+
+The provider team owns its API tests. Both sides own the contract. Start with API tests in each provider, and add contract tests where services your organisation owns call each other. [API testing](/guides/api-testing) has a side-by-side table.
+
 ### Contract tests in the gate
 
 | Test | What runs | When it runs | What it tells you |
@@ -146,5 +156,5 @@ All fetched and checked on 2026-12-12.
 | 9 | [Pact Broker: Can I Deploy](https://docs.pact.io/pact_broker/can_i_deploy) | `can-i-deploy` and `record-deployment` |
 | 10 | [Pact JS: Provider verification](https://docs.pact.io/implementation_guides/javascript/docs/provider) | Unhandled provider states are ignored with a warning |
 
-Related pages: [No tests removed or skipped](/guides/no-tests-removed), [Shift left and shift right](/guides/shift-left-and-shift-right), [Release strategies](/guides/release-strategies), [Contract tests](/test-types/contract).
+Related pages: [API testing](/guides/api-testing), [No tests removed or skipped](/guides/no-tests-removed), [Shift left and shift right](/guides/shift-left-and-shift-right), [Release strategies](/guides/release-strategies), [Contract tests](/test-types/contract).
 

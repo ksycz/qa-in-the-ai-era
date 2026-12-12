@@ -182,7 +182,7 @@ Pick `403` or `404` with the team and write it in the requirement. Then assert t
 
 ### 7. Validate the body against the OpenAPI schema
 
-In OpenAPI 3.1, schemas are JSON Schema 2020-12 [7], so Ajv can check a response against them [8]. Load the response schema from your OpenAPI file once, then check every response:
+In OpenAPI 3.1, schemas are JSON Schema 2020-12 [7], so Ajv can check a response against them. Draft 2020-12 needs its own Ajv class, `Ajv2020` [8]. Load the response schema from your OpenAPI file once, then check every response:
 
 ```ts
 // tests/api/schema.ts
@@ -270,4 +270,4 @@ All fetched and checked on 2026-12-12.
 | 5 | [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) | What `400` means |
 | 6 | [OWASP API1:2023 Broken Object Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) | Write tests for the authorisation mechanism |
 | 7 | [OpenAPI Specification 3.1.0](https://spec.openapis.org/oas/v3.1.0.html) | Schema Object is a superset of JSON Schema 2020-12 |
-| 8 | [Ajv JSON schema validator](https://ajv.js.org/) | Supports JSON Schema 2020-12 |
+| 8 | [Ajv: JSON Schema](https://ajv.js.org/json-schema.html) | Draft 2020-12 needs its own Ajv class |
