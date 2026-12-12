@@ -79,15 +79,15 @@ This protects the check's code, not the workflow file. On a pull request, GitHub
 
 Every job that needs packages installs exactly the lockfile, without install scripts. The same step is at lines 179-180, 204-205 and 228-229:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="147-149" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="182-184" />
 
 The rule the agent reads, in `AGENTS.md`:
 
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="38-38" />
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="40-40" />
 
 Every direct dependency in `package.json` has an exact version, with no `^` or `~`, and `package-lock.json` is committed. Only the two `overrides` use ranges:
 
-<LabSnippet lab="quality-golden-path" path="package.json" lines="34-50" mark="14-17" />
+<LabSnippet lab="quality-golden-path" path="package.json" lines="35-51" mark="14-17" />
 
 **Built at this commit:** the check above, in its own job that every install waits for and run from the base branch's copy, `npm ci --ignore-scripts` in CI, exact versions and the lockfile, the `AGENTS.md` rule.
 
@@ -101,7 +101,7 @@ Every direct dependency in `package.json` has an exact version, with no `^` or `
 - **Planned:** `ignore-scripts=true` in the repo's `.npmrc`, after a trial, so local installs skip install scripts too. The golden path has no `.npmrc` at this commit.
 - **Planned:** Renovate with a waiting period for new versions, item 2 under "Next" in the roadmap:
 
-<LabSnippet lab="quality-golden-path" path="ROADMAP.md" lines="64-64" />
+<LabSnippet lab="quality-golden-path" path="ROADMAP.md" lines="66-66" />
 
 The guard idea is covered in more depth on the [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) page. In short, it protects the laptop, where the CI check comes too late.
 

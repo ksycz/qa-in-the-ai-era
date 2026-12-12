@@ -93,7 +93,7 @@ In CI that is Stage 2, the `evidence` job, labelled with the tier:
 
 Stage 1 (`fast`) runs `npm run check:risks`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="156-157" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="191-192" />
 
 The script reads each risk, its requirement and its likelihood from `risks.yml`. It fails unless a `describe` title in the unit tests names both IDs, and it fails a risk whose likelihood is not low, medium or high:
 
@@ -143,7 +143,7 @@ Its Definition of Tested is the Tier 1 bar in words:
 
 `AGENTS.md` says the quality configuration, `risks.yml` and `quality.yml` included, belongs to the QA Guild, and may change only when the task is about it and the PR says so:
 
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="37-37" />
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="39-39" />
 
 `CODEOWNERS` gives those files to the Guild:
 

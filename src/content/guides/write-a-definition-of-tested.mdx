@@ -146,7 +146,7 @@ The check sees that the answers are there. Whether they are true is for the revi
 
 All stages feed one job, `gate · can this PR merge?`, which is the only required check on `main`. One name covers every item the gate can check.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="251-257" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="292-298" />
 
 For how to build a gate like this, see [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions).
 
@@ -160,7 +160,7 @@ Note how it treats coverage: the report is read for lines that didn't run, and e
 
 The report fails CI on a new gap, on a known gap that is now covered, and on a test title with an unknown ID:
 
-<LabSnippet lab="playwright-ai-qa-workflow" path="scripts/traceability.ts" lines="143-147" />
+<LabSnippet lab="playwright-ai-qa-workflow" path="scripts/traceability.ts" lines="196-200" />
 
 ## Check it works, and its limits
 
