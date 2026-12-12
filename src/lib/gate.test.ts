@@ -144,6 +144,12 @@ describe('layoutPipeline', () => {
     expect(layoutPipeline(parseGateStages(yml)).find((c) => c.job === 'side')?.note).toBe('after Stage 1, at the same time as Stages 2 and 3');
   });
 
+  it('shows the same title once the lab drops the "Beside Stages 2–3" prefix (quality-golden-path#55)', () => {
+    const renamed = workflow.replace('Beside Stages 2–3 · Evidence ·', 'Evidence ·');
+    expect(renamed).not.toBe(workflow);
+    expect(layoutPipeline(parseGateStages(renamed)).find((c) => c.job === 'evidence')).toMatchObject({ title: 'Evidence', side: true, note: 'after Stage 1, at the same time as Stages 2 and 3' });
+  });
+
   it('fails the build on a needs cycle', () => {
     const yml = 'jobs:\n  a:\n    name: "Stage 1 · A · x"\n    needs: [b]\n  b:\n    name: "Stage 2 · B · y"\n    needs: [a]\n';
     expect(() => layoutPipeline(parseGateStages(yml))).toThrow(/cycle.*a.*b/);

@@ -1,0 +1,73 @@
+---
+import { layoutPipeline, type GateStage } from '../../lib/gate';
+
+type Link = { title: string; href: string };
+interface Props {
+  stages: GateStage[];
+  /** Gate pages that explain each stage, by job id. */
+  guides?: Record<string, Link[]>;
+  /** Test types that run in each stage, by job id. */
+  types?: Record<string, Link[]>;
+  /** Test types that belong in a stage but the lab doesn't run there yet. */
+  fits?: Record<string, Link[]>;
+}
+const { stages, guides = {}, types = {}, fits = {} } = Astro.props;
+const cards = layoutPipeline(stages);
+const columns = Math.max(...cards.map((c) => c.column + c.span));
+---
+<ol class="pipeline" aria-label="Quality gate stages" style={`--cols: ${columns}`}>
+  {cards.map((c) => (
+    <li
+      class:list={{ side: c.side, final: c.final, first: c.column === 0 }}
+      style={`grid-column: ${c.column + 1} / span ${c.span}; grid-row: ${c.row + 1}`}
+    >
+      <p class="when">{c.note}</p>
+      <div class="card">
+      <h3>{c.title}</h3>
+      {c.checks.length > 0 && <ul class="checks" aria-label="Checks">{c.checks.map((x) => <li>{x}</li>)}</ul>}
+      {guides[c.job]?.length ? (
+        <ul class="guides" aria-label="Guides for this stage">{guides[c.job].map((g) => <li><a href={g.href}>{g.title}</a></li>)}</ul>
+      ) : null}
+      {types[c.job]?.length || fits[c.job]?.length ? (
+        <div class="tests">
+          <p class="label" aria-hidden="true">Tests here</p>
+          {types[c.job]?.length ? <ul aria-label="Runs in this stage">{types[c.job].map((t) => <li><a href={t.href}>{t.title}</a></li>)}</ul> : null}
+          {fits[c.job]?.length ? <ul class="fits" aria-label="Fits here, not in the lab yet">{fits[c.job].map((t) => <li><a href={t.href}>{t.title}</a>, fits here</li>)}</ul> : null}
+        </div>
+      ) : null}
+      </div>
+      {!c.final && <span class="arrow" aria-hidden="true">→</span>}
+    </li>
+  ))}
+</ol>
+<style>
+  .pipeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: 26px; row-gap: 10px; align-items: start; }
+  .pipeline > li { position: relative; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 0.82rem; min-width: 0; overflow-wrap: anywhere; }
+  .pipeline > li.side { border-style: dashed; }
+  /* The note reads first in the DOM, so on a phone it sits above its card; on a wide screen it goes under the title. */
+  .card { display: contents; }
+  .pipeline > li.final { background: var(--bg); border-color: var(--muted); align-self: center; }
+  .final h3 { color: var(--pass); }
+  h3 { order: -1; font: 700 0.8rem var(--font-mono); margin: 0; color: var(--txt); }
+  .when { margin: 2px 0 6px; font: 600 0.7rem var(--font-mono); color: var(--muted); }
+  ul { margin: 0; padding-left: 1.1em; line-height: 1.45; }
+  .checks { color: var(--muted); }
+  li li::marker { color: var(--line); }
+  .guides, .tests { margin-top: 6px; }
+  .label { margin: 0; font: 600 0.68rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .fits { color: var(--muted); font-style: italic; }
+  .fits a { color: var(--muted); }
+  .arrow { position: absolute; right: -21px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.9rem; line-height: 1; }
+  @media (max-width: 860px) {
+    .pipeline { display: flex; flex-direction: column; align-items: stretch; row-gap: 10px; }
+    .pipeline > li { grid-column: auto !important; grid-row: auto !important; background: none; border: 0; padding: 0; }
+    .pipeline > li.final { background: none; align-self: stretch; }
+    .card { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+    .side .card { border-style: dashed; }
+    .final .card { background: var(--bg); border-color: var(--muted); }
+    .arrow { display: none; }
+    /* Between cards, the note reads as the step down: "↓ after Stage 1". */
+    .when { margin: 0 0 6px 2px; }
+    .pipeline > li:not(.first) .when::before { content: '↓ ' / ''; }
+  }
+</style>
