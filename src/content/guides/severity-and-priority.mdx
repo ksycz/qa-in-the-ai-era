@@ -17,8 +17,11 @@ labs:
   - lab: playwright-ai-qa-workflow
     label: docs/test-strategy.md · risks ranked by cost, then by likelihood
     path: docs/test-strategy.md
+  - lab: playwright-ai-qa-workflow
+    label: docs/bug-triage.md · S1 to S4, P1 to P4, and who sets each
+    path: docs/bug-triage.md
   - lab: quality-golden-path
-    label: risks.yml · the service tier and its risks
+    label: risks.yml · the risks, each with a likelihood
     path: risks.yml
 status: draft
 ---
@@ -88,7 +91,7 @@ A **quality gate** is a set of checks that a change must pass before it can move
 
 ## What changes with AI
 
-- **Agents file bug reports.** A coding or testing agent can write a clear report with steps, expected and actual results, and a severity. In the owner's lab, a planted bug was reported this way, with a severity of High and the six failing tests ([issue #25](https://github.com/ksycz/playwright-ai-qa-workflow/issues/25)). Treat an agent's severity as a proposal. A person confirms it at triage. *(Author's reasoning.)*
+- **Agents file bug reports.** A coding or testing agent can write a clear report with steps, expected and actual results, and a severity. In the owner's lab, a planted bug was reported this way, with a severity of High and the six failing tests ([issue #25](https://github.com/ksycz/playwright-ai-qa-workflow/issues/25)). Treat an agent's severity as a proposal. A person confirms it at triage. *(Author's reasoning.)* The same lab now writes this down in `docs/bug-triage.md`: an agent's severity is only a proposal, and the repo owner sets priority.
 - **Agents should not set priority.** Priority is a decision about the team's time and the business. Write it down: the agent proposes severity, a person sets priority. *(Author's reasoning, based on who sets priority in [5].)*
 - **Volume goes up.** An agent that runs tests all night can file many reports. Without a shared scale and duplicate checks, triage drowns. *(Author's reasoning.)*
 - **Agents fix bugs too.** If an agent picks up work by priority, the priority field now steers the agent. A wrong P1 sends it to the wrong place first. *(Author's reasoning.)*

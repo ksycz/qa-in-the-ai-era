@@ -12,7 +12,7 @@ reviewed: 2026-12-12
 tags: [flaky tests, retries, Playwright, quality gates, CI]
 labs:
   - lab: playwright-test-ai-inspector
-    label: playwright.config.ts · no retries locally, two in CI
+    label: playwright.config.ts · two retries in CI, and a flaky result fails the run
     path: playwright.config.ts
   - lab: playwright-test-ai-inspector
     label: eslint.config.mjs · no fixed waitForTimeout
@@ -101,9 +101,9 @@ If you can't fix it today, quarantine it. Google's approach takes a too-flaky te
 
 The [playwright-test-ai-inspector](https://github.com/ksycz/playwright-test-ai-inspector) lab shows several of these steps:
 
-- `playwright.config.ts` sets `retries: process.env.CI ? 2 : 0` and records a trace on the first retry. At this commit it doesn't set `failOnFlakyTests`, so a test that passes on a retry still passes the job. That is the setup step 2 advises against, and the [quality-golden-path](https://github.com/ksycz/quality-golden-path) lab takes the other route, with `retries: 0`.
+- `playwright.config.ts` sets `retries: process.env.CI ? 2 : 0` and records a trace on the first retry. It also sets `failOnFlakyTests: !!process.env.CI`, so a test that passes only on a retry fails the CI run. That is the setup step 2 advises: the retries tell a flaky test from a broken one, and the flake still can't merge green. The [quality-golden-path](https://github.com/ksycz/quality-golden-path) lab takes the other route, with `retries: 0`.
 - `eslint.config.mjs` turns `playwright/no-wait-for-timeout` into an error, and CI runs the lint on every pull request.
-- A checkout test failed now and then. The fix changed the app so it navigates before it clears the cart, and changed `placeOrder` in `tests/pages/checkout-page.ts` to wait for the confirmation URL. No sleep and no retry.
+- A checkout test failed now and then. The fix changed the app so it navigates before it clears the cart, and changed `placeOrder` in `tests/pages/checkout-page.ts` to wait for the confirmation URL. It waits by default. A test that expects the order not to go through, such as a validation error, passes `waitForConfirmation: false`. No sleep and no retry.
 - `npm run analyze:flaky` reads Playwright's JSON report and separates flaky tests (failed, then passed on a retry) from hard failures.
 
 ## Check it works, and its limits
