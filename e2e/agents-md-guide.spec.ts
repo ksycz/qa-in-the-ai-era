@@ -5,23 +5,19 @@ test.describe('AGENTS.md vs hooks guide', () => {
     await page.goto('/guides/agents-md-vs-hooks');
   });
 
-  test('follows the guide skeleton', async ({ page }) => {
-    await expect(page.locator('article h2')).toContainText([
-      'Why it matters', 'How it works', 'What changes with AI', 'Code', 'When to use which', 'In the cloud / at scale', 'Remember', 'Sources',
+  test('follows the concept skeleton', async ({ page }) => {
+    await expect(page.locator('article h2')).toHaveText([
+      'Why it matters', 'How it works', 'What changes with AI', 'When to use which',
+      'Remember', 'Sources', 'See it in the lab',
     ]);
   });
 
-  test('shows the guard hook from the golden path at a pinned commit', async ({ page }) => {
-    const guard = page.locator('.snippet', { hasText: 'export function hookAnswer' });
-    await expect(guard).toContainText('exitCode: 2');
-    await expect(guard.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.claude\/hooks\/command-guard\.ts#L226-L238$/,
-    );
+  test('links to the how-to for the setup', async ({ page }) => {
+    await expect(page.locator('article a[href="/guides/set-up-agents-md-and-hooks"]').first()).toBeVisible();
   });
 
-  test('highlights the lines the lab added to the healer agent', async ({ page }) => {
-    const healer = page.locator('.snippet', { hasText: 'Follow docs/conventions.md and CLAUDE.md' });
-    await expect(healer.locator('.ec-line.mark').first()).toContainText('Follow docs/conventions.md and CLAUDE.md');
+  test('instruction files are advice, not enforcement', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('enforced configuration');
   });
 
   test('the decision table says which guards are only planned', async ({ page }) => {
