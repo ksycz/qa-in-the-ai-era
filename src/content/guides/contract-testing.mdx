@@ -10,13 +10,9 @@ tldr: A contract test checks the agreement between the service that calls an API
 author: Katarzyna Vaňous
 reviewed: 2026-12-12
 tags: [contract testing, Pact, OpenAPI, consumer-driven contracts, quality gates]
-labs:
-  - lab: quality-golden-path
-    label: ROADMAP.md · contract tests not built yet, they need a second service
-    path: ROADMAP.md
+labs: []
 status: draft
 ---
-import LabLinks from '../../components/LabLinks.astro';
 
 ## Why it matters
 
@@ -131,7 +127,7 @@ Agents also help. They can write the first consumer test from a real client, or 
 
 The [how-to](/guides/set-up-contract-tests) has a Pact example in TypeScript and an OpenAPI breaking-change check in CI.
 
-The golden path lab has no contract tests yet. Its roadmap says why: it has one service, and a contract test needs a second service to agree a contract with.
+The golden path lab has no contract tests yet. Its [roadmap](https://github.com/ksycz/quality-golden-path/blob/076aeb4c8312cdb9a77cb32f926ee0dd0aa09b0c/ROADMAP.md#L71) says why: it has one service, and a contract test needs a second service to agree a contract with.
 
 ## Sources
 
@@ -152,4 +148,3 @@ All fetched and checked on 2026-12-12.
 
 Related pages: [No tests removed or skipped](/guides/no-tests-removed), [Shift left and shift right](/guides/shift-left-and-shift-right), [Release strategies](/guides/release-strategies), [Contract tests](/test-types/contract).
 
-<LabLinks labs={frontmatter.labs} />
