@@ -17,8 +17,15 @@ labs:
   - lab: playwright-ai-qa-workflow
     label: docs/test-strategy.md · risks ranked by cost, then by likelihood
     path: docs/test-strategy.md
+  - lab: playwright-ai-qa-workflow
+    label: docs/bug-triage.md · S1 to S4, P1 to P4, and who sets each
+    path: docs/bug-triage.md
+  - lab: playwright-ai-qa-workflow
+    label: bug.yml · the bug report form, with a proposed severity
+    path: .github/ISSUE_TEMPLATE/bug.yml
 status: draft
 ---
+import LabSnippet from '../../components/code/LabSnippet.astro';
 import LabLinks from '../../components/LabLinks.astro';
 
 ## Before you start
@@ -141,6 +148,18 @@ Look at every issue labelled `needs-triage`, at a fixed time, for example twice 
 - **A fix by an agent** closes the bug only after a test that reproduces it passes, and a person has reviewed the change.
 
 In the owner's lab, every bug the tests catch gets a report with steps, expected and actual results, a severity and the failing test. [Issue #25](https://github.com/ksycz/playwright-ai-qa-workflow/issues/25) is one: an 8-ticket order is overcharged, severity High, six failing tests named. The lab's test strategy ranks risks by what a wrong result costs the visitor, then by likelihood.
+
+The lab now writes the routine down. `docs/bug-triage.md` has a four-level severity scale with examples from its own app:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="docs/bug-triage.md" lines="27-32" />
+
+It also has a P1 to P4 priority scale tied to time frames. The repo owner sets priority at triage, and an agent's severity is only a proposal:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="docs/bug-triage.md" lines="57-62" />
+
+The issue form in `.github/ISSUE_TEMPLATE/bug.yml` asks for a proposed severity and who filed the report, and has no priority field:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path=".github/ISSUE_TEMPLATE/bug.yml" lines="64-85" />
 
 ## Check it works, and its limits
 
