@@ -1,0 +1,186 @@
+---
+title: End-to-end tests
+description: What an end-to-end test checks, how it differs from smoke, API, integration and contract tests, why you keep only a few, how to keep them stable, and what changes when agents write them.
+section: foundations
+order: 9
+gateJobs: [e2e]
+format: concept
+pair: write-end-to-end-tests
+tldr: An end-to-end test follows one user journey through the real system, from the UI to the data and back. It is the slowest and most fragile kind of test, so keep a few, chosen by risk. Use user-facing locators, auto-waiting assertions and isolated data, keep a trace on failure, and run them last in the gate. Agents tend to write too many, with brittle selectors and fixed waits, and may "heal" a test when the app is wrong.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [end-to-end testing, playwright, ci, quality gates, agents]
+labs:
+  - lab: quality-golden-path
+    label: e2e/transfer-day.e2e.ts · a customer's day on the transfer page
+    path: e2e/transfer-day.e2e.ts
+  - lab: quality-golden-path
+    label: quality.yml · Stage 3, the e2e job
+    path: .github/workflows/quality.yml
+  - lab: playwright-test-ai-inspector
+    label: tests/e2e/helpers/purchase-journey.ts · a purchase journey with page objects
+    path: tests/e2e/helpers/purchase-journey.ts
+  - lab: quality-golden-path
+    label: scripts/e2e.mjs · a 2-minute global timeout for the e2e run
+    path: scripts/e2e.mjs
+  - lab: playwright-test-ai-inspector
+    label: tests/auth.setup.ts · sign in once and save the session
+    path: tests/auth.setup.ts
+  - lab: playwright-ai-qa-workflow
+    label: The healer finds a planted bug and leaves six tests red
+    path: docs/reviews/healer-planted-bug.md
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+Every unit test passes. The API tests pass. A customer opens the page, types an amount, clicks **Send**, and nothing happens, because the button calls an endpoint that was renamed. No lower-level test sees the button and the server at the same time.
+
+An **end-to-end test** (E2E test) checks exactly that. It drives the real product the way a user does, through the UI, and checks what the user sees. Google's testing blog describes such tests as ones that "simulate real user scenarios" [13].
+
+They are also the most expensive tests you have. Martin Fowler calls UI-driven end-to-end tests "brittle, expensive to write, and time consuming to run" [11]. So the skill is not writing many of them. It is choosing the few that matter and keeping them stable.
+
+## How it works
+
+### What an end-to-end test checks
+
+One end-to-end test follows one **user journey**: a short path a real user takes to reach a goal, such as "sign in, add an item, pay". It goes through every layer: the browser, the front end, the API, the database, and back to the screen. Nothing in the product is replaced by a fake. *(Author's reasoning.)*
+
+| Test type | What it checks | Through | How many |
+|---|---|---|---|
+| [Unit](/guides/unit-tests) | One rule or function, alone | Code | Many |
+| [Integration](/guides/integration-testing) | Your code with one real dependency, such as a database | Code and one real part | Some |
+| [Contract](/guides/contract-testing) | That a consumer and a provider agree on the API shape | Recorded contract | One per API pair |
+| [API](/guides/api-testing) | One service's behaviour through its HTTP interface | HTTP | Some |
+| [Smoke](/guides/smoke-tests) | The build starts and its main paths answer | UI or HTTP, shallow | 5 to 10 |
+| **End to end** | A whole user journey gives the right result | UI to data and back | Few |
+
+Smoke and end-to-end tests often use the same tool. The difference is depth. A smoke test asks "does it answer?" An end-to-end test asks "can the user finish the journey, and is the result right?" *(Author's reasoning.)*
+
+### Why to keep them few
+
+End-to-end tests are slow, because each one starts a browser and waits for real pages. They are fragile, because they depend on everything at once. Ham Vocke writes that they are "notoriously flaky and often fail for unexpected and unforeseeable reasons" [12]. A **flaky test** passes and fails on the same code. See [Flaky tests](/guides/flaky-tests).
+
+Two well-known models say the same thing in different ways:
+
+- **The test pyramid.** Many unit tests at the bottom, fewer service tests in the middle, and very few UI tests at the top [11]. Google once suggested "70% unit tests, 20% integration tests, and 10% end-to-end tests" as a first guess [13].
+- **The testing trophy.** Kent C. Dodds puts the weight on integration tests: "Write tests. Not too many. Mostly integration." [14] End-to-end tests are still a small part at the top.
+
+Both agree: a rule such as "the daily limit is €5,000" belongs in a unit test. The end-to-end test proves the user can reach that rule through the page.
+
+**Choose journeys by risk.** Ask which journeys would cost the most if they broke, and how likely they are to break. Payment, sign-in and anything with money or personal data come first. [Risk-based testing](/guides/risk-based-testing) shows how to score them.
+
+### Writing stable end-to-end tests
+
+Playwright's best practices give the main rules [1]:
+
+- **Test what the user sees.** Avoid "implementation details" such as CSS class names [1]. Playwright recommends "prioritizing user-facing attributes and explicit contracts" such as `getByRole()` [2]. Its best-practices page says to prefer them to XPath or CSS selectors [1]. A **locator** is how a test finds an element on the page.
+- **Use web-first assertions.** These assertions wait on their own. They "retry until the assertion passes, or the assertion timeout is reached" [3]. So you never need a fixed wait such as `waitForTimeout(2000)`, which is too short on a slow day and wasted time on a fast one.
+- **Isolate every test.** "Each test should be completely isolated from another test" [1], with its own storage, cookies and data. A test that needs the result of another test fails when they run in a different order or in parallel.
+- **Set up data through the API, not the UI.** Playwright's docs list this use of its request API: "Prepare server side state before visiting the web application in a test." [5]. Only the steps you are testing go through the UI.
+- **Sign in once, then reuse it.** "Tests can load existing authenticated state" [4], saved to a file. Only the sign-in test itself needs to type a password.
+- **Keep evidence on failure.** A **trace** records each step with the page, network and console. The `retain-on-failure` mode records every run and keeps the trace "only for runs that failed" [6]. Add screenshots on failure too.
+
+The inspector lab signs in once, in a setup project, and saves the session with `storageState`. Tests that need a signed-in user load that file:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="tests/auth.setup.ts" lines="11-19" />
+
+Its seeded-bug and drift runs sign in through the form in each test instead. Then one planted sign-in bug fails each test on its own, and doesn't stop the shared setup.
+
+### Retries only to detect flakes
+
+This site's stance, from [Flaky tests](/guides/flaky-tests): **0 retries by default**. A test that fails once is red. If a team does use retries in CI, it should also set `failOnFlakyTests`, which exits "with an error if any tests are marked as flaky" [7]. Then a retry tells you the test is flaky, and it still can't merge green.
+
+Note one trap: the trace mode `on-first-retry` records nothing when retries are 0. Use `retain-on-failure` instead [6]. *(Author's reasoning.)*
+
+Both labs follow this stance. The golden path and the Playwright inspector lab run with `retries: 0` and `trace: 'retain-on-failure'`. The inspector finds flaky tests in a separate nightly run with `--retries=2`, where `failOnFlakyTests` is on, so retries never let a pull request pass.
+
+### Where they run in the gate
+
+End-to-end tests run **last**, after the fast checks and after smoke. If the service doesn't start, smoke fails in a minute and the slow browser stage never begins. In the golden path this is Stage 3, and it waits for smoke with `needs`:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="257-268" mark="5,12" />
+
+When the suite grows, two Playwright features keep it fast:
+
+- **Parallelism.** "By default, test files are run in parallel" [9], in separate worker processes. `fullyParallel` also runs the tests inside one file in parallel. This only works when every test is isolated.
+- **Sharding.** Sharding means "splitting your tests into smaller parts called \"shards\"" [8], each run on its own machine with `--shard=1/4`, `--shard=2/4` and so on.
+
+Give the stage a time limit, both in Playwright and on the CI job, so a hung browser can't block the gate for hours. The golden path does both. The job above stops after 10 minutes, and its script stops Playwright after 2 minutes with `--global-timeout`:
+
+<LabSnippet lab="quality-golden-path" path="scripts/e2e.mjs" lines="9-13" lang="js" />
+
+[Write end-to-end tests](/guides/write-end-to-end-tests) shows the steps.
+
+### In the lab
+
+The golden path's end-to-end tests follow a customer's day on a transfer page. Each test opens the page as a new customer, so tests never share a day total, even in parallel. The helpers use labels and roles, not CSS:
+
+<LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="6-20" />
+
+The newest test checks requirement REQ-TL-9: a double click must send one transfer, not two. It then reloads the page, so it checks what the server kept, not only what the page last showed:
+
+<LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="68-77" />
+
+This is a good end-to-end test. A double click is a real user action, and only the browser and the server together can show whether it was sent twice.
+
+The Playwright inspector lab uses **page objects**: one class per page that holds its locators and actions, so a renamed button is fixed in one place. Its purchase journey reads like the user's steps:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="tests/e2e/helpers/purchase-journey.ts" lines="18-36" />
+
+## What changes with AI
+
+- **Too many, too long.** An agent that records a session or explores an app can produce dozens of long journeys in minutes. Fowler warns that recorded UI tests break with small changes and "have to be re-recorded" [11]. Review generated journeys against your risk list, and keep only the ones that earn their cost. *(Author's reasoning.)*
+- **Brittle selectors and fixed waits.** Agents often copy CSS or XPath selectors from the DOM and add `waitForTimeout` to make a test pass. Both break Playwright's best practices [1]. Reject them in review, or block them with a lint rule. See [Flaky tests](/guides/flaky-tests). *(Author's reasoning.)*
+- **Healing the wrong thing.** Playwright now ships three test agents: a planner, a generator and a healer [10]. The healer "executes the test suite and automatically repairs failing tests" [10]. When it believes the functionality is broken, its output is "a skipped test" [10]. A skipped test is silent in CI. A test that fails because the app is wrong has done its job: leave it red and report it. The [regression card](/test-types/regression) says the same: a self-healing agent must not heal a real regression. *(Author's reasoning.)*
+- **Rules in the wrong layer.** Asked to "test the daily limit", an agent may write five browser tests for five amounts. Those are unit tests. Write tests from the requirement first, at the lowest layer that can prove it. See [Tests from requirements](/guides/tests-from-requirements). *(Author's reasoning.)*
+
+In the AI QA workflow lab, the healer ran against a planted bug. It changed no files, and left six tests red, because the app was wrong, not the tests. That is the behaviour to ask for in the agent's instructions.
+
+## Pitfalls
+
+- **An end-to-end suite that tests every rule.** It is slow and flaky, and a lower-level test would find the same bug faster.
+- **Tests that depend on each other.** One failure turns into ten, and parallel runs break.
+- **Signing in through the UI in every test.** Slow, and a sign-in bug fails the whole suite.
+- **Fixed waits.** They make tests slow and still flaky.
+- **Retries with no flaky report.** Green on the third try is not green.
+- **No trace.** A red end-to-end test with no trace costs an hour to understand.
+- **No time limit.** A hung browser holds the gate until the CI default runs out.
+
+## Remember
+
+- An end-to-end test follows one user journey through the real system.
+- Keep them few, and choose them by risk. Rules belong in unit tests.
+- Use `getByRole`, web-first assertions and isolated data. Never use fixed waits.
+- Keep a trace on failure. Use 0 retries, or retries with `failOnFlakyTests`.
+- Run them last, after smoke, with a time limit.
+- A test that fails because the app is wrong must stay red. No agent heals it.
+
+[Write end-to-end tests](/guides/write-end-to-end-tests) shows the steps.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Playwright docs: Best Practices](https://playwright.dev/docs/best-practices) | Test user-visible behaviour; isolated tests; prefer user-facing attributes to XPath or CSS |
+| 2 | [Playwright docs: Locators](https://playwright.dev/docs/locators) | Prioritise user-facing attributes such as `getByRole()` |
+| 3 | [Playwright docs: Assertions](https://playwright.dev/docs/test-assertions) | Auto-retrying assertions |
+| 4 | [Playwright docs: Authentication](https://playwright.dev/docs/auth) | Reuse authenticated state |
+| 5 | [Playwright docs: API testing](https://playwright.dev/docs/api-testing) | Prepare server-side state before the UI test |
+| 6 | [Playwright docs: TestOptions, trace](https://playwright.dev/docs/api/class-testoptions) | `retain-on-failure` and `on-first-retry` trace modes |
+| 7 | [Playwright docs: TestConfig, failOnFlakyTests](https://playwright.dev/docs/api/class-testconfig) | Fail the run on flaky tests |
+| 8 | [Playwright docs: Sharding](https://playwright.dev/docs/test-sharding) | What sharding is; `--shard=x/y` |
+| 9 | [Playwright docs: Parallelism](https://playwright.dev/docs/test-parallel) | Files run in parallel by default; `fullyParallel` |
+| 10 | [Playwright docs: Test Agents](https://playwright.dev/docs/test-agents) | Planner, generator and healer; the healer may skip a test |
+| 11 | [Martin Fowler: Test Pyramid](https://martinfowler.com/bliki/TestPyramid.html) | UI tests are brittle, expensive and slow; recorded tests get re-recorded |
+| 12 | [Ham Vocke: The Practical Test Pyramid (martinfowler.com)](https://martinfowler.com/articles/practical-test-pyramid.html) | End-to-end tests are flaky |
+| 13 | [Mike Wacker: Just Say No to More End-to-End Tests (Google Testing Blog)](https://testing.googleblog.com/2015/04/just-say-no-to-more-end-to-end-tests.html) | Simulate real user scenarios; 70/20/10 |
+| 14 | [Kent C. Dodds: The Testing Trophy and Testing Classifications](https://kentcdodds.com/blog/the-testing-trophy-and-testing-classifications) | "Write tests. Not too many. Mostly integration." |
+
+Related pages: [End-to-end testing](/test-types/end-to-end), [Regression testing](/test-types/regression), [Smoke tests](/guides/smoke-tests), [Flaky tests](/guides/flaky-tests).
+
+<LabLinks labs={frontmatter.labs} />

@@ -1,0 +1,48 @@
+---
+title: End to end
+description: A few user journeys through the real system, from the UI to the data and back, run last in the gate.
+layer: system
+kind: functional
+gateJobs: [e2e]
+what: An end-to-end test follows one user journey through the real product, in a real browser, from the UI to the data and back. It is the slowest and most fragile kind of test, so you keep a few, chosen by risk, and leave the rules to unit and API tests.
+question: Can a user finish this journey, and is the result right?
+whenYes:
+  - The few journeys that would cost the most if they broke, such as sign-in and payment
+  - Behaviour only the browser and server together can show, such as a double click sending twice
+  - Every pull request, as the last stage after smoke, with a time limit
+whenNo:
+  - Business rules and boundaries (use unit tests)
+  - One service's behaviour through its HTTP interface (use API tests)
+  - Checking the build starts and answers (use smoke tests)
+tools:
+  primary: { name: Playwright, radar: playwright }
+  alternatives:
+    - { name: Playwright MCP, radar: playwright-mcp }
+    - { name: GitHub Actions }
+ai:
+  - Agents and recorders produce many long journeys fast. Keep only the ones on your risk list.
+  - Agents copy CSS or XPath selectors and add fixed waits. Ask for getByRole and web-first assertions instead.
+  - A healer must not change an expected value or skip a test because the app is wrong. Leave it red and report it.
+  - Agents write browser tests for rules that belong in unit tests. Test each rule at the lowest layer that can prove it.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [end-to-end testing, playwright, ci]
+labs:
+  - lab: quality-golden-path
+    label: quality.yml · Stage 3, the e2e job
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: e2e/transfer-day.e2e.ts · a customer's day on the transfer page
+    path: e2e/transfer-day.e2e.ts
+  - lab: playwright-test-ai-inspector
+    label: tests/e2e/purchase-journey.spec.ts · a purchase journey with page objects
+    path: tests/e2e/purchase-journey.spec.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+The golden path's newest end-to-end test checks that a double click on **Send transfer** sends one transfer. It reloads the page to check what the server kept:
+
+<LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="68-77" />
+
+Read [End-to-end tests](/guides/end-to-end-tests) for the why, and [Write end-to-end tests](/guides/write-end-to-end-tests) for the steps.
