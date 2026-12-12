@@ -1,0 +1,176 @@
+---
+title: Connect shift-left and shift-right
+description: A routine that links your pre-merge checks to production. Map your checks, pick one production signal per critical flow, turn incidents into tests, reuse an end-to-end test as a synthetic check, and release behind a flag with a canary.
+section: foundations
+order: 5.5
+gateJobs: []
+format: how-to
+pair: shift-left-and-shift-right
+tldr: Put every check you have on one map, left or right of the merge. Give each critical flow one production signal with a target. Turn every incident into a regression test and a review of the Definition of tested. Run one existing end-to-end test against production on a schedule. Release risky changes behind a flag, to a small canary first, with a rollback rule written down before you start.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [shift-left, shift-right, production, synthetic monitoring, canary release, feature flags, incidents]
+labs: []
+status: draft
+---
+
+## Before you start
+
+**Who it's for:** QA engineers and QA leads who own the pre-merge checks and want them connected to what happens in production.
+
+**What you need:**
+
+- a list of your critical flows, ideally from a [risk list](/guides/risk-based-testing);
+- a [Definition of tested](/guides/definition-of-tested) and a [quality gate](/guides/how-quality-gates-work-in-github-actions), or at least the checks you run today;
+- read access to your monitoring and alerting tools, and someone from the team that runs production;
+- one end-to-end test for a critical journey.
+
+For why both sides matter, read [Shift-left and shift-right, and how they work together](/guides/shift-left-and-shift-right).
+
+## The routine
+
+### 1. Map your current checks onto left and right
+
+List every check you have, and put each in one column. Use the merge as the line. The left column holds the practices the ISTQB syllabus lists for shift-left, such as reviewing the specification and fast feedback from CI [1].
+
+| Left of the merge | At the release | Right of the merge |
+|---|---|---|
+| Requirement review | Feature flag | Alerts on user symptoms |
+| Unit and integration tests | Canary release | SLO dashboards |
+| End-to-end tests in CI | Rollback rule | Synthetic checks |
+| Static analysis, the gate | | Incident reviews |
+
+Then look for gaps, flow by flow. A critical flow with many checks on the left and nothing on the right is a flow where you would hear about a failure from users. A flow with only alerts has no protection against known mistakes.
+
+### 2. Pick one production signal per critical flow
+
+For each critical flow, agree one signal that says whether it works for users. Google's SRE book calls this an SLI, a service level indicator, and the target for it an SLO, a service level objective [2].
+
+Use this template, one row per flow. The numbers are example values, not a standard: set your own from your flow's history and risk.
+
+```text
+Flow:          card payment
+Signal (SLI):  share of payment attempts that end in "succeeded" or a valid decline
+Target (SLO):  99.5% over 28 days
+Alert when:    the error budget is burning fast enough to run out within days
+Owner:         payments team on-call
+Test link:     REQ-PAY-01 tests; e2e "pays with a saved card"
+```
+
+Rules for a good signal:
+
+- **Measure what users feel.** Success rate and latency of the flow, not the CPU of one server. Google's four golden signals are latency, traffic, errors and saturation [3].
+- **One signal is enough to start.** Add more only when an incident shows you needed it.
+- **Every alert needs an action.** If nobody would do anything when it fires, don't alert [3].
+- **Agree the budget rule.** The error budget is the failure the SLO allows. Decide in advance what happens when it is spent, for example a freeze on risky releases [4][5].
+
+The QA part of this step is the **test link**. Name the tests that cover the same flow before the merge. When the signal drops, you know which tests should have caught it.
+
+### 3. Turn each production incident into a regression test and a Definition of tested review
+
+After each incident, or in its postmortem, add two follow-up actions. A postmortem is a written record of the incident and of the follow-up actions that stop it recurring [6].
+
+```text
+Incident:              2026-11-03 card payments failing for one bank
+1. Regression test:    [ ] a test that fails on the old code and passes on the fix
+                       Level: unit / integration / end-to-end (lowest that can catch it)
+                       Linked to: requirement ID, or a new requirement if none covered it
+2. Why the gate passed: [ ] no test for this case
+                        [ ] a test existed but checked too little
+                        [ ] the check exists but doesn't run on every PR
+                        [ ] couldn't be known before release (production only)
+3. Definition of tested change: [ ] none needed  [ ] proposed: ...
+   Decided by:          (a person, not the agent)
+```
+
+How to fill it:
+
+- **Write the regression test at the lowest level that can catch the bug.** A unit test is faster and less flaky than an end-to-end test.
+- **Check that the test fails on the old code.** A test that passes before and after the fix proves nothing.
+- **Answer "why did the gate pass?" honestly.** If the answer is a kind of check, not one missing test, change the Definition of tested. That change then applies to every later pull request.
+- **"Couldn't be known before release" is a valid answer.** Then the fix belongs on the right: a better signal, an alert or a synthetic check.
+- **Keep it blameless.** The question is what the process missed, not who did [6].
+
+### 4. Run a synthetic check from an existing end-to-end test
+
+A synthetic check runs a subset of your automated tests against production on a schedule and sends the results to monitoring, which alerts on failure [8].
+
+1. **Pick one end-to-end test** for a critical journey that is stable in CI. Read-only or reversible journeys are the safest start, such as search, log in, or add to basket.
+2. **Create a dedicated test account in production.** Never use a real customer's account. For payments, use a path the payment provider supports for test or zero-value transactions, or stop before the money moves. Agree this with the team that runs production.
+3. **Mark the traffic as synthetic,** for example with a header or a URL parameter, so analytics, reports and fraud rules can exclude it [8].
+4. **Make the test idempotent,** which means it can run again and again with the same result. Clean up what it creates at the start of each run, as the example in the source does [8].
+5. **Point the test at production by configuration,** not a copy of the test. One test, two targets: CI and production.
+6. **Run it on a schedule,** for example every 5 to 15 minutes (an example value, not a rule), from outside your network, so it sees what users see. Google's SRE book calls this black-box monitoring: testing behaviour "as a user would see it" [3].
+7. **Send failures to the same alerting as the SLO,** with the same owner. Alert after two or three failures in a row, not one, so one network blip doesn't page anyone.
+
+### 5. Release behind a flag with a canary and a rollback rule
+
+A feature flag changes behaviour without changing code [9]. A canary release sends the new version to a small subset of users first [10]. Together, a bad change reaches few users and can be switched off in seconds.
+
+Write the plan in the pull request before the release. The steps, hold times and limits below are example values; set your own:
+
+```text
+Flag:             new-card-form (default off)
+Canary steps:     internal users → 1% → 10% → 50% → 100%
+Hold at each step: at least 30 minutes, or N payment attempts
+Watch:            the flow's SLI from step 2; error rate; synthetic check from step 4
+Rollback rule:    turn the flag off if the canary's success rate is
+                  0.5 points below the rest, or the synthetic check fails twice
+Who can roll back: on-call, without asking
+Flag removal:     a ticket to delete the flag within 2 weeks of 100%
+```
+
+- **Compare the canary with the rest of the traffic,** not with last week. Google's SRE workbook defines canarying as a partial, time-limited deployment plus an evaluation that decides whether to go on [11].
+- **Write the rollback rule as numbers before you start.** A rule invented during the release is easy to argue with.
+- **Test both states of the flag before the merge.** The flag adds a code path. The gate should test the change with the flag on and with it off.
+- **Remove the flag after the release.** Flags carry a cost as long as they live [9].
+
+[Release strategies](/guides/release-strategies) compares canary, blue-green and rolling releases.
+
+## Check it works, and its limits
+
+**Signs it works:**
+
+- Each critical flow has a row in the map from step 1 on both sides of the merge.
+- Each critical flow has one SLI, one SLO and an owner, and its alerts lead to an action.
+- Every incident in the last quarter has a regression test linked to it, and a recorded answer to "why did the gate pass?".
+- The Definition of tested has changed at least once because of something production taught you.
+- A synthetic check has caught, or would have caught, at least one real problem before users reported it.
+- A canary has been rolled back at least once by the rule, without a debate.
+
+**Its limits:**
+
+- **A synthetic check covers one path with one account.** It says the journey works for the test account, not for every bank, device or region.
+- **An SLO is an average.** A flow can meet 99.5% while one small group of users fails every time. Slice the signal by the groups your risk list names.
+- **A canary needs traffic.** With few users, 1% may be nobody, and the evaluation proves nothing. Hold longer or use a larger step.
+- **Production testing doesn't replace the gate.** It finds what you couldn't know. Known mistakes still belong left of the merge [7].
+- **This routine needs the team that runs production.** QA can propose the signals and the tests, but on-call owns the alerts.
+
+## Pitfalls
+
+- **Alerting on everything.** Too many alerts and people stop reading them. Start with one signal per critical flow [3].
+- **A synthetic check with a real customer's account or real card.** Always a dedicated test account, and traffic marked as synthetic [8]. See [No real payment data](/guides/no-real-payment-data).
+- **A regression test that never failed.** Run it on the old code first.
+- **"Add a test" as the only incident action.** One test fixes one bug. A Definition of tested change fixes the class of bug.
+- **A rollback rule with no numbers.** "If it looks bad" leads to a debate during the incident.
+- **Letting the agent decide the Definition of tested change.** An agent can draft the regression test. A person decides the rule every later pull request must meet. *(Author's reasoning.)*
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level syllabus v4.0.1 (2024), section 2.1.5](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Shift-left and early testing (concept page) |
+| 2 | [Google SRE book: Service Level Objectives](https://sre.google/sre-book/service-level-objectives/) | SLI and SLO definitions |
+| 3 | [Google SRE book: Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/) | Four golden signals; actionable alerts; black-box monitoring |
+| 4 | [Google SRE book: Embracing Risk](https://sre.google/sre-book/embracing-risk/) | Error budgets |
+| 5 | [Google SRE workbook: Implementing SLOs](https://sre.google/workbook/implementing-slos/) | Error budget policy; freeze when spent |
+| 6 | [Google SRE book: Postmortem Culture](https://sre.google/sre-book/postmortem-culture/) | Postmortem follow-up actions; blameless |
+| 7 | [Wilsenach: QA in Production (martinfowler.com, 2017)](https://martinfowler.com/articles/qa-in-production.html) | Production-only QA is an anti-pattern |
+| 8 | [Falé and Gebhardt: Synthetic Monitoring (martinfowler.com, 2017)](https://martinfowler.com/bliki/SyntheticMonitoring.html) | Tests against production on a schedule, with alerts; marking and cleaning up synthetic data |
+| 9 | [Hodgson: Feature Toggles (martinfowler.com)](https://martinfowler.com/articles/feature-toggles.html) | Flags change behaviour without code; carrying cost |
+| 10 | [Sato: Canary Release (martinfowler.com, 2014)](https://martinfowler.com/bliki/CanaryRelease.html) | Small subset of users first; rollback by rerouting |
+| 11 | [Google SRE workbook: Canarying Releases](https://sre.google/workbook/canarying-releases/) | Canarying as a partial, time-limited deployment plus evaluation |
+
+Related pages: [SRE for QA](/sre), [Release strategies](/guides/release-strategies), [Write a Definition of tested](/guides/write-a-definition-of-tested), [Risk-based testing](/guides/risk-based-testing).

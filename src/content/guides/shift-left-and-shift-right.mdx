@@ -1,0 +1,131 @@
+---
+title: Shift-left and shift-right, and how they work together
+description: Shift-left tests earlier, before the merge. Shift-right learns from production after the release. Why you need both, how each feeds the other, and where the Definition of tested and the quality gate sit.
+section: foundations
+order: 5
+gateJobs: []
+format: concept
+pair: connect-shift-left-and-shift-right
+tldr: Shift-left means testing earlier, so fewer defects reach the merge. Shift-right means learning from production, because tests find only what you thought to test. They work as one loop. Each production surprise becomes a test and a change to the Definition of tested. When agents merge more code, faster, both ends of the loop matter more.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [shift-left, shift-right, production, SLOs, synthetic monitoring, canary release, feature flags]
+labs: []
+status: draft
+---
+
+## Why it matters
+
+A team checks every pull request. Requirements are reviewed, the tests are written first, and the quality gate is strict. A change to the payment flow passes it all. In production, one bank's card form loads a script that times out on slow phones, and 3% of payments fail for two days. No test could have caught it, because nobody knew that case existed.
+
+Another team does the opposite. It has dashboards and alerts, and fixes what users report. Every release brings a few new incidents, because nothing stopped the known mistakes before the merge.
+
+Each team has half of a loop. **Shift-left** means testing earlier, so known mistakes never reach users. **Shift-right** means testing and learning after the release, in production, so the unknown ones are found fast and become known. This page explains both, and how they feed each other.
+
+## How it works
+
+### Shift-left: test earlier
+
+The ISTQB Foundation syllabus describes shift-left as the principle of early testing: testing "performed earlier in the SDLC" (the software development life cycle) [1]. It lists good practices [1]:
+
+- review the specification from a tester's point of view;
+- write test cases before the code;
+- use continuous integration (CI), and even better continuous delivery (CD), for fast feedback;
+- run static analysis before dynamic testing;
+- start non-functional testing, such as performance, at the component level.
+
+On this site, those practices are [tests from requirements](/guides/tests-from-requirements), a [Definition of tested](/guides/definition-of-tested), and a [quality gate](/guides/how-quality-gates-work-in-github-actions) on every pull request.
+
+The syllabus adds a sentence that is easy to miss: shift-left "does not mean that testing later in the SDLC should be neglected" [1]. It also says shift-left costs more effort early and is expected to save effort later [1].
+
+### Shift-right: learn in production
+
+Shift-right covers what you do after the release. The main practices:
+
+| Practice | What it is | What it tells you |
+|---|---|---|
+| **Monitoring and alerts** | Measuring the live system. Google's SRE book names four golden signals: latency, traffic, errors and saturation [3]. | Something is wrong right now. Every alert should be actionable [3]. |
+| **SLOs and error budgets** | An SLI (service level indicator) is a measure of the service, such as the share of payments that succeed. An SLO (service level objective) is the target for it [2]. The error budget is how much failure the SLO allows [4]. | Whether users get the service you promised. While budget remains, releases go out; when it's spent, the team slows down [4][5]. |
+| **Synthetic checks** | A subset of the automated tests, run against production on a schedule, with alerts on failure [8]. Often the same journey as an end-to-end test, with a test account. | A critical journey works end to end, even when no real user is using it. |
+| **Feature flags** | A switch that changes behaviour without changing code [10]. | Lets you turn a change on for a few users, and off again fast. |
+| **Canary releases** | The new version goes to a small subset of users first [9]. Google's SRE workbook calls it a partial, time-limited deployment plus an evaluation that decides whether to go on [11]. | Whether the change is safe, while only a few users are exposed. |
+| **Incident reviews** | A postmortem: a written record of the incident, its cause and the follow-up actions "to prevent the incident from recurring" [6]. | What you didn't know. The follow-ups feed shift-left. |
+
+The [SRE for QA](/sre) area of this site covers each of these in more depth. [Release strategies](/guides/release-strategies) covers canary, blue-green and rolling releases.
+
+### A note on the name
+
+"Shift-right" is industry shorthand. It isn't a term in the ISTQB Foundation syllabus, which names only shift-left [1], and the Google SRE chapters cited here don't use it [2][3][4][5][6][11]. The practices are well established. The label is informal, so don't expect a standard definition of it.
+
+### Why you need both
+
+Tests find only what you thought to test. Rouan Wilsenach puts it plainly: "Tests can only help you with scenarios you already know about" [7]. Real users, networks, browsers and devices make surprises that no suite covers [7]. That is the case for shift-right.
+
+The same article warns that relying only on production for quality is an anti-pattern [7]. Production is an expensive place to find a mistake you already knew about. Real users meet it first, and you spend error budget on it. That is the case for shift-left.
+
+So the two answer different questions:
+
+- **Shift-left:** did we build what we meant to build? A test needs an expected result, so it can check only what someone wrote down.
+- **Shift-right:** was what we meant to build right, and does it hold up in the real world?
+
+### How each feeds the other
+
+The loop runs both ways *(author's reasoning, based on the sources above)*:
+
+- **Right to left.** A production finding becomes a **regression test**, a test that fails if the bug comes back. Then ask why the gate let it through. If the answer is a missing kind of check, the [Definition of tested](/guides/definition-of-tested) changes, so every later pull request is held to it. A postmortem's follow-up actions are the natural place for both [6].
+- **Left to right.** Shift-left keeps production surprises rare, so the alerts that do fire mean something new. An end-to-end test for a critical journey can become a synthetic check [8]. The [risk list](/guides/risk-based-testing) that decides what the gate checks hardest also decides what production watches most closely.
+
+### Where the Definition of tested and the gate sit
+
+Picture a line at the merge.
+
+- **Left of the line:** the Definition of tested says what evidence a change needs, and the quality gate checks it on every pull request.
+- **On the line:** the release. A flag and a canary make it gradual, so a bad change reaches few users and can be switched off.
+- **Right of the line:** SLOs, alerts and synthetic checks say whether the change works for real users. Incidents feed back into the Definition of tested.
+
+The Definition of tested is where the two sides meet. Its items cover the time before the merge. Its changes come from what production taught you.
+
+## What changes with AI
+
+- **More code, merged faster.** Coding agents raise the number and speed of changes. Each change is a new chance for a known mistake (shift-left's job) and for an unknown one (shift-right's job). Both ends of the loop matter more, not less. *(Author's reasoning.)*
+- **The agent writes the code and its tests together.** Its tests check what it thought of, which is the same blind spot that tests from requirements and review try to cover. Production is the check the agent can't shape. *(Author's reasoning.)*
+- **Small, frequent releases suit canaries.** A canary limits how much error budget a bad change can spend [11]. With many small agent-written changes, a gradual release with a rollback rule keeps each one cheap to undo. *(Author's reasoning.)*
+- **Incidents still need a person.** An agent can draft a regression test from a postmortem. A person decides whether the Definition of tested changes, because that decision binds every later pull request. *(Author's reasoning.)*
+
+## Pitfalls
+
+- **Treating shift-left as "test only early".** The syllabus says plainly that later testing must not be neglected [1].
+- **Treating shift-right as "let users find the bugs".** Production is for what you couldn't know, not for skipping the gate [7].
+- **Alerts nobody acts on.** An alert that needs no action trains people to ignore alerts [3]. Alert on symptoms users feel.
+- **Synthetic checks that pollute real data.** Mark the traffic so analytics and reports can exclude it [8], and run the journey as a test account, not a real customer.
+- **A postmortem with no test.** If the follow-up doesn't add a regression test or change the Definition of tested, the same class of bug can come back.
+- **Flags that never leave.** Each flag is a code path to test. Pete Hodgson calls flags inventory "with a carrying cost" [10]. Remove a release flag once the change is fully out.
+
+## Remember
+
+- Shift-left: test earlier, before the merge, against the requirement.
+- Shift-right: learn after the release, from production: monitoring, SLOs, synthetic checks, flags, canaries and incident reviews.
+- Tests find only what you thought to test. Production shows you the rest.
+- Every production incident should leave a regression test and a reviewed Definition of tested.
+- "Shift-right" is a common label, not a standard term. The practices behind it are standard.
+- With agents merging more code, faster, both ends of the loop matter more.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level syllabus v4.0.1 (2024), section 2.1.5](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Shift-left as early testing; the good practices; later testing must not be neglected; cost early, saving later; no "shift right" in the syllabus |
+| 2 | [Google SRE book: Service Level Objectives](https://sre.google/sre-book/service-level-objectives/) | SLI and SLO definitions |
+| 3 | [Google SRE book: Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/) | Four golden signals; every page should be actionable |
+| 4 | [Google SRE book: Embracing Risk](https://sre.google/sre-book/embracing-risk/) | Error budgets; releases while budget remains |
+| 5 | [Google SRE workbook: Implementing SLOs](https://sre.google/workbook/implementing-slos/) | Error budget policy; a freeze when the budget is spent |
+| 6 | [Google SRE book: Postmortem Culture](https://sre.google/sre-book/postmortem-culture/) | Postmortems record follow-up actions; blameless |
+| 7 | [Wilsenach: QA in Production (martinfowler.com, 2017)](https://martinfowler.com/articles/qa-in-production.html) | Tests cover known scenarios; production surprises; production-only QA is an anti-pattern |
+| 8 | [Falé and Gebhardt: Synthetic Monitoring (martinfowler.com, 2017)](https://martinfowler.com/bliki/SyntheticMonitoring.html) | Tests run against production on a schedule, with alerts; marking synthetic traffic |
+| 9 | [Sato: Canary Release (martinfowler.com, 2014)](https://martinfowler.com/bliki/CanaryRelease.html) | Small subset of users first; rollback by rerouting |
+| 10 | [Hodgson: Feature Toggles (martinfowler.com)](https://martinfowler.com/articles/feature-toggles.html) | Change behaviour without changing code; canary through a flag; carrying cost |
+| 11 | [Google SRE workbook: Canarying Releases](https://sre.google/workbook/canarying-releases/) | Canarying defined; budget impact is proportional to exposed traffic |
+
+Related pages: [Connect shift-left and shift-right](/guides/connect-shift-left-and-shift-right), [Definition of tested](/guides/definition-of-tested), [Tests from requirements](/guides/tests-from-requirements), [How quality gates work in GitHub Actions](/guides/how-quality-gates-work-in-github-actions), [Risk-based testing](/guides/risk-based-testing), [Release strategies](/guides/release-strategies), [SRE for QA](/sre).
