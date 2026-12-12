@@ -200,7 +200,7 @@ It checks that a test names the risk, not that the test proves it, and not that 
 
 An agent stuck on a red test can make it green by deleting it. This check counts tests, assertions and skips, and fails the PR if they drop, unless the description has a `Test removed:` line.
 
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="4-12" lang="js" mark="6-8" />
+<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="5-13" lang="js" mark="6-8" />
 
 The line records why. On its own it approves nothing: the approval is a code owner's review on GitHub, because `tests/`, `e2e/`, `smoke/` and the runner configs are in `.github/CODEOWNERS`. That review is required by the team ruleset; the live demo can't require it, as row 10 of the table above explains. A loosened assertion, such as `toBe` changed to `toBeDefined`, keeps the count the same. Mutation testing or the reviewer has to catch that.
 
@@ -220,7 +220,7 @@ The check sees that the answers are there. Whether they are true is for the revi
 
 All stages feed one job, `gate · can this PR merge?`, which is the only required check on `main`. One name covers every item the gate can check.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="228-234" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="229-235" />
 
 For how to build a gate like this, see [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions).
 

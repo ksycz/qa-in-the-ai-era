@@ -299,9 +299,9 @@ The Playwright lab's:
 
 <LabSnippet lab="playwright-ai-qa-workflow" path=".claude/settings.json" lines="1-6" />
 
-The rule covers those two tools only. A shell command run through the Bash tool could still write to the folder, and the golden path's command guard doesn't check for that. A person can also change a requirement. So the golden path also makes the requirement's owner a code owner. A change to `requirements/` needs their review before it merges:
+The rule covers those two tools only, so the golden path's command guard also blocks shell commands that change the folder: a redirect, `sed -i`, `tee`, `cp`, `mv`, `rm` or `git checkout`. It reads command text, so a script that writes the file still gets through. A person can also change a requirement. So the golden path also makes the requirement's owner a code owner. A change to `requirements/` needs their review before it merges:
 
-<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="16-17" lang="txt" />
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="18-19" lang="txt" />
 
 **Tests name the risk: the risk check (built).** `check:risks` reads every risk and its requirement from `risks.yml`. It fails unless a `describe` title in the unit tests names both. An ID in an `it()` title or a comment does not count.
 

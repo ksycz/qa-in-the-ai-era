@@ -92,11 +92,11 @@ Put each stage in its own job. Use `needs` for real order ("mutation testing onl
 
 Stage 2 needs `changes` and `fast`, and only runs for code changes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="143-149" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="144-150" mark="6-7" />
 
 Stage 3 needs the same two jobs, so it runs beside Stage 2, not after it:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="168-174" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="169-175" mark="6-7" />
 
 In the lab, Stages 2, 3 and 4 all have `needs: [changes, fast]` (lines 148, 173, 197). The README says a full run takes about a minute.
 
@@ -106,11 +106,11 @@ Stage 0, the PR checks job, has no `needs` (lines 53-59), so it runs in parallel
 
 The summary job needs every other job, runs even when one of them failed, and turns their results into one answer. `needs` lists all six jobs. `if: always()` makes it run when a stage failed, so it can report the failure instead of being skipped:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="228-235" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="229-236" mark="6-7" />
 
 Failed or cancelled fails the gate. Skipped passes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="276-283" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="277-284" />
 
 Three details worth copying:
 
@@ -170,7 +170,7 @@ Which files count as documentation is in `scripts/lib.mjs`, shared with the othe
 
 Stage 1 runs only when `changes` says `code == 'true'`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="110-117" mark="7-8" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="111-118" mark="7-8" />
 
 Two choices here are worth copying:
 
@@ -191,7 +191,7 @@ Stage 0 has no such `if`, so it runs on every PR, docs included (comment on line
 
 **Cache dependencies.** `actions/setup-node` with `cache: npm` creates and restores the npm cache for you [11]:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="122-126" mark="2" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="123-127" mark="2" />
 
 One detail from GitHub's caching reference: a cache created by a `pull_request` run is scoped to that PR's merge ref, and other PRs can't restore it. PR runs can restore caches from the base branch [11]. Running the gate on `push` to `main` too, as the lab does, keeps a fresh cache on `main` for every PR to start from. Caches not used for 7 days are removed [11].
 
@@ -222,7 +222,7 @@ jobs:
 
 **Lock or pin actions.** GitHub's secure-use reference now calls a workflow dependency lockfile the strongest protection: it records the exact commit of every action, including the actions those actions use [7][13]. For repositories that can't adopt a lockfile, pin each action to a full-length commit SHA [7]. A tag can be moved if the action's repository is compromised; a SHA can't [7][13]. The lab pins every action in its workflows to a full SHA, with the version as a comment. **No lockfile in the lab** at the pinned commit.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="120-123" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="121-124" />
 
 **Use `pull_request`, not `pull_request_target`, for a gate that runs the PR's code.** `pull_request_target` runs in the context of the base repository's default branch, can have write access and secrets, and GitHub says to avoid it "if you need to build or run code from the pull request" [6][7]. On `pull_request` from a fork, secrets other than `GITHUB_TOKEN` are not passed, and the token is read-only [6]. The lab uses `pull_request` (lines 13-19).
 
@@ -250,7 +250,7 @@ In the lab, `@ksycz` stands in for a team such as a QA guild. As noted in step 3
 
 **Job summaries.** Anything a step appends to `$GITHUB_STEP_SUMMARY` shows up as Markdown on the run's summary page. Summaries from all steps of a job are grouped into one job summary [16]. The lab's summary job writes one table with every stage, a badge and the reason for each skip:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="253-275" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="254-276" />
 
 Each stage also writes its own section, with an `if: always()` step so it reports even when the stage failed. `scripts/ci-summary.mjs` lists every surviving mutant, or each smoke and E2E test with a pass or fail mark:
 
@@ -260,7 +260,7 @@ Each stage also writes its own section, with an `if: always()` step so it report
 
 **Artifacts for failed test reports.** Upload the report only when a step failed, and keep it for a limited time with `retention-days` [17]. On failure, the lab keeps the Playwright HTML report and traces for 14 days:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="212-222" mark="4,11" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="213-223" mark="4,11" />
 
 ## Common traps
 

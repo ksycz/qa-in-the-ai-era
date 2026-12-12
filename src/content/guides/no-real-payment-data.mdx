@@ -174,13 +174,13 @@ MOD 97, worked one character at a time so it fits in a JavaScript number, and th
 
 ### 4. Finding the values in text (built)
 
-The IBAN pattern matches two letters and two check digits, then letters or digits, in one piece or in groups of four, in upper or lower case. It then tries each group until the check digits and length fit, because the text after an IBAN may be a word. Each IBAN found is blanked out of the line, so its digits are not read again as a card number, and the search goes on after it, so an IBAN right after a test IBAN is still found.
+The IBAN pattern matches two letters and two check digits, then letters or digits, in one piece or in groups of four separated by spaces, dots or hyphens, in upper or lower case. An IBAN may be stuck to letters before it, and to a letter after it where the letter case changes. It never starts right after a digit, so commit hashes stay quiet. It then tries each possible end until the check digits and length fit, because the text after an IBAN may be a word. Each IBAN found is blanked out of the line, so its digits are not read again as a card number, and the search goes on after it, so an IBAN right after a test IBAN is still found.
 
 The card pattern:
 
-<LabSnippet lab="quality-golden-path" path="scripts/payment-data.mjs" lines="85-90" mark="3" />
+<LabSnippet lab="quality-golden-path" path="scripts/payment-data.mjs" lines="95-100" mark="3" />
 
-No digit may come right before or after, so a card number stuck to letters (`pan_` and the digits) is found, but digits inside a longer number are not. Line 89 keeps only numbers that pass Luhn, are not all zeros and are not a listed test value.
+No digit may come right before or after, so a card number stuck to letters (`pan_` and the digits) is found, but digits inside a longer number are not. Line 99 keeps only numbers that pass Luhn, are not all zeros and are not a listed test value.
 
 `data-scan.mjs` keeps only the file loop. It skips `package-lock.json`, which is full of long hashes, and prints the file, line and kind of each hit, never the value:
 
@@ -241,6 +241,8 @@ What the lab's check still misses:
 - **Cards from schemes that don't use Luhn.** A card number that fails Luhn is not flagged.
 - **Text outside the repo.** PR descriptions, issues and CI logs are not tracked files.
 - **IBANs from countries outside the eight-country table** are checked on MOD 97 and the 15 to 34 character range only, so a wrong length for that country is not caught.
+- **An IBAN followed by a letter in its own case, or right after a digit.** Where it ends, or starts, can't be told from ordinary text, so it is left alone to keep words and hashes quiet.
+- **An IBAN split across two lines.** Each line is read on its own.
 - **A real IBAN with a typo.** The typo breaks its check digits, so it is not flagged, though it is still most of a real person's account number.
 
 ## Pitfalls
