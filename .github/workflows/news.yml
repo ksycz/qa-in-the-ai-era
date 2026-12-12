@@ -2,7 +2,9 @@ name: news
 
 # Daily: searches for new items, checks each source opens, has Claude score and summarise them
 # from the page text, and adds the best (relevance 4+, at most 10) to one open "News" PR to review.
-# Needs the EXA_API_KEY, ANTHROPIC_API_KEY and NEWS_PAT secrets: see docs/OWNER-SETUP.md, section 4.
+# Needs the EXA_API_KEY and NEWS_PAT secrets, plus ANTHROPIC_FEDERATION_RULE_ID, ANTHROPIC_ORGANIZATION_ID and
+# ANTHROPIC_SERVICE_ACCOUNT_ID for Claude: see docs/OWNER-SETUP.md, section 4.3. No Anthropic key is stored:
+# GitHub proves the run is this workflow on main and Anthropic answers with a short-lived token.
 # Until they are set, every run is skipped (green, with a notice).
 on:
   schedule:
@@ -21,15 +23,19 @@ jobs:
   news:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write # lets the run ask GitHub for an identity token for Anthropic; only this job has it
     steps:
       - name: Check the keys are set
         id: keys
         env:
-          READY: ${{ secrets.EXA_API_KEY != '' && secrets.ANTHROPIC_API_KEY != '' && secrets.NEWS_PAT != '' }}
+          READY: ${{ secrets.EXA_API_KEY != '' && secrets.NEWS_PAT != '' && secrets.ANTHROPIC_FEDERATION_RULE_ID != '' && secrets.ANTHROPIC_ORGANIZATION_ID != '' && secrets.ANTHROPIC_SERVICE_ACCOUNT_ID != '' }}
         run: |
           echo "ready=$READY" >> "$GITHUB_OUTPUT"
           if [ "$READY" != "true" ]; then
-            echo "::notice::News run skipped: add the EXA_API_KEY, ANTHROPIC_API_KEY and NEWS_PAT secrets (docs/OWNER-SETUP.md, section 4)."
+            echo "::notice::News run skipped: add the EXA_API_KEY, NEWS_PAT and ANTHROPIC_* federation secrets (docs/OWNER-SETUP.md, section 4.3)."
           fi
 
       - if: steps.keys.outputs.ready == 'true'
@@ -60,7 +66,9 @@ jobs:
         env:
           WORK: ${{ runner.temp }}/news
           EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
           NEWS_MODEL: ${{ vars.NEWS_MODEL }}
         run: >-
           node pipeline/main.ts

@@ -64,7 +64,7 @@ npm run check
 | `npm run check:lab-drift` | Before a lab bump: lists every code excerpt whose lines moved or changed since the pinned commit, with the new line numbers. Add `-- <lab id>` for one lab. |
 | `npm run preview:drafts` | Builds the real site with draft pages shown (no test fixtures) and serves it on port 4321, to see drafts in the final design before publishing. |
 | `npm run check:news` | Checks that every news item's source link opens and stays on its own site. |
-| `node pipeline/main.ts --seen <file> --dry-run` | Runs the news search locally and prints what it would add (needs `EXA_API_KEY` and `ANTHROPIC_API_KEY`). |
+| `node pipeline/main.ts --seen <file> --dry-run` | Runs the news search locally and prints what it would add (needs `EXA_API_KEY` and, locally, `ANTHROPIC_API_KEY`). |
 
 ## Project structure
 
