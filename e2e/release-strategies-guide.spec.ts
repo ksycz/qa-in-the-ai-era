@@ -13,8 +13,8 @@ test.describe('release strategies guide', () => {
   });
 
   test('shows the major tag moving in the Action release, at a pinned commit', async ({ page }) => {
-    const step = page.locator('.snippet', { hasText: 'Move the major tag' });
-    await expect(step).toContainText('git push --force');
+    const step = page.locator('.snippet', { hasText: 'git push --force origin' });
+    await expect(step).toContainText('Move the major tag');
     await expect(step.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
       'href', /^https:\/\/github\.com\/ksycz\/ai-provenance-action\/blob\/[0-9a-f]{40}\/\.github\/workflows\/release\.yml#L50-L56$/,
     );
