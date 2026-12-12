@@ -5,28 +5,19 @@ test.describe('tests from requirements guide', () => {
     await page.goto('/guides/tests-from-requirements');
   });
 
-  test('follows the guide skeleton', async ({ page }) => {
+  test('follows the concept skeleton', async ({ page }) => {
     await expect(page.locator('article h2')).toContainText([
-      'Why it matters', 'How it works', 'What changes with AI', 'A requirement template and a review checklist you can copy', 'Code', 'Pitfalls', 'Remember', 'Sources',
+      'Why it matters', 'How it works', 'What changes with AI', 'Pitfalls', 'Remember', 'Sources',
     ]);
   });
 
-  test('shows the requirement from the golden path at a pinned commit', async ({ page }) => {
-    const requirement = page.locator('.snippet', { hasText: 'Inputs from our own system' });
-    await expect(requirement).toContainText('REQ-TL-1');
-    await expect(requirement.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/requirements\/daily-transfer-limit\.md#L10-L37$/,
+  test('links to the how-to for the review checklist', async ({ page }) => {
+    await expect(page.locator('article').getByRole('link', { name: 'the review checklist' }).first()).toHaveAttribute(
+      'href', '/guides/write-testable-requirements#2-review-each-rule-with-the-checklist',
     );
   });
 
-  test('the rewritten requirement says the invalid amount is checked first', async ({ page }) => {
-    const row = page.locator('table tr', { hasText: 'REQ-TL-3' }).first();
-    await expect(row).toContainText('INVALID_AMOUNT');
-    await expect(row).toContainText('checked first');
-  });
-
-  test('the expected value needs a human, not a script', async ({ page }) => {
-    const row = page.locator('table tr', { hasText: 'Expected values come from the requirement' });
-    await expect(row).toContainText('This one needs a human.');
+  test('shows no writer notes', async ({ page }) => {
+    await expect(page.locator('article')).not.toContainText('Suggested labs');
   });
 });
