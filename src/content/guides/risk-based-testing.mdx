@@ -1,13 +1,15 @@
 ---
 title: "Risk-based testing and service tiers"
-description: Rate risk by likelihood and impact, give each service a tier, and let the tier set the gate's bar. Strict where money moves, light where it doesn't.
+description: Why test effort should follow risk, how likelihood and impact set the risk level, and how a service tier writes the impact down once so a gate can act on it. What changes when agents write the code.
 section: quality-gates
 order: 2
 gateJobs: [fast, evidence, e2e]
-tldr: Risk-based testing spends test effort where a failure would hurt most. A tier names how much a service's failure would hurt, so the gate can ask more of Tier 1 code and less of the rest. When agents write the code, the tier and the risk list tell them, and the reviewer, what must be proven.
+tldr: Risk-based testing spends test effort where a failure would hurt most. A risk's level comes from its likelihood and impact. A tier names how much a service's failure would hurt, so the gate can ask more of Tier 1 code and less of the rest. When agents write the code, the tier and the risk list tell them, and the reviewer, what must be proven.
 author: Katarzyna Vaňous
 reviewed: 2026-12-11
 tags: [risk-based testing, service tiers, quality gates, risk register, mutation testing, istqb]
+format: concept
+pair: set-up-risk-based-testing
 labs:
   - lab: quality-golden-path
     label: risks.yml · the tier and five risks, each linked to a requirement
@@ -96,161 +98,20 @@ Once the tier is written down in the repo, the gate can read it:
 
 ## What changes with AI
 
-These points are the author's reasoning, grounded in the lab files shown under Code. None is a claim from an outside source.
+These points are the author's reasoning, grounded in the lab files shown in [Set up risk-based testing](/guides/set-up-risk-based-testing). None is a claim from an outside source.
 
 - **Effort must follow risk, because volume no longer limits you.** An agent writes code faster than people can read it. Reviewers can't give every line the same care, so the tier decides where the deep review and the slow gates go.
 - **Tell the agent the tier and the risks.** In the lab, `AGENTS.md` opens with "This repo is a Tier 1 service" and points the agent at `requirements/` and `risks.yml` before it writes a line. An agent can't take care it hasn't been told to take.
 - **The risk list is the review oracle.** A reviewer facing agent-written code can ask one concrete question per risk: which test proves this, and would it fail if the code were wrong? The lab's PR template asks for the requirement, the risks touched and the test intent on Tier 1 changes.
-- **Never let the agent lower a tier.** Lowering a tier is the cheapest way to make a red gate green. The tier file belongs to the quality owners, the agent is told to change it only when the task is about it and to say so, and code-owner review backs that up. In the lab, part of this is built and part is not: see below. Which rules belong in instructions and which in code is the subject of [AGENTS.md vs hooks](/guides/agents-md-vs-hooks).
+- **Never let the agent lower a tier.** Lowering a tier is the cheapest way to make a red gate green. The tier file belongs to the quality owners, the agent is told to change it only when the task is about it and to say so, and code-owner review backs that up. In the lab, part of this is built and part is not: see [Set up risk-based testing](/guides/set-up-risk-based-testing#in-the-lab). Which rules belong in instructions and which in code is the subject of [AGENTS.md vs hooks](/guides/agents-md-vs-hooks).
 - **Naming a risk is not proving it.** An agent will happily put `RISK-TL-BOUNDARY` in a test name. Whether that test would catch a real bug is a separate question, which mutation testing answers. See [Mutation testing](/guides/mutation-testing).
-
-## Code
-
-All examples are from `quality-golden-path` at a pinned commit. It is a demo with one Tier 1 service, a synthetic daily transfer limit, and made-up data. Each block says what is **built** at that commit and what is only **planned**.
-
-### 1. The tier and the risk list (built)
-
-`risks.yml` names the service and its tier, and lists five risks, each linked to a requirement:
-
-<LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-20" mark="3-4" />
-
-Note what it doesn't have: no likelihood or impact per risk. By the ISTQB definition it is a risk list rather than a full risk register. With one service whose risks all concern money, there is little to rank. A team with many services of mixed impact would add the scores.
-
-The requirement carries the tier too:
-
-<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="3-4" />
-
-### 2. The bar lives in one file the QA Guild owns (numbers built, tier declared only)
-
-`quality.yml` holds the tier and the numbers the gates read:
-
-<LabSnippet lab="quality-golden-path" path="quality.yml" lines="1-13" mark="2-5" />
-
-Read lines 2 to 5 carefully. Only the numbers are wired: `mutation_score_min` and the PR size limits. `tier`, `standard_version`, `risk_check` and `waivers` are declared for review and marked "not read by any gate yet". At this commit, nothing switches a gate on or off by tier. The repo has one Tier 1 service, so every gate always runs.
-
-### 3. How the bar reaches the gate (built)
-
-Stryker reads `mutation_score_min` from `quality.yml` and uses it as the break threshold, so the number the Guild sets is the number CI enforces:
-
-<LabSnippet lab="quality-golden-path" path="stryker.config.mjs" lines="5-10" lang="js" />
-
-<LabSnippet lab="quality-golden-path" path="stryker.config.mjs" lines="22-23" lang="js" />
-
-In CI that is Stage 2, the `evidence` job, labelled with the tier:
-
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="145-160" mark="15" />
-
-### 4. Every risk has a test naming it (built)
-
-Stage 1 (`fast`) runs `npm run check:risks`:
-
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="134-135" />
-
-The script reads each risk and its requirement from `risks.yml`, and fails unless a `describe` title in the unit tests names both:
-
-<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="18-33" lang="js" />
-
-Tests name the risk and the requirement in their `describe` or test name. The rule is in the writing-tests skill every agent reads:
-
-<LabSnippet lab="quality-golden-path" path=".claude/skills/writing-tests/SKILL.md" lines="36-41" lang="ts" />
-
-A real one, from the unit tests:
-
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="32-38" />
-
-Know the check's limits. It reads only `describe` titles in `tests/**/*.test.ts`, so the end-to-end tests don't count. It matches text, so a `describe` left inside a comment would still count. It answers "is every risk named?", not "is every risk proven?".
-
-### 5. Proven, not just named: Risk Coverage (built, run by hand)
-
-`src/risk-coverage.ts` answers the second question. A risk counts as covered only if the suite detects at least 80% of the mutants in the code its tests run:
-
-<LabSnippet lab="quality-golden-path" path="src/risk-coverage.ts" lines="1-5" />
-
-<LabSnippet lab="quality-golden-path" path="src/risk-coverage.ts" lines="48-54" mark="5" />
-
-It runs by hand (`npm run risk-coverage`) and is not a gate. The README says so in its commands table.
-
-### 6. At least one end-to-end test per Tier 1 risk (built)
-
-Stage 4 drives the transfer page in a real browser, with tests named after each risk:
-
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="192-195" />
-
-<LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="22-22" />
-
-### 7. The agent is told the tier (built)
-
-`AGENTS.md` starts with it and makes the requirement the oracle:
-
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="1-7" mark="3" />
-
-Its Definition of Tested is the Tier 1 bar in words:
-
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="22-31" />
-
-### 8. The agent changes the tier only on purpose (instruction built, enforcement only in the team setup)
-
-`AGENTS.md` says the quality configuration, `risks.yml` tiers included, belongs to the QA Guild, and may change only when the task is about it and the PR says so:
-
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="37-37" />
-
-`CODEOWNERS` gives those files to the Guild:
-
-<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-5" lang="txt" />
-
-The team version of the branch ruleset requires a code owner's review (`.github/rulesets/main.json` lines 11 to 19). Its comment on line 2 says the live demo runs with no required approvals, because one account can't approve its own pull request. So in the demo, nothing in GitHub enforces the "don't lower the tier" rule. It rests on `AGENTS.md` and on human review. In the team setup, code-owner review on `risks.yml` and `quality.yml` enforces it.
-
-### 9. Reviewers get the risks on the PR (built)
-
-The template asks for them on every code change, and the PR checks fail a code change that leaves them out:
-
-<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="7-13" />
-
-### Planned, not built at the pinned commit
-
-| Idea | Where it is written down |
-|---|---|
-| Switching gates on and off by tier. Today the repo has one Tier 1 service, so every gate always runs | `quality.yml` lines 3 to 5; README, "Built here, and only described" |
-| Tiering per change: pick the gates from the tier of the files touched, not of the whole repo | ROADMAP, "Later" |
-| Risk Coverage as a nightly job instead of by hand | README, "Built here, and only described"; `dashboard/risk-coverage.ts` lines 4 to 6 |
-| A guard hook that asks before an agent edits `risks.yml` or `quality.yml`, so a tier can't be lowered quietly | The owner's plan, not yet in the repo |
-
-Declared but not read by any script, with no plan written down to wire them: `risk_check` and `waivers` in `quality.yml` (lines 9 and 12). Out of scope on purpose: an AI reviewer that approves or merges on its own (ROADMAP, "Not planned").
-
-## Tiers in the gate
-
-The Tier 1 column is the lab's bar. Each cell says whether the lab builds it as a check, only states it as an instruction, or plans it. The Tier 2 and Tier 3 columns are **an example to adapt**, not taken from a source or from the lab. The bars follow ISTQB's list of mitigations (techniques and coverage, reviews and static analysis, independence, regression testing) [1], scaled to the impact.
-
-| Bar | Tier 1: money moves, customer data, access, safety | Tier 2 (example to adapt): important, not customer-critical | Tier 3 (example to adapt): internal, low impact |
-|---|---|---|---|
-| Stage 0 · PR checks: title, size, secrets, payment data, new packages, tests kept | Every PR (lab: built) | Every PR | Every PR |
-| Lint, types, unit tests | Required (lab: built) | Required | Required |
-| Every risk has a test naming it | Required (lab: built) | Required for the risks listed | Optional |
-| Mutation score on changed code | At least 80% (lab: built, from `quality.yml`) | On the core logic only, bar set by the owners | Not run on PRs |
-| Property-based tests for rules with limits | Required (lab: instruction in `AGENTS.md` line 23, no check) | Where a rule has a limit | Not required |
-| Smoke and end-to-end | Smoke, plus at least one e2e test per risk (lab: built) | Smoke | Smoke if it has a UI or API |
-| Reviewers | One approval, never from the person who ran the agent. A code owner too when the quality configuration changes (lab: instruction in `AGENTS.md` line 39; enforced only in the team ruleset, not in the live demo) | One reviewer | One reviewer |
-| Changing the tier | QA Guild review (lab: `CODEOWNERS` and an instruction in `AGENTS.md`; review enforced only in the team ruleset, not in the live demo) | QA Guild review | QA Guild review |
-| Deploy | Gradual rollout with automatic rollback (lab: planned, ROADMAP "Later": canary release) | Normal deploy | Normal deploy |
-
-**When code changes tier.** Treat moving up and moving down differently. Moving up (a reporting service starts to decide payments) raises the bar from the next pull request, so the existing code may fail the stricter gate the first time it is touched. That is the point: old code is gated when a PR touches it, as with mutation testing on changed code. Moving down needs the owners' approval and a reason in the PR, because it lowers the bar for every change after it. And if one module serves two tiers, the high water mark applies [10]: it takes the higher tier, or you split it.
 
 ## Pitfalls
 
 - **Everything becomes Tier 1.** If every service is critical, none is, and every pull request waits for the slowest gate. People then find ways around it. Ask for evidence of impact (money, customer data, access, safety, legal duty) before granting Tier 1. Google's SRE book makes the same case for reliability targets: more than the business needs is cost, not safety [9].
 - **Tiers nobody revisits.** A service that started as an internal tool may now take payments. Put a review date on the tier, and revisit it when a service gains new data, new users or new dependencies [6].
-- **Risk scores without tests behind them.** A register with "High / High" next to every risk and no test linked to any of them is paperwork. Link each risk to a requirement and to tests that name it, and fail the build when one is missing.
-- **Tests that name a risk but prove nothing.** The opposite failure: every risk has a test, and the tests assert what the code does. Measure whether the tests would catch a bug in that risk's code, as the lab's Risk Coverage does.
-- **The tier lives in a wiki.** A gate can't read a wiki page. Keep the tier in the repo, next to the code, in a file with owners.
-- **A tier the agent can edit freely.** If the same pull request can lower the tier and change the code, the gate is advice. Protect the file with code-owner review.
 
-## In the cloud / at scale
-
-- **A service catalog holds the tier.** With hundreds of services, the tier lives in a catalog entry per service, and the CI template reads it from there or from a file in each repo. One source of truth either way.
-- **One gate template, bars per tier.** A shared workflow reads the tier and picks the stages and thresholds. Teams don't copy and tune YAML by hand.
-- **Tier per change.** In a monorepo, choose the bar from the tier of the files a pull request touches. The lab lists this as "Later" in its ROADMAP.
-- **Tiers drive more than tests.** The same label sets on-call coverage, support hours and recovery plans [8], and reliability targets [7]. Keep one tier per service for all of them, so QA and SRE don't argue from two different lists.
-- **Audit the tiers.** Report how many services sit in each tier, and when each was last reviewed. A growing Tier 1 share is the first sign of the "everything is Tier 1" pitfall.
+For the pitfalls in setting up tiers and risk checks, see [Set up risk-based testing](/guides/set-up-risk-based-testing#pitfalls).
 
 ## Remember
 
