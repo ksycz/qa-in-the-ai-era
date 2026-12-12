@@ -82,7 +82,7 @@ data/
 snippets/         Small type-checked code examples that don't belong in a lab
 e2e/              Playwright and axe tests
 scripts/          Lab and link checks
-pipeline/         Daily news search: queries.yaml, search, scoring, and the scripts the news workflow runs
+pipeline/         Daily news search: queries.yaml, sources.yaml (blocked domains), search, scoring, and the scripts the news workflow runs
 docs/             Design spec, plans and owner setup
 ```
 
@@ -91,7 +91,7 @@ docs/             Design spec, plans and owner setup
 - **A guide** goes in `src/content/guides/<slug>.mdx`, **a test type** in `src/content/test-types/<slug>.mdx`. The required fields are in [`schemas.ts`](src/content/schemas.ts).
 - New pages start as `status: draft`. Drafts are built only for tests, never deployed. To publish one, set `status: published` and a `reviewed:` date.
 - Every link between pages, labs and radar entries is checked at build time. A link to a page that doesn't exist, including one that is still a draft, fails the build and names the page.
-- **A news item** goes in `src/content/news/<date>-<slug>.md` and always links its original source. Before adding one, open the source and check it says what the summary claims, then run `npm run check:news`. A weekly workflow re-checks every source link.
+- **A news item** goes in `src/content/news/<date>-<slug>.md` and always links its original source. Before adding one, open the source and check it says what the summary claims, then run `npm run check:news`. A weekly workflow re-checks every source link. Use reliable sources only: official docs, changelogs, release notes or newsletters, research papers, or established publications; for a release, link the official release page, not an aggregator.
 
 ### Showing lab code
 

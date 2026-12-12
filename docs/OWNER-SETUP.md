@@ -104,6 +104,7 @@ If a run fails with `Authentication failed`, the reason is under **Workload iden
 
 **Tuning:**
 - The search queries are in `pipeline/queries.yaml`.
+- Only reliable sources are accepted: official docs, websites, changelogs, release notes and newsletters, research papers, and established publications. Claude labels each item's source type, and items it labels `other` (aggregators, personal blogs with ads, content farms) are dropped. To block a site outright, add its domain to `pipeline/sources.yaml`; the run comment lists every dropped result and why.
 - The model is `claude-sonnet-5-5`. To change it, add a repository **variable** (not a secret) named `NEWS_MODEL`.
 
 **Expected cost:**
