@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write # the github-actions bot posts the daily report comment that mentions the owner
       id-token: write # lets the run ask GitHub for an identity token for Anthropic; only this job has it
     steps:
       - name: Check the keys are set
@@ -85,6 +85,9 @@ jobs:
           OPEN: ${{ steps.prepare.outputs.open }}
           GH_TOKEN: ${{ secrets.NEWS_PAT }}
           NEWS_PAT: ${{ secrets.NEWS_PAT }}
+          # The report comment comes from the bot and mentions the owner, so GitHub emails them.
+          COMMENT_TOKEN: ${{ github.token }}
+          NOTIFY: ${{ github.repository_owner }}
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'

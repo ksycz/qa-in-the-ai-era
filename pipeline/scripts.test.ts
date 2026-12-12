@@ -41,6 +41,11 @@ beforeEach(() => {
     gh,
     `#!/usr/bin/env bash
 echo "gh $*" >> "${root}/gh.log"
+if [ "$1 $2" = "pr comment" ]; then
+  echo "token=\${GH_TOKEN:-}" >> "${root}/comments.log"
+  while [ $# -gt 0 ]; do [ "$1" = "--body-file" ] && cat "$2" >> "${root}/comments.log"; shift; done
+  exit 0
+fi
 case "$1 $2" in
   "pr list") cat "${root}/open" 2>/dev/null || true ;;
   "pr view") cat "${root}/state" 2>/dev/null || echo OPEN ;;
@@ -63,7 +68,30 @@ esac
   git(`clone -q --bare ${seed} ${origin}`);
 });
 
+const comments = () => (existsSync(join(root, 'comments.log')) ? readFileSync(join(root, 'comments.log'), 'utf8') : '');
+
 describe('news workflow scripts', () => {
+  test('the report comment comes from the comment token and mentions the owner, so GitHub emails them', { timeout: 30_000 }, () => {
+    env = { ...env, GH_TOKEN: 'owner-pat', COMMENT_TOKEN: 'bot-token', NOTIFY: 'ksycz' };
+    run(['b.md', 'c.md'], { b: 'd', c: 'd' });
+    expect(comments()).toContain('token=bot-token');
+    expect(comments()).toContain('@ksycz 2 new news item(s) to review.');
+    expect(comments()).toContain('report');
+  });
+
+  test('without NOTIFY or COMMENT_TOKEN the comment is the plain report, sent with GH_TOKEN', { timeout: 30_000 }, () => {
+    env = { ...env, GH_TOKEN: 'owner-pat' };
+    run(['b.md'], { b: 'd' });
+    expect(comments()).toContain('token=owner-pat');
+    expect(comments()).not.toContain('@');
+  });
+
+  test('no new items: no comment, so no email', { timeout: 30_000 }, () => {
+    env = { ...env, COMMENT_TOKEN: 'bot-token', NOTIFY: 'ksycz' };
+    run([], {});
+    expect(comments()).toBe('');
+  });
+
   test('first run: opens the PR with the new item and saves the seen list', { timeout: 30_000 }, () => {
     expect(run(['b.md'], { 'https://x.example/b.md': '2026-12-11' })).toBe('');
     expect(ls('news/pending')).toEqual(['a.md', 'b.md']);
