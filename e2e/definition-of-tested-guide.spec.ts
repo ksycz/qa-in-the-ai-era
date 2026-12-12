@@ -13,8 +13,8 @@ test.describe('definition of tested guide', () => {
   });
 
   test('sets the Definition of tested apart from its neighbours', async ({ page }) => {
-    const row = page.locator('table tr', { hasText: 'Definition of Ready' });
-    await expect(row).toContainText('Can we start this story?');
+    const row = page.locator('table tr', { hasText: 'Can we start this story?' });
+    await expect(row).toContainText('Definition of Ready');
     await expect(page.locator('article')).toContainText('testers call it exit criteria');
   });
 

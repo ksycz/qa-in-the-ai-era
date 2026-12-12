@@ -1,12 +1,14 @@
 ---
 title: "Definition of tested: when is a change actually tested?"
-description: A written, shared agreement on what "tested" means, which a gate or a reviewer can check. Why agents need it, what goes in it, and what continues after release.
+description: A written, shared agreement on what "tested" means, which a gate or a reviewer can check. How it differs from acceptance criteria and the Definition of Done, why agents need it, and what continues after release.
 section: foundations
 order: 2
-tldr: '"Tested" is not a feeling or a green tick. It is a short written list the team agrees on, like a Definition of Done for testing. Each item says what evidence counts and who checks it: the gate or a person. When an agent writes the code and its tests, that list is the only fair way to say "done".'
+tldr: '"Tested" is not a feeling or a green tick. It is a short written list the team agrees on, like a Definition of Done for testing. Each item says what evidence counts and who checks it: the gate or a person. When an agent writes the code and its tests, that list is the only fair way to say "done". And it only covers the time before the merge: watch the same risks in production.'
 author: Katarzyna Vaňous
 reviewed: 2026-12-12
 tags: [definition of tested, definition of done, exit criteria, risk-based testing, mutation testing, quality gates, shift-right]
+format: concept
+pair: write-a-definition-of-tested
 labs:
   - lab: quality-golden-path
     label: AGENTS.md · the Definition of Tested (Tier 1)
@@ -28,7 +30,6 @@ labs:
     path: docs/test-strategy.md
 status: draft
 ---
-import LabSnippet from '../../components/code/LabSnippet.astro';
 import LabLinks from '../../components/LabLinks.astro';
 
 ## Why it matters
@@ -93,148 +94,7 @@ A team can survive with an unwritten rule, because people ask each other. An age
 - **Deleting a test is the cheapest way to go green.** An agent stuck on a red test can skip it, loosen it or remove it. The definition must say that removing or weakening a test needs a person's approval, and a gate should catch it.
 - **The agent can use the definition too.** If the list is in the repo, the agent can check its own work against it before opening the PR. That saves review rounds. It does not replace the gate or the reviewer.
 
-## A definition you can copy
-
-Adapt the numbers and tiers to your team. Each item says who checks it today in a typical setup: **gate checks it** (a CI job fails the PR) or **a person checks it** (a reviewer or tester, in the PR). Some items are both: the gate checks that something is there, and a person checks that it is right.
-
-Put this in your repo (for example in `AGENTS.md` or `docs/definition-of-tested.md`) so people and agents read the same text. The template is this site's house view, not a standard. That includes the bar of at least 80% mutation score for Tier 1, and a PR that always says what was not tested.
-
-### Definition of tested (template)
-
-**1. Tests come from the requirement and its risks.**
-Every test names the requirement and the risk it proves. Expected values come from the requirement, not from running the code. Writing the tests first helps: in the test-first approaches ISTQB describes (TDD, ATDD, BDD), tests are defined before the code, and ATDD derives them from the acceptance criteria.
-*Gate checks it* that every listed risk has a test naming it. *A person checks it* that the expected values come from the requirement.
-
-**2. The test types match the risk tier.**
-The tier decides which levels and types are required: for example unit and property-based tests for the rules, API smoke tests, and end-to-end tests for the main journeys. Higher risk means more levels and more thoroughness. See [Risk-based testing and service tiers](/guides/risk-based-testing).
-*Gate checks it* that each required stage ran and passed. *A person checks it* that the tier is right for the change.
-
-**3. Negative and boundary cases are covered.**
-Every limit is tested at the limit, just over and just under. Invalid input is rejected for the right reason.
-*A person checks it.* A mutation gate (item 4) catches many missing boundary tests indirectly, because boundary mutants survive.
-
-**4. There is evidence that the tests catch bugs.**
-Mutation score on changed code meets the tier's bar: at least 80% for Tier 1. Coverage is reported for information only, never as the target.
-*Gate checks it.*
-
-**5. What was explored by hand is written down.**
-For changes a user sees or that touch a high risk, someone explores beyond the scripted tests, within a time box and with a goal, and notes what they tried and found.
-*A person checks it.*
-
-**6. Regression stays green, and no test was removed or weakened.**
-The full suite passes. Fewer tests, fewer assertions or more skipped tests than before need a line in the PR saying why, and the approval of a person who owns the tests.
-*Gate checks it* that the counts did not drop, or that the line is there. *A person checks it* by approving the removal in review, and by checking that no expected value was quietly changed.
-
-**7. Non-functional checks run where they matter.**
-If the change can affect performance, security, accessibility or reliability, the right check runs (for example a load test, a dependency audit, an accessibility scan). If none is needed, the PR says why.
-*Gate checks it* for checks that are automated. *A person checks it* that the right ones were chosen.
-
-**8. Test data is synthetic.**
-No real customer data, card numbers, account numbers or secrets in tests, fixtures or logs. See [Secrets and customer data](/guides/secrets-and-customer-data).
-*Gate checks it* for known patterns (secrets, card numbers, IBANs). *A person checks it* for anything a pattern can't see, such as real names or addresses.
-
-**9. The PR says what was tested, what wasn't, and why.**
-The description names the requirement and risks, says in plain words what the new tests prove and how they would fail, lists what was not tested and why ("Nothing" is an answer), and gives the steps to see the change work.
-*Gate checks it* that the sections are there and not empty, including the requirement, risks and test intent. *A person checks it* that what they say is true.
-
-**10. A person who did not write the change approves it.**
-For agent-written changes, the person who ran the agent is the author, not the approver.
-*Gate checks it* through branch rules (required review). *A person checks it* by doing the review.
-
-### Which items a gate can check, and which need a person
-
-The table maps the template to the golden path lab, at the pinned commit. "Built" means a gate runs it today. "A person" means the lab's definition asks for it and a reviewer checks it. "Described" means the repo describes the rule, but the live demo doesn't enforce it.
-
-| Item | Golden path today | Where |
-|---|---|---|
-| 1. From requirement and risks | **Built.** `check:risks` fails if a risk in `risks.yml` has no `describe` in the unit tests that names both the risk ID and its requirement ID. Whether the expected values come from the requirement is left to the reviewer. | Stage 1 · Fast |
-| 2. Test types by tier | **Built for one tier.** Unit and property tests, smoke and end to end all run for every code change. `quality.yml` declares a tier, but marks that key "not read by any gate yet": the lab has one Tier 1 service, so every gate always runs. | Stages 1 to 4 |
-| 3. Boundaries | **A person.** Required in `AGENTS.md`; mutation testing catches a missing boundary test indirectly. | Review |
-| 4. Tests catch bugs | **Built.** Mutation score of at least 80% on changed code, read from `quality.yml`. | Stage 2 · Evidence |
-| 5. Explored by hand | **A person.** In the lab's definition: the PR says under "How to test locally" what was tried and what it found. The gate only checks that this section has more than the default commands. | Review |
-| 6. Nothing removed or weakened | **Built.** `check:tests` compares test titles, assertions and skips with `main`. A drop needs a `Test removed:` line saying why; the approval is a code owner's review on GitHub. | PR checks, and review |
-| 7. Non-functional | **A person.** In the lab's definition: added where the risk calls for them. No automated non-functional check runs yet; accessibility checks are on the roadmap as "Later". | Review |
-| 8. Synthetic data | **Built for patterns.** gitleaks for secrets; `check:data` for card numbers and IBANs. | PR checks |
-| 9. What was and wasn't tested | **Built.** `check:description` requires "What and why", "How to test locally", "Not tested, and why" and "Checklist" on every PR, and on a code change the requirement, risks touched and test intent under "Tier 1 only". Whether the answers are true is for the reviewer. | PR checks, and review |
-| 10. Independent approval | **Described.** The team ruleset in the repo requires one approval and code-owner review. The live demo uses no required approval, because one account can't approve its own PR. | Branch rules |
-
-The pattern is the same as in [AGENTS.md vs hooks](/guides/agents-md-vs-hooks): the gate checks *that* something is there, and a person checks *that it is right*. A gate can count assertions. It can't tell whether an assertion expects the right number.
-
-## Code
-
-### 1. The lab's own Definition of tested
-
-The golden path puts the definition in `AGENTS.md`, which both people and agents read. It is short, and each line points at evidence.
-
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="22-31" mark="8-10" />
-
-The last three lines are the ones a green run can't show: what was explored by hand, which non-functional checks the risk called for, and what was not tested. Line 20, just above the definition, says what "done" means for the agent: every gate green, and every risk the change touches has a test whose `describe` names the risk and the requirement.
-
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="20-20" />
-
-The gate checks part of that, as the next two snippets show.
-
-### 2. The risks the tests must name
-
-Each risk links to a requirement. A test names both IDs in its `describe`, so the link from requirement to risk to test is visible and checkable.
-
-<LabSnippet lab="quality-golden-path" path="risks.yml" lines="5-20" />
-
-### 3. The gate that keeps risks and tests in step
-
-The check reads every `describe` title in the unit test files, and fails for each risk that no title names together with its requirement. An ID in an `it` title or a comment doesn't count.
-
-<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="18-34" lang="js" mark="3-4,12-13" />
-
-It checks that a test names the risk, not that the test proves it, and not that it is the risk this change touched. The end-to-end tests in `e2e/` don't count towards it. A reviewer, and the mutation gate, check the rest.
-
-### 4. The bar comes from one file the QA Guild owns
-
-`quality.yml` holds the numbers. Stryker reads the mutation bar from it, so the number the team agreed is the number CI enforces. Keys that no gate reads yet say so, so nobody edits them expecting a change.
-
-<LabSnippet lab="quality-golden-path" path="quality.yml" lines="6-13" mark="4" />
-
-<LabSnippet lab="quality-golden-path" path="stryker.config.mjs" lines="5-10" lang="js" />
-
-### 5. No test removed or weakened without a code owner
-
-An agent stuck on a red test can make it green by deleting it. This check counts tests, assertions and skips, and fails the PR if they drop, unless the description has a `Test removed:` line.
-
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="5-13" lang="js" mark="6-8" />
-
-The line records why. On its own it approves nothing: the approval is a code owner's review on GitHub, because `tests/`, `e2e/`, `smoke/` and the runner configs are in `.github/CODEOWNERS`. That review is required by the team ruleset; the live demo can't require it, as row 10 of the table above explains. A loosened assertion, such as `toBe` changed to `toBeDefined`, keeps the count the same. Mutation testing or the reviewer has to catch that.
-
-### 6. The PR says what was tested, and what wasn't
-
-The template asks for the requirement, the risks touched and the test intent: what the new tests prove and how they would fail. It also asks what was explored by hand, and what was not tested and why.
-
-<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="7-26" mark="18-20" />
-
-`check:description` fails a PR that skips a section, leaves one empty, or gives only the default commands under "How to test locally". On a code change, each "Tier 1 only" field needs an answer of its own. "Not tested, and why" is on every PR, and "Nothing" is an answer. ISTQB lists unmitigated risks among the typical contents of a test completion report; this section is where a PR names them.
-
-<LabSnippet lab="quality-golden-path" path="scripts/pr-description.mjs" lines="31-64" lang="js" mark="1" />
-
-The check sees that the answers are there. Whether they are true is for the reviewer.
-
-### 7. One required check sums it up
-
-All stages feed one job, `gate · can this PR merge?`, which is the only required check on `main`. One name covers every item the gate can check.
-
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="229-235" />
-
-For how to build a gate like this, see [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions).
-
-### 8. Requirements to tests, with gaps named (second lab)
-
-The `playwright-ai-qa-workflow` lab writes its "done" into a one-page test strategy, and a traceability report maps every requirement to the tests that carry its ID.
-
-<LabSnippet lab="playwright-ai-qa-workflow" path="docs/test-strategy.md" lines="59-69" mark="7-9" />
-
-Note how it treats coverage: the report is read for lines that didn't run, and each one is tested or explained. The percentage itself is not a goal. That is the use the Pitfalls below recommend.
-
-The report fails CI on a new gap, on a known gap that is now covered, and on a test title with an unknown ID:
-
-<LabSnippet lab="playwright-ai-qa-workflow" path="scripts/traceability.ts" lines="143-147" />
+To write one for your team, start from the template and the lab checks in [Write your Definition of tested](/guides/write-a-definition-of-tested).
 
 ## Quality does not end with the release
 
@@ -256,12 +116,8 @@ The [SRE for QA](/sre) section covers each of these in depth.
 
 ## Pitfalls
 
-- **Writing it and never checking it.** A definition nobody enforces is a wish list. Every item needs an owner: the gate or a named role.
-- **Too long to read.** If the list has thirty items, nobody reads it, and the agent reads it in a different way each time. Keep it to about ten items and link the detail.
 - **Coverage as the bar.** ISTQB lists coverage as a typical exit criterion, and it is a useful way to find untested code. As a target, it is easy to reach with tests that check nothing. Martin Fowler makes the same point. Report coverage; gate on evidence that tests catch bugs.
 - **One bar for everything.** A copy change and a payment rule should not need the same evidence. Tie the items to risk tiers.
-- **Trusting the gate on "that it is right".** A gate checks that a `Test removed:` line or a PR section exists. A reviewer still has to read it.
-- **No "not tested".** A PR that only lists what was tested hides the gaps. Ask for what wasn't tested and why, every time.
 - **Never changing it.** If an escaped bug doesn't lead to a question about the definition, the team learns nothing from it.
 
 ## Remember
@@ -280,7 +136,7 @@ All fetched and checked on 2026-12-11.
 | Source | What it supports |
 |---|---|
 | [Ken Schwaber and Jeff Sutherland: The 2020 Scrum Guide](https://scrumguides.org/scrum-guide.html), "Commitment: Definition of Done" | Definition of Done as a formal description of the Increment; organisational minimum; one shared definition for teams on one product |
-| [ISTQB: Certified Tester Foundation Level syllabus v4.0.1](https://www.istqb.org/certifications/certified-tester-foundation-level-ctfl-v4-0/) (2024), sections 1.3, 2.1.3 to 2.1.5, 2.2.2, 2.2.3, 4.2.2, 4.4.2, 4.5.2, 5.1.3, 5.2.3 and 5.3.2 | Exit criteria and Definition of Done; acceptance criteria; test-first approaches; testing shows presence, not absence, of defects; shift left doesn't mean later testing is neglected; exploratory testing; unmitigated risks in a test completion report |
+| [ISTQB: Certified Tester Foundation Level syllabus v4.0.1](https://www.istqb.org/certifications/certified-tester-foundation-level-ctfl-v4-0/) (2024), sections 1.3, 2.1.4, 2.1.5, 2.2.2, 2.2.3, 4.2.2, 4.4.2, 4.5.2, 5.1.3 and 5.2.3 | Exit criteria and Definition of Done; acceptance criteria; testing shows presence, not absence, of defects; shift left doesn't mean later testing is neglected; exploratory testing |
 | [Agile Alliance: Definition of Ready](https://www.agilealliance.org/glossary/definition-of-ready/) | Criteria a story must meet before it enters an iteration |
 | [Martin Fowler: Test Coverage](https://martinfowler.com/bliki/TestCoverage.html) (2012) | Coverage finds untested code; a poor target |
 | [Google SRE book: Service Level Objectives](https://sre.google/sre-book/service-level-objectives/) | SLOs as targets for a measured service level |
@@ -293,6 +149,6 @@ All fetched and checked on 2026-12-11.
 | [Pete Hodgson: Feature Toggles](https://martinfowler.com/articles/feature-toggles.html) (2017) | Feature flags separate deploying from releasing |
 | [Danilo Sato: Canary Release](https://martinfowler.com/bliki/CanaryRelease.html) (2014) | A change goes to a small share of users first |
 
-The lab examples are synthetic: [quality-golden-path](https://github.com/ksycz/quality-golden-path) (`AGENTS.md`, `risks.yml`, `quality.yml`, `stryker.config.mjs`, the check scripts, the PR template, the gate workflow, `ROADMAP.md` and `README.md`) and [playwright-ai-qa-workflow](https://github.com/ksycz/playwright-ai-qa-workflow) (`docs/test-strategy.md`, `scripts/traceability.ts`).
+The lab examples are synthetic: [quality-golden-path](https://github.com/ksycz/quality-golden-path) (`AGENTS.md`, `ROADMAP.md` and `README.md`).
 
 <LabLinks labs={frontmatter.labs} />
