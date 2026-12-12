@@ -15,7 +15,7 @@ test.describe('AGENTS.md vs hooks guide', () => {
     const guard = page.locator('.snippet', { hasText: 'export function hookAnswer' });
     await expect(guard).toContainText('exitCode: 2');
     await expect(guard.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.claude\/hooks\/command-guard\.ts#L186-L198$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.claude\/hooks\/command-guard\.ts#L226-L238$/,
     );
   });
 

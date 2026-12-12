@@ -14,7 +14,7 @@ test.describe('no tests removed or skipped guide', () => {
   test('shows how the check names a removed test, from the golden path at a pinned commit', async ({ page }) => {
     const gone = page.locator('.snippet', { hasText: 'A test that moved to another file keeps its title' });
     await expect(gone.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/test-guard\.mjs#L287-L295$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/test-guard\.mjs#L288-L296$/,
     );
   });
 
