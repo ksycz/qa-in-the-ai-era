@@ -6,9 +6,9 @@ test.describe('write a definition of tested guide', () => {
   });
 
   test('follows the how-to skeleton', async ({ page }) => {
-    await expect(page.locator('article h2')).toContainText([
+    await expect(page.locator('article h2')).toHaveText([
       'Before you start', 'A definition you can copy', 'In the lab',
-      'Check it works, and its limits', 'Pitfalls', 'Sources',
+      'Check it works, and its limits', 'Pitfalls', 'Sources', 'See it in the lab',
     ]);
   });
 

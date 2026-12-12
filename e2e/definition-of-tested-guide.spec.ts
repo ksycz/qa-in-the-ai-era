@@ -6,9 +6,9 @@ test.describe('definition of tested guide', () => {
   });
 
   test('follows the concept skeleton', async ({ page }) => {
-    await expect(page.locator('article h2')).toContainText([
+    await expect(page.locator('article h2')).toHaveText([
       'Why it matters', 'How it works', 'What changes with AI',
-      'Quality does not end with the release', 'Pitfalls', 'Remember', 'Sources',
+      'Quality does not end with the release', 'Pitfalls', 'Remember', 'Sources', 'See it in the lab',
     ]);
   });
 

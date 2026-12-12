@@ -88,7 +88,6 @@ For agent-written changes, the person who ran the agent is the author, not the a
 
 ## In the lab
 
-
 ### 1. The lab's own Definition of tested
 
 The golden path puts the definition in `AGENTS.md`, which both people and agents read. It is short, and each line points at evidence.
@@ -186,7 +185,7 @@ The pattern is the same as in [AGENTS.md vs hooks](/guides/agents-md-vs-hooks): 
 
 ### After the release
 
-The definition covers the evidence before the merge. What comes after it is on the concept page, in [Quality does not end with the release](/guides/definition-of-tested#quality-does-not-end-with-the-release).
+The definition covers the evidence before the merge. What comes after it, such as monitoring, checks in production and staged rollout, is on the concept page, in [Quality does not end with the release](/guides/definition-of-tested#quality-does-not-end-with-the-release).
 
 **In the golden path lab, none of this is built yet.** A scheduled synthetic check is the next item on the roadmap. Canary releases are listed as "Later". The README describes production checks and alerts as part of the strategy, not of the repo. The lab's own motto covers both halves: prove it before release, confirm it in production.
 
@@ -203,7 +202,7 @@ All fetched and checked on 2026-12-11.
 
 | Source | What it supports |
 |---|---|
-| [ISTQB: Certified Tester Foundation Level syllabus v4.0.1](https://www.istqb.org/certifications/certified-tester-foundation-level-ctfl-v4-0/) (2024), sections 2.1.3 and 5.3.2 | Test-first approaches (TDD, ATDD, BDD); unmitigated risks in a test completion report |
+| [ISTQB: Certified Tester Foundation Level syllabus v4.0.1](https://www.istqb.org/certifications/certified-tester-foundation-level-ctfl-v4-0/) (2024), sections 1.3, 2.1.3 to 2.1.5, 2.2.2, 2.2.3, 4.2.2, 4.4.2, 4.5.2, 5.1.3, 5.2.3 and 5.3.2 | Test-first approaches; exploratory testing; unmitigated risks in a test completion report |
 
 The lab examples are synthetic: [quality-golden-path](https://github.com/ksycz/quality-golden-path) (`AGENTS.md`, `risks.yml`, `quality.yml`, `stryker.config.mjs`, the check scripts, the PR template, the gate workflow, `ROADMAP.md` and `README.md`) and [playwright-ai-qa-workflow](https://github.com/ksycz/playwright-ai-qa-workflow) (`docs/test-strategy.md`, `scripts/traceability.ts`).
 
