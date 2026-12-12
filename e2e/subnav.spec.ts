@@ -7,7 +7,7 @@ const PAGES: { path: string; links: (string | RegExp)[] }[] = [
   { path: '/quality-gates', links: ['The gate', 'Gate checks', 'Ready-made gates', 'Test types'] },
   { path: '/sre', links: ['Reliability targets', 'Metrics', 'Checks in production', 'Observability', /Incidents/, /Tooling/] },
   { path: '/test-types', links: ['Functional', 'Non-functional'] },
-  { path: '/radar', links: ['Adopt', 'Assess'] },
+  { path: '/radar', links: ['Adopt', 'Trial', 'Assess'] },
 ];
 
 for (const { path, links } of PAGES) {
