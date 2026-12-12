@@ -16,7 +16,7 @@ test('the quality gates tab shows the gate, its check pages and the test types',
   // The e2e build includes drafts, so each written guide replaces its planned entry, and nothing is listed twice.
   for (const [title, href] of [['Pull request size', '/guides/pull-request-size'], ['New packages', '/guides/new-packages'], ['Secrets and customer data', '/guides/secrets-and-customer-data'], ['No tests removed or skipped', '/guides/no-tests-removed'], ['No real payment data', '/guides/no-real-payment-data']]) {
     await expect(checks.filter({ hasText: title }), title).toHaveCount(1);
-    await expect(checks.filter({ hasText: title }).getByRole('link'), title).toHaveAttribute('href', href);
+    await expect(checks.filter({ hasText: title }).getByRole('link', { name: title }), title).toHaveAttribute('href', href);
   }
   await expect(checks.filter({ hasText: /^Secrets/ }), 'no separate planned Secrets card').toHaveCount(1);
   await expect(page.getByRole('list', { name: 'Gate checks' }).getByText('planned', { exact: true }), 'every planned check has a page').toHaveCount(0);
