@@ -6,12 +6,15 @@ import Search from './Search.astro';
 
 interface Props { tab?: string; }
 const tab = currentTab(Astro.url.pathname, Astro.props.tab);
-const dots = ['k', 'k', 's', 'k', 'k', 'k'];
 ---
 <header class="site-header">
   <div class="container bar">
     <a class="logo" href="/">
-      <span class="dots" aria-hidden="true">{dots.map((d) => <i class={d === 's' ? 's' : ''}></i>)}</span>
+      <svg class="mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
+        <rect width="32" height="32" rx="7" />
+        <path class="prompt" d="M7 9.5l5.5 5.5L7 20.5" />
+        <path class="tick" d="M15.5 20.5l3 3L26 15" />
+      </svg>
       {SITE.title}
     </a>
     <nav aria-label="Main">
@@ -30,9 +33,12 @@ const dots = ['k', 'k', 's', 'k', 'k', 'k'];
   .site-header { border-bottom: 1px solid var(--line); }
   .bar { display: flex; align-items: center; gap: 28px; min-height: 64px; flex-wrap: wrap; }
   .logo { display: flex; gap: 10px; align-items: center; font: 800 1.15rem var(--font-head); color: var(--txt); text-decoration: none; }
-  .dots { display: grid; grid-template-columns: repeat(3, 6px); gap: 2px; }
-  .dots i { width: 6px; height: 6px; border-radius: 1.5px; background: var(--pass); }
-  .dots i.s { background: var(--fail); }
+  /* The mark: a prompt (>) and a tick. An agent writes, a test checks. The favicon is the same mark on green. */
+  .mark { flex: none; }
+  .mark rect { fill: var(--panel); stroke: var(--line); }
+  .mark path { fill: none; stroke-width: 3.4; stroke-linecap: square; }
+  .mark .prompt { stroke: var(--txt); }
+  .mark .tick { stroke: var(--pass); }
   nav ul { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
   nav a { color: var(--muted); text-decoration: none; font-size: 0.92rem; }
   nav a:hover, nav a[aria-current='page'] { color: var(--txt); }
