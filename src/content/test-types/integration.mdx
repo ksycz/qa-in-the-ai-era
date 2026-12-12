@@ -1,0 +1,35 @@
+---
+title: Integration
+description: Check that your code works across one real boundary, such as a real database, with what lies beyond it faked.
+layer: service
+kind: functional
+gateJobs: []
+what: An integration test checks the interactions between components or systems, in ISTQB's words. Teams use the word for very different things, so name the boundary each test crosses. A narrow integration test runs your code against one real dependency, such as Postgres started in a container by Testcontainers, and fakes the services you don't own.
+question: Does my code really work with the database, queue or service it talks to?
+whenYes:
+  - Code that writes SQL or uses an ORM, against the same database engine you run in production
+  - Config and wiring that only fail with the real dependency, such as column names and constraints
+  - Every pull request, after the unit tests, with a time budget
+whenNo:
+  - Rules, limits and calculations (use unit tests)
+  - The agreement between two services you own (use contract tests)
+  - Whether a customer can finish a journey (use end-to-end tests)
+tools:
+  primary: { name: Testcontainers }
+  alternatives:
+    - { name: Vitest, radar: vitest }
+    - { name: Playwright (API requests), radar: playwright }
+ai:
+  - An agent asked to fix a red integration test may mock the database. The test turns green and becomes a unit test. Check the real dependency is still started.
+  - Agents add sleeps and retries to hide slow starts and races. Ask for the cause instead.
+  - An agent may change the expected rows to match a broken query. Take expected values from the requirement.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [integration testing, Testcontainers]
+labs: []
+status: draft
+---
+
+Read more in [Integration testing](/guides/integration-testing) and [Write integration tests](/guides/write-integration-tests).
+
+No lab has an integration test against a real database yet. The golden path service keeps its data in memory.
