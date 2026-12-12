@@ -17,6 +17,9 @@ labs:
   - lab: playwright-ai-qa-workflow
     label: biome.json · Biome lint and format with Playwright rules
     path: biome.json
+  - lab: quality-golden-path
+    label: scripts/suppression-guard.mjs · fails a PR that adds a disable comment without a reason
+    path: scripts/suppression-guard.mjs
 status: draft
 ---
 import LabSnippet from '../../components/code/LabSnippet.astro';
@@ -78,6 +81,10 @@ Two of the owner's labs use a linter as a gate for tests that look fine but chec
 In `playwright-ai-qa-workflow`, Biome's Playwright rules are errors: no fixed waits, no `force` option, no waiting for `networkidle`, no `page.pause()`, and no skipped or focused tests:
 
 <LabSnippet lab="playwright-ai-qa-workflow" path="biome.json" lines="22-29" lang="json" />
+
+In `quality-golden-path`, a Stage 0 check stops new suppressions. `npm run check:suppressions` fails a pull request that adds an `eslint-disable`, `biome-ignore`, `@ts-ignore`, `@ts-expect-error` or `Stryker disable` comment, unless the description says what it switches off, why, and who approved it:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="116-121" />
 
 The speed numbers are the projects' own claims from their own benchmarks. Measure on your own code before you rely on them.
 
