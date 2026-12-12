@@ -20,6 +20,12 @@ labs:
   - lab: playwright-test-ai-inspector
     label: tests/e2e/helpers/purchase-journey.ts · a purchase journey with page objects
     path: tests/e2e/helpers/purchase-journey.ts
+  - lab: quality-golden-path
+    label: scripts/e2e.mjs · a 2-minute global timeout for the e2e run
+    path: scripts/e2e.mjs
+  - lab: playwright-test-ai-inspector
+    label: tests/auth.setup.ts · sign in once and save the session
+    path: tests/auth.setup.ts
   - lab: playwright-ai-qa-workflow
     label: The healer finds a planted bug and leaves six tests red
     path: docs/reviews/healer-planted-bug.md
@@ -77,24 +83,36 @@ Playwright's best practices give the main rules [1]:
 - **Sign in once, then reuse it.** "Tests can load existing authenticated state" [4], saved to a file. Only the sign-in test itself needs to type a password.
 - **Keep evidence on failure.** A **trace** records each step with the page, network and console. The `retain-on-failure` mode records every run and keeps the trace "only for runs that failed" [6]. Add screenshots on failure too.
 
+The inspector lab signs in once, in a setup project, and saves the session with `storageState`. Tests that need a signed-in user load that file:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="tests/auth.setup.ts" lines="11-19" />
+
+Its seeded-bug and drift runs sign in through the form in each test instead. Then one planted sign-in bug fails each test on its own, and doesn't stop the shared setup.
+
 ### Retries only to detect flakes
 
 This site's stance, from [Flaky tests](/guides/flaky-tests): **0 retries by default**. A test that fails once is red. If a team does use retries in CI, it should also set `failOnFlakyTests`, which exits "with an error if any tests are marked as flaky" [7]. Then a retry tells you the test is flaky, and it still can't merge green.
 
 Note one trap: the trace mode `on-first-retry` records nothing when retries are 0. Use `retain-on-failure` instead [6]. *(Author's reasoning.)*
 
+Both labs follow this stance. The golden path and the Playwright inspector lab run with `retries: 0` and `trace: 'retain-on-failure'`. The inspector finds flaky tests in a separate nightly run with `--retries=2`, where `failOnFlakyTests` is on, so retries never let a pull request pass.
+
 ### Where they run in the gate
 
 End-to-end tests run **last**, after the fast checks and after smoke. If the service doesn't start, smoke fails in a minute and the slow browser stage never begins. In the golden path this is Stage 3, and it waits for smoke with `needs`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="257-275" mark="5" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="257-268" mark="5,12" />
 
 When the suite grows, two Playwright features keep it fast:
 
 - **Parallelism.** "By default, test files are run in parallel" [9], in separate worker processes. `fullyParallel` also runs the tests inside one file in parallel. This only works when every test is isolated.
 - **Sharding.** Sharding means "splitting your tests into smaller parts called \"shards\"" [8], each run on its own machine with `--shard=1/4`, `--shard=2/4` and so on.
 
-Give the stage a time limit, both in Playwright and on the CI job, so a hung browser can't block the gate for hours. [Write end-to-end tests](/guides/write-end-to-end-tests) shows how.
+Give the stage a time limit, both in Playwright and on the CI job, so a hung browser can't block the gate for hours. The golden path does both. The job above stops after 10 minutes, and its script stops Playwright after 2 minutes with `--global-timeout`:
+
+<LabSnippet lab="quality-golden-path" path="scripts/e2e.mjs" lines="9-13" lang="js" />
+
+[Write end-to-end tests](/guides/write-end-to-end-tests) shows the steps.
 
 ### In the lab
 

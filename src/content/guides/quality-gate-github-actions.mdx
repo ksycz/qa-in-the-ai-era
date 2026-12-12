@@ -74,11 +74,11 @@ The new-packages job is the one exception to "leave it out". Every job that runs
 
 The summary job needs every other job, runs even when one of them failed, and turns their results into one answer. `needs` lists all seven jobs. `if: always()` makes it run when a stage failed, so it can report the failure instead of being skipped:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="292-299" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="297-304" mark="6-7" />
 
 Failed or cancelled fails the gate. Skipped passes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="342-349" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="347-354" />
 
 Three details worth copying:
 
@@ -173,7 +173,7 @@ For anything that isn't a package manager cache, use `actions/cache` with a key.
           restore-keys: labs-
 ```
 
-**Set `timeout-minutes`.** Without it, a stuck job can run for the default of 360 minutes [1]. **Not built in the lab**: `quality.yml` has no `timeout-minutes` at the pinned commit, so the default applies. This site's `ci.yml` sets one:
+**Set `timeout-minutes`.** Without it, a stuck job can run for the default of 360 minutes [1]. **Partly built in the lab**: in `quality.yml` at the pinned commit, only the smoke job (5 minutes) and the end-to-end job (10 minutes) set `timeout-minutes`. The other jobs keep the default. This site's `ci.yml` sets one:
 
 ```yaml title="qa-in-the-ai-era · .github/workflows/ci.yml (lines 11-14)"
 jobs:
@@ -218,7 +218,7 @@ In the lab, `@ksycz` stands in for a team such as a QA guild. As noted in step 3
 
 **Job summaries.** Anything a step appends to `$GITHUB_STEP_SUMMARY` shows up as Markdown on the run's summary page. Summaries from all steps of a job are grouped into one job summary [15]. The lab's summary job writes one table with every stage, a badge and the reason for each skip:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="318-341" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="323-346" />
 
 Each stage also writes its own section, with an `if: always()` step so it reports even when the stage failed. `scripts/ci-summary.mjs` lists every surviving mutant, or each smoke and E2E test with a pass or fail mark:
 
@@ -228,7 +228,7 @@ Each stage also writes its own section, with an `if: always()` step so it report
 
 **Artifacts for failed test reports.** Upload the report only when a step failed, and keep it for a limited time with `retention-days` [16]. On failure, the lab keeps the Playwright HTML report and traces for 14 days:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="276-286" mark="4,11" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="281-291" mark="4,11" />
 
 ## Common traps
 
