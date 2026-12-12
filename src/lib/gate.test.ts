@@ -98,8 +98,28 @@ describe('layoutPipeline', () => {
     expect(Object.fromEntries(cards.map((c) => [c.job, c.column]))).toEqual({ cheap: 0, packages: 0, fast: 1, evidence: 2, smoke: 2, e2e: 3, gate: 4 });
   });
 
-  it('puts each job on the row of the job that needs it, so the main chain is one straight row', () => {
-    expect(Object.fromEntries(cards.map((c) => [c.job, c.row]))).toEqual({ packages: 0, fast: 0, smoke: 0, e2e: 0, gate: 0, cheap: 1, evidence: 2 });
+  it('puts the main chain on one row and every off-chain card on a second row when their columns do not overlap', () => {
+    expect(Object.fromEntries(cards.map((c) => [c.job, c.row]))).toEqual({ packages: 0, fast: 0, smoke: 0, e2e: 0, gate: 0, cheap: 1, evidence: 1 });
+  });
+
+  it('opens a further row only when two off-chain cards would overlap', () => {
+    const yml = [
+      'jobs:',
+      '  x:\n    name: "Stage 0 · X · x"',
+      '  a:\n    name: "Stage 0 · A · a"',
+      '  b:\n    name: "Stage 1 · B · b"\n    needs: [a]',
+      '  s1:\n    name: "S1 · s"\n    needs: [a]',
+      '  c:\n    name: "Stage 2 · C · c"\n    needs: [b]',
+      '  s2:\n    name: "S2 · s"\n    needs: [b]',
+      '  d:\n    name: "Stage 3 · D · d"\n    needs: [c]',
+      '  gate:\n    name: "gate · ok?"\n    needs: [x, s1, s2, d]',
+    ].join('\n');
+    const small = layoutPipeline(parseGateStages(yml));
+    // s1 spans columns 1–3 and s2 columns 2–3, so they can't share a row; x (column 0) fits beside s1.
+    expect(Object.fromEntries(small.map((c) => [c.job, [c.row, c.column, c.span]]))).toEqual({
+      a: [0, 0, 1], b: [0, 1, 1], c: [0, 2, 1], d: [0, 3, 1], gate: [0, 4, 1],
+      x: [1, 0, 1], s1: [1, 1, 3], s2: [2, 2, 2],
+    });
   });
 
   it('draws an arrow only where a job in the next column needs the card', () => {
@@ -108,7 +128,7 @@ describe('layoutPipeline', () => {
 
   it('stacks jobs of one column in rows and puts the side job in a row under the main line, spanning the jobs it runs beside', () => {
     expect(card('cheap').row).not.toBe(card('packages').row);
-    expect(card('evidence')).toMatchObject({ side: true, row: 2, span: 2 });
+    expect(card('evidence')).toMatchObject({ side: true, row: 1, span: 2 });
     expect(cards.filter((c) => c.side).map((c) => c.job)).toEqual(['evidence']);
     expect(card('gate')).toMatchObject({ side: false, final: true, span: 1 });
   });
