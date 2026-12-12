@@ -47,7 +47,7 @@ The Tier 1 column is the lab's bar. Each cell says whether the lab builds it as 
 | Mutation score on changed code | At least 80% (lab: built, from `quality.yml`) | On the core logic only, bar set by the owners | Not run on PRs |
 | Property-based tests for rules with limits | Required (lab: instruction in `AGENTS.md` line 26, no check) | Where a rule has a limit | Not required |
 | Smoke and end-to-end | Smoke, plus at least one e2e test per risk (lab: built) | Smoke | Smoke if it has a UI or API |
-| Reviewers | One approval, never from the person who ran the agent. A code owner too when the quality configuration changes (lab: instruction in `AGENTS.md` lines 37 and 46; enforced only in the team ruleset, not in the live demo) | One reviewer | One reviewer |
+| Reviewers | One approval, never from the person who ran the agent. A code owner too when the quality configuration changes (lab: instruction in `AGENTS.md` lines 39 and 48; enforced only in the team ruleset, not in the live demo) | One reviewer | One reviewer |
 | Changing the tier | QA Guild review (lab: `CODEOWNERS` and an instruction in `AGENTS.md`; review enforced only in the team ruleset, not in the live demo) | QA Guild review | QA Guild review |
 | Deploy | Gradual rollout with automatic rollback (lab: planned, ROADMAP "Later": canary release) | Normal deploy | Normal deploy |
 

@@ -77,7 +77,7 @@ The job in CI. A second checkout puts the base branch's copy of the script in `t
 
 This protects the check's code, not the workflow file. On a pull request, GitHub runs the workflow from the pull request itself, so a pull request could still rewrite this job. A required code owner's review of `.github/` is what closes that, and the live demo can't enforce one, because one account can't approve its own pull request.
 
-Every job that needs packages installs exactly the lockfile, without install scripts. The same step is at lines 179-180, 204-205 and 228-229:
+Every job that needs packages installs exactly the lockfile, without install scripts. The same step is at lines 215-216, 244-245 and 269-270:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="182-184" />
 
