@@ -15,20 +15,22 @@ const { stages, current, extra, label = 'Quality gate stages' } = Astro.props;
   {stages.map((s) => (
     <li aria-current={current?.includes(s.job) ? 'step' : undefined} data-final={s.job === 'gate' ? '' : undefined}>
       <b>{s.title}</b>
-      {s.checks && <span class="checks">{s.checks}</span>}
+      {s.checks.length > 0 && <ul class="checks" aria-label="Checks">{s.checks.map((c) => <li>{c}</li>)}</ul>}
       {extra?.[s.job]?.length ? (
-        <span class="types">{extra[s.job].map((t, i) => <>{i > 0 && ', '}<a href={t.href}>{t.title}</a></>)}</span>
+        <ul class="types" aria-label="Runs in this stage">{extra[s.job].map((t) => <li><a href={t.href}>{t.title}</a></li>)}</ul>
       ) : null}
     </li>
   ))}
 </ol>
 <style>
   .stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
-  .stages li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 0.82rem; }
+  .stages > li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 0.82rem; }
   .stages b { display: block; font: 700 0.8rem var(--font-mono); margin-bottom: 4px; }
+  .checks, .types { margin: 0; padding-left: 1.1em; line-height: 1.45; }
   .checks { color: var(--muted); }
-  .types { display: block; margin-top: 6px; }
-  .stages li[aria-current='step'] { border-color: var(--pass); box-shadow: inset 0 0 0 1px var(--pass); }
-  .stages li[aria-current='step'] b { color: var(--pass); }
-  .stages li[data-final] { border-style: dashed; }
+  .checks li::marker, .types li::marker { color: var(--line); }
+  .types { margin-top: 6px; }
+  .stages > li[aria-current='step'] { border-color: var(--pass); box-shadow: inset 0 0 0 1px var(--pass); }
+  .stages > li[aria-current='step'] b { color: var(--pass); }
+  .stages > li[data-final] { border-style: dashed; }
 </style>
