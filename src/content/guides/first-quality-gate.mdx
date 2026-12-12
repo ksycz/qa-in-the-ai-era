@@ -1,0 +1,176 @@
+---
+title: "Your first quality gate in GitHub Actions: the absolute basics"
+description: One workflow file that runs your tests on every pull request, how to read a red run, and how to make the check required before merge.
+section: foundations
+order: 0.2
+format: how-to
+gateJobs: []
+tldr: A workflow is a YAML file in .github/workflows. Trigger it on pull_request, check out the code, install dependencies and run the tests in one job. A failing test turns the check red. It only blocks a merge once a branch protection rule or a ruleset makes it required.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [quality gates, github actions, ci, pull requests, required status checks, rulesets, branch protection]
+labs: []
+status: draft
+---
+
+## Before you start
+
+This is for a QA engineer or lead who has never set up CI (continuous integration: running checks automatically on every change) and wants the smallest useful gate. A quality gate is a check a change must pass before it can merge. Here the gate is one thing: the tests pass.
+
+You need:
+
+- a GitHub repository where you can change settings (admin access), because making a check required is a repository setting;
+- a project with tests that run with one command. The example uses Node.js and `npm test`. For another language, swap the setup and test steps;
+- a `package-lock.json` file committed to the repository, because the install step uses it.
+
+When this works, read [How quality gates work in GitHub Actions](/guides/how-quality-gates-work-in-github-actions) for the why, and [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions) for a gate with more stages.
+
+## Build the gate
+
+### 1. Know what a workflow file is and where it lives
+
+A workflow is an automated process that GitHub Actions runs for you. It is a YAML file in your repository, and GitHub only looks for workflows in the `.github/workflows` directory [1]. Each file there is one workflow.
+
+A workflow has three parts you need now:
+
+- **`on`**: the event that starts it, such as a pull request;
+- **`jobs`**: one or more jobs. Each job runs on a fresh machine called a runner;
+- **`steps`**: the commands inside a job, run in order. A step either runs a shell command (`run`) or uses a ready-made action (`uses`).
+
+Commit only valid workflow files. If a file in `.github/workflows` is invalid, GitHub creates a failed run for every new commit [8].
+
+### 2. Write the workflow
+
+Create `.github/workflows/tests.yml` with this content. It is built from GitHub's Node.js example [3], with three changes explained below: the trigger, the permissions and the pinned actions.
+
+```yaml
+name: Tests
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+      - run: npm ci
+      - run: npm test
+```
+
+What each part does:
+
+- **`on: pull_request`** starts the workflow when a pull request is opened, gets new commits or is reopened. Those are the default activity types for this event [2]. The run tests the pull request merged into its target branch, so it checks the result you would get after merging [2].
+- **`permissions: contents: read`** limits the `GITHUB_TOKEN`, a short-lived token that every run gets for the GitHub API. GitHub's security guide calls read-only access to repository contents "good security practice" for the default [4]. Once you set any permission, every one you didn't list is set to `none` [5]. A job that only runs tests needs nothing more.
+- **`name: Unit tests`** is the job's name in the GitHub UI [5]. It is also the name of the check you will make required in step 5, so pick a name that is unique across all your workflows [6].
+- **`timeout-minutes: 15`** stops a stuck job. The default is 360 minutes [5].
+- **`actions/checkout`** copies your repository onto the runner. **`actions/setup-node`** installs Node.js.
+- **`npm ci`** installs exactly the versions in `package-lock.json` and does not update the lock file [3].
+- **`npm test`** runs your tests. When a command exits with a non-zero code, the runner marks the step as failed [5], and the job fails with it.
+
+### 3. Pin each action to a full commit SHA
+
+`actions/checkout@v7` would also work. But `v7` is a tag, and the owner of the action's repository can move a tag to different code. GitHub warns that a tag "can be moved or deleted" if a bad actor gets access to that repository [4]. A full-length commit SHA (the 40-character ID of one exact commit) can't be moved, so GitHub recommends pinning to one [4][7].
+
+How to do it:
+
+1. Open the action's releases page, for example [actions/checkout releases](https://github.com/actions/checkout/releases), and pick the latest release.
+2. Copy the full commit SHA of that release, not a shortened one.
+3. Check that the SHA comes from the action's own repository and not from a fork [4].
+4. Put the version in a comment after the SHA (`# v7.0.1`), so people can still see which version it is.
+
+The cost: a pinned action doesn't update itself, so you won't get bug fixes automatically [7]. Dependabot version updates can open pull requests that update your actions for you [4]. Dependabot only creates security alerts for actions that use version numbers, not SHAs [4], so updates have to come from version updates or from you.
+
+### 4. Open a pull request and read the result
+
+Commit the workflow on a branch and open a pull request. The run starts within a few seconds.
+
+**In the pull request.** The checks list near the bottom of the pull request shows each check with its result: running, passed or failed. A check from this workflow is named after the workflow and the job. Required checks must pass before the pull request can merge [6].
+
+**In the Actions tab.** Open the repository's **Actions** tab and click the run. A finished run shows whether it was a success, a failure, cancelled or neutral [8]. To find out why a run is red:
+
+1. Click the failed job, here **Unit tests**.
+2. Failed steps open automatically, so you see the failing step's log first [8].
+3. Read from the bottom of the log upwards. The test runner's summary is usually near the end, with the names of the failing tests above it. *(Author's reasoning.)*
+4. Use **Search logs** to find a test name or an error message [8].
+5. Copy a link to the exact log line to share it with the developer [8].
+
+GitHub also adds two steps of its own to each job, "Set up job" and "Complete job" [8]. A failure there usually means a problem with the runner or the workflow file, not your tests. *(Author's reasoning.)*
+
+Now prove the gate can fail. On the same branch, make one test fail on purpose, push, and check that the run goes red. Then revert the change and check that it goes green again. A gate you have never seen fail is a gate you don't know works. *(Author's reasoning.)*
+
+### 5. Make the check required before merge
+
+Right now the check is only information. A red check does not stop anyone from clicking Merge. To make it a gate, require it on your main branch. GitHub has two ways: a branch protection rule, or a ruleset. Both can require status checks to pass before merging [6][9]. A ruleset is the newer option. Several rulesets can apply to one branch at once, and anyone with read access can see them [10]. Use a ruleset unless your team already uses branch protection rules.
+
+**With a ruleset** [11]:
+
+1. In the repository, open **Settings**. In the sidebar, under "Code, planning, and automation", open **Rules**, then **Rulesets**.
+2. Click **New ruleset**, then **New branch ruleset**.
+3. Give it a name, and set **Enforcement status** to **Active**. A new ruleset starts as **Disabled**, which enforces nothing [11].
+4. Under "Target branches", click **Add a target** and include the default branch.
+5. Under "Branch protections", select **Require a pull request before merging** and **Require status checks to pass before merging**.
+6. Enter the job name, **Unit tests**, and click the plus button to add it [11]. For a workflow job, the check name is the job's name [12].
+7. Click **Create**.
+
+**With a branch protection rule** [13]: in **Settings**, open **Branches** and add a rule for your main branch. Select **Require status checks to pass before merging**, then search for **Unit tests** and select it.
+
+Both settings have a box for "branches to be up to date before merging". With it, a pull request must include the latest main branch before it can merge. That costs more runs but catches two changes that pass alone and break together [9]. For a first gate either choice is fine. *(Author's reasoning.)*
+
+## Check it works, and its limits
+
+### Check it works
+
+1. Open a test pull request with a failing test. The check goes red, and the pull request can't be merged.
+2. Fix the test and push. The check goes green and the pull request can merge.
+3. Open the ruleset (or the branch rule) again and check that it is **Active** and lists **Unit tests**.
+
+### Its limits
+
+- **It only knows what your tests check.** A green check means the tests that ran passed. It says nothing about code with no tests, or tests that check too little. *(Author's reasoning.)*
+- **It only runs on pull requests.** A direct push to main doesn't trigger it. Requiring a pull request in the same ruleset closes that gap.
+- **Admins and bypass lists can skip it.** A ruleset can give some roles, teams or apps permission to bypass it [11]. Keep that list short.
+- **Anyone with write access can change the workflow file in their pull request.** The check then runs the changed workflow. Giving `.github/workflows` an owner is covered in [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions).
+
+## Pitfalls
+
+- **Forgetting to make the check required.** The workflow alone blocks nothing. A red check without a rule is a warning that anyone can merge past.
+- **A ruleset left on Disabled.** It looks set up in the settings page but enforces nothing [11].
+- **Filters on a required workflow.** If you add `branches` or `paths` filters to `on: pull_request` and the workflow is skipped, its checks stay "Pending", and a pull request that requires them can't merge [5]. Keep the trigger plain for a required check.
+- **A skipped job counts as passed.** If you later add an `if:` condition, a skipped job reports success and does not block a merge, even when it is required [12].
+- **Two jobs with the same name.** If two workflows each have a job called `test`, the required check becomes ambiguous and can block pull requests [6]. Give jobs clear, unique names.
+- **Renaming the job.** The ruleset points at the job's name. Rename the job and the ruleset waits for a check that never comes. Update the ruleset in the same change. *(Author's reasoning.)*
+- **`npm install` instead of `npm ci`.** `npm install` can update the lock file, so CI may test different versions than you have locally [3].
+- **Tags instead of SHAs.** `@v7` is shorter, but the code behind it can change without any change in your repository [4].
+- **No `permissions` block.** Without one, the token gets whatever default permissions the repository or organization sets [5]. Set `contents: read` and add more only for a job that needs it [4].
+
+**Next step.** Once this gate is green and required, read [How quality gates work in GitHub Actions](/guides/how-quality-gates-work-in-github-actions) to see how a gate grows into several stages, then follow [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions) to add lint, more test types and one summary check.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [GitHub Docs: Understanding GitHub Actions](https://docs.github.com/en/actions/get-started/understand-github-actions) | Workflows are YAML files in `.github/workflows` |
+| 2 | [GitHub Docs: Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request) | Default `pull_request` activity types; runs on the merge commit |
+| 3 | [GitHub Docs: Building and testing Node.js](https://docs.github.com/en/actions/tutorials/build-and-test-code/nodejs) | The base example; `npm ci` uses the lock file and doesn't update it |
+| 4 | [GitHub Docs: Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) | Pin to a full commit SHA; tags can be moved; read-only default token; Dependabot |
+| 5 | [GitHub Docs: Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) | `permissions` sets unlisted ones to `none`; job `name`; `timeout-minutes`; exit codes; filtered workflows stay Pending |
+| 6 | [GitHub Docs: About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) | Required status checks; unique job names |
+| 7 | [GitHub Docs: Find and customize actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/find-and-customize-actions) | SHAs are immutable; no automatic updates |
+| 8 | [GitHub Docs: Using workflow run logs](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) | Run results; failed steps expand; search and link to log lines; invalid workflow files |
+| 9 | [GitHub Docs: Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Require status checks in a ruleset; strict and loose |
+| 10 | [GitHub Docs: About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) | Several rulesets per branch; visible with read access |
+| 11 | [GitHub Docs: Creating rulesets for a repository](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository) | Steps; Disabled by default; bypass list |
+| 12 | [GitHub Docs: Status checks](https://docs.github.com/en/pull-requests/reference/status-checks) and [Troubleshooting rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/troubleshooting-rules#troubleshooting-required-status-checks) | A skipped job reports success; check name is the job name |
+| 13 | [GitHub Docs: Managing a branch protection rule](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule) | Steps for a classic branch protection rule |
+
+The action versions and SHAs are from the [actions/checkout](https://github.com/actions/checkout/releases) and [actions/setup-node](https://github.com/actions/setup-node/releases) releases, looked up on 2026-12-12.
