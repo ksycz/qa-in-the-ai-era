@@ -7,7 +7,7 @@ test.describe('write API tests guide', () => {
 
   test('follows the how-to skeleton', async ({ page }) => {
     await expect(page.locator('article h2')).toHaveText([
-      'Before you start', 'Steps', 'Check it works, and its limits', 'Pitfalls', 'Sources',
+      'Before you start', 'Steps', 'Check it works, and its limits', 'Pitfalls', 'Sources', 'See it in the lab',
     ]);
   });
 
