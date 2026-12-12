@@ -19,7 +19,7 @@ test.describe('Set up risk-based testing guide', () => {
   test('shows the risk check from the golden path at a pinned commit', async ({ page }) => {
     const check = page.locator('.snippet', { hasText: 'const untested = risks.filter' });
     await expect(check.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/risk-check\.mjs#L18-L33$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/risk-check\.mjs#L38-L49$/,
     );
   });
 
