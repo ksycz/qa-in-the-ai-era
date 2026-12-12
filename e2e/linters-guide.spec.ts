@@ -21,7 +21,7 @@ test.describe('linters guide', () => {
   test('shows the expect-expect rule from the inspector lab at a pinned commit', async ({ page }) => {
     const snip = page.locator('.snippet', { hasText: 'playwright/expect-expect' });
     await expect(snip.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/playwright-test-ai-inspector\/blob\/[0-9a-f]{40}\/eslint\.config\.mjs#L13-L19$/,
+      'href', /^https:\/\/github\.com\/ksycz\/playwright-test-ai-inspector\/blob\/[0-9a-f]{40}\/eslint\.config\.mjs#L63-L69$/,
     );
   });
 });

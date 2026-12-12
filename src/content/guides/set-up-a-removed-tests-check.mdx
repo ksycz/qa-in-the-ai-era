@@ -173,12 +173,12 @@ Lint rules add a fourth. They read the syntax tree, so they can spot commented-o
 
 ### What the check misses, tried at the pinned commit
 
-Each change below was made in a clone of the lab at the pinned commit (`76d9981`) and checked with `BASE_REF=HEAD PR_BODY="No approval line." node scripts/test-guard.mjs`. The baseline is 207 tests and 306 `expect()` calls. The first two rows are controls:
+Each change below was made in a clone of the lab at the pinned commit (`1964acb`) and checked with `BASE_REF=HEAD PR_BODY="No approval line." node scripts/test-guard.mjs`. The baseline is 228 tests and 348 `expect()` calls. The first two rows are controls:
 
 | Change | Guard result |
 |---|---|
 | `it(` changed to `it.skip(` (control) | **Fails**: skipped or focused 0 → 1 |
-| One `it(...)` block in `tests/transfer-limit.test.ts` commented out with `//` (control) | **Fails**: test cases 207 → 206, `expect()` calls 306 → 305, and the test is named |
+| One `it(...)` block in `tests/transfer-limit.test.ts` commented out with `//` (control) | **Fails**: test cases 228 → 227, `expect()` calls 348 → 347, and the test is named |
 | Four `.toBe(x)` assertions in that file changed to `.toBeDefined()` | Passes |
 | One expected value changed, `toBe(0)` to `toBe(1)` | Passes |
 | One row removed from the `it.each` table in `tests/euros.test.ts` | Passes |
@@ -191,7 +191,7 @@ Some of these are caught elsewhere. A loosened assertion in code that a PR also 
 
 **Not built:** a required code owner review on the live demo (see the ruleset above), and a nightly full mutation run. The lab's README lists nightly runs as described in the strategy but not built. The mutation gate mutates only changed source files. So a PR that only loosens an assertion passes this check, never reaches mutation testing, and relies on the review.
 
-<LabSnippet lab="quality-golden-path" path="README.md" lines="130-130" />
+<LabSnippet lab="quality-golden-path" path="README.md" lines="133-133" />
 
 **Planned:** nothing for this check in the lab.
 

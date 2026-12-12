@@ -124,7 +124,7 @@ The examples are from the owner's labs at the pinned commits.
 
 The config is a flat config that lints the Playwright tests (`tests/**/*.ts`) with `eslint-plugin-playwright`. Every rule is an error, so the CI job fails. The `expect-expect` rule fails a test with no assertion, and names the helpers that count as assertions:
 
-<LabSnippet lab="playwright-test-ai-inspector" path="eslint.config.mjs" lines="13-19" lang="js" />
+<LabSnippet lab="playwright-test-ai-inspector" path="eslint.config.mjs" lines="63-69" lang="js" />
 
 Compared with the steps above, the lab doesn't do these yet: it has no `linterOptions` block (step 2), so disable comments work and unused ones are only warnings; it lints only the tests, not the rest of the code; it has no `CODEOWNERS` file (step 4); and it doesn't count suppressions (step 5).
 

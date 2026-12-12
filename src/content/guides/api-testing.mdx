@@ -120,7 +120,7 @@ Its smoke tests then send real HTTP requests to the started server with Playwrig
 
 The inspector lab has seven `@api` tests, run with `npm run test:api`. Its "API" is read-only JSON files that the dev server serves, with no backend process, so these tests check the HTTP responses and the data's shape, not business logic. One checks that an unknown API path answers with a JSON error, not the single-page app's HTML:
 
-<LabSnippet lab="playwright-test-ai-inspector" path="tests/api/products-api.spec.ts" lines="94-105" />
+<LabSnippet lab="playwright-test-ai-inspector" path="tests/api/products-api.spec.ts" lines="110-121" />
 
 Neither lab has authentication on its API, so there are no authorisation cases to show.
 
