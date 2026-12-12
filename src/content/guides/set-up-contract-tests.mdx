@@ -173,7 +173,7 @@ jobs:
 ```
 
 - **`fail-on`** sets the level that fails the job: `ERR` or `WARN`. Left empty, the check never fails [5]. Start with `ERR`. Move to `WARN` once the team has cleaned up the warnings.
-- **`@v0`** moves to each new release. To control upgrades, pin a release tag instead [5]. Better still, pin it to a full commit SHA, as the checkout step does. See [Quality gate in GitHub Actions](/guides/quality-gate-github-actions) for why.
+- **`@v0`** moves to each new release. To control upgrades, pin a release tag instead [5]. Better still, pin it to a full commit SHA, as the checkout step does. See [Your first quality gate](/guides/first-quality-gate) for why.
 - Replace `openapi.yaml` with the path to your file.
 
 ### 6. Protect the contract files
