@@ -238,9 +238,9 @@ Since a PR runs its own version of the workflow, the protection has to come from
 
 GitHub reads `CODEOWNERS` from `.github/`, the repository root or `docs/`, and uses the version on the PR's base branch [15]. Its advice for full protection: own the `CODEOWNERS` file itself, for example by owning the whole `.github/` directory [15]. If a file has several owners, approval from any one of them is enough [4].
 
-<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-17" lang="txt" mark="3,12-13" />
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-22" lang="txt" mark="3,14-15" />
 
-`/.github/` covers the workflow, the ruleset copy and `CODEOWNERS` itself. `/quality.yml` here is the thresholds file in the repo root, not the workflow. `/scripts/` covers the gate scripts, and `AGENTS.md` and `CLAUDE.md` are owned too. So are `requirements/`, the tests and the runner configs, so a PR that removes a test needs a code owner's review.
+`/.github/` covers the workflow, the ruleset copy and `CODEOWNERS` itself. `/quality.yml` here is the thresholds file in the repo root, not the workflow. `/scripts/` covers the gate scripts, and `AGENTS.md` and `CLAUDE.md` are owned too. So are `requirements/`, the tests, the runner configs and `package.json`, so a PR that removes a test needs a code owner's review, and `.claude/`, where the agent's guardrails live.
 
 In the lab, `@ksycz` stands in for a team such as a QA guild. As noted in step 3, the live ruleset doesn't require code-owner review yet, because one account can't approve its own PR. In a team repo, turn it on.
 
