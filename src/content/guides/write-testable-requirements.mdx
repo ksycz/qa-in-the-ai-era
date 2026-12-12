@@ -196,7 +196,7 @@ The rule covers those two tools only, so the golden path's command guard also bl
 
 **Tests name the risk: the risk check (built).** `check:risks` reads every risk, its requirement and its likelihood from `risks.yml`. It fails unless a `describe` title in the unit tests names both IDs. An ID in an `it()` title or a comment does not count. It also fails a risk without a likelihood of low, medium or high.
 
-<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="13-39" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="13-50" lang="js" />
 
 **Every rule has a test: the traceability report (built, second lab).** A script maps each requirement ID to the tests whose titles carry it. A requirement with no browser test fails the run, unless it is on a list of known gaps with a plan. So does a test title with an ID no requirement defines. It runs in CI as `npm run trace`. At the pinned commit the list of known gaps is empty: all 16 acceptance criteria have a test.
 

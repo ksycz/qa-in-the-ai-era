@@ -110,7 +110,7 @@ Each risk links to a requirement and has a likelihood of high, medium or low, wi
 
 The check reads every `describe` title in the unit test files, and fails for each risk that no title names together with its requirement. It also fails a risk without a likelihood. An ID in an `it` title or a comment doesn't count.
 
-<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="27-39" lang="js" mark="3-4,12-13" />
+<LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="27-49" lang="js" mark="3-4,12-13" />
 
 It checks that a test names the risk, not that the test proves it, and not that it is the risk this change touched. The end-to-end tests in `e2e/` don't count towards it. A reviewer, and the mutation gate, check the rest.
 
