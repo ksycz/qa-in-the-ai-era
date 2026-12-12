@@ -9,7 +9,7 @@ Every guide ties back to running code in a public lab.
 [![Code: MIT](https://img.shields.io/badge/code-MIT-3ddc97)](LICENSE)
 [![Content: CC BY 4.0](https://img.shields.io/badge/content-CC%20BY%204.0-7cc7ff)](LICENSE-CONTENT)
 
-[**Read the site →**](https://qa-in-the-ai-era.pages.dev) · [Roadmap](ROADMAP.md) · [About](https://qa-in-the-ai-era.pages.dev/about)
+[**Read the site →**](https://testingwithai.dev) · [Roadmap](ROADMAP.md) · [About](https://testingwithai.dev/about)
 
 </div>
 
