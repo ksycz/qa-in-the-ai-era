@@ -1,0 +1,171 @@
+---
+title: "Release setups in practice"
+description: How three real release setups are built, a versioned GitHub Action, a trunk-based service and a site that deploys every merge, and how a tester checks each one.
+section: foundations
+order: 4.5
+tldr: Three setups, each pinned. A versioned Action tests the tagged commit and checks the tag against package.json. A trunk-based service has one required gate and makes pull requests be up to date with main. This site deploys the exact commit CI passed. Know what each one still does not do.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [release strategy, semantic versioning, trunk-based development, github actions, continuous deployment]
+labs:
+  - lab: ai-provenance-action
+    label: release.yml · a release started by a version tag
+    path: .github/workflows/release.yml
+  - lab: ai-provenance-action
+    label: CHANGELOG.md · a hand-written changelog
+    path: CHANGELOG.md
+  - lab: quality-golden-path
+    label: quality.yml · one gate on every pull request and on main
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: rulesets/main.json · gate required, PR up to date with main
+    path: .github/rulesets/main.json
+gateJobs: []
+format: how-to
+pair: release-strategies
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This page is for testers and leads who want to see how a release setup is built, and what to check in one. You need to read a GitHub Actions workflow and know the basics of tags and pull requests. Why branching models, version numbers and release types matter for testing is in [Release and branching strategies, for testers](/guides/release-strategies).
+
+## Choose a setup for your team
+
+The choice starts from where each model runs tests and what its gate guards:
+
+| Model | Where tests run | What the gate guards | Typical risks for testers |
+|---|---|---|---|
+| Gitflow | Feature branches, `develop`, each release and hotfix branch, then `master` | Merges into `develop`, and the release branch before it reaches `master` | Long-lived branches and big merges; a regression window on each release branch; fixes that don't make it back to `develop`; unclear which branch you tested |
+| GitHub flow | The pull request, then `main` | The merge into `main` | A branch that lives for weeks; a `main` that is not really releasable; no second chance after merge |
+| Trunk-based, short-lived branches | Each pull request, then trunk after every merge | The merge into trunk (it must be safe to release) | Untested flag combinations; flags never removed; two pull requests that pass alone but fail together |
+| Trunk-based with release branches or a release train | Trunk, and again on each release branch | The merge into trunk, and the cut release | Regression window before the train; cherry-picks tested only on trunk; work rushed to catch the train |
+| Continuous deployment from trunk | The pull request, the trunk build, then production checks | The merge (it is also the release) and the rollout | No manual step before users; the version under test is only a SHA; rollback not tested |
+
+
+You rarely choose alone, but you can ask the right questions:
+
+1. **Do you support more than one version in the wild?** (Installed software, libraries, mobile apps, customers who upgrade late.) If yes, you need release branches or long-lived support lines, and Gitflow or trunk-based with release branches may fit. If no, prefer GitHub flow or trunk-based.
+2. **Is there friction you can't remove before a release?** (App store review, an external sign-off.) A release train makes the schedule predictable. Otherwise, release on demand.
+3. **Do other people depend on your version number?** Use SemVer and declare the public API. If the date matters more than compatibility, CalVer plus a changelog. If nobody installs it, the commit SHA is enough, as long as you can see which SHA is live.
+4. **Can you turn things off safely?** If you merge unfinished work, you need flags and tests for flag states. If a bad release would hurt users, add a canary or blue-green step and test the rollback.
+5. **Do agents open many pull requests?** Short-lived branches, one required gate, and a merge queue or "branch must be up to date" rule.
+
+## In the lab
+
+Two of the owner's labs, plus this site, show three different release styles. Each snippet is pinned.
+
+### A versioned GitHub Action: releases by tag
+
+`ai-provenance-action` is a GitHub Action other repositories use. It follows SemVer and keeps a changelog. Version `v1.0.0` was published on 2026-11-09. Both `v1.0.0` and the moving major tag `v1` point to commit `ef4ec03`. The pinned lab commit, `47dbf86`, is later. Since `v1.0.0` it has pinned the workflows' third-party actions to full commit SHAs and changed the README. The release steps, the script and the changelog quoted below are the same as in `v1.0.0`.
+
+Pushing a tag such as `v1.2.3` starts the release. A tag with a pre-release part, such as `v1.3.0-rc.1`, becomes a pre-release and does not move `v1`:
+
+<LabSnippet lab="ai-provenance-action" path=".github/workflows/release.yml" lines="1-7" />
+
+Before anything is published, the workflow runs the tests on the tagged commit, checks that the committed build matches the source, and checks that the tag matches `package.json`:
+
+<LabSnippet lab="ai-provenance-action" path=".github/workflows/release.yml" lines="24-33" />
+
+<LabSnippet lab="ai-provenance-action" path="scripts/release.ts" lines="36-42" />
+
+The release notes are not generated from commits. They are the matching section of a hand-written changelog in the Keep a Changelog format:
+
+<LabSnippet lab="ai-provenance-action" path="CHANGELOG.md" lines="1-9" />
+
+Finally, a full release moves the major tag, so users of `@v1` get the update:
+
+<LabSnippet lab="ai-provenance-action" path=".github/workflows/release.yml" lines="50-56" />
+
+What this means for a user of the Action: the README shows the SHA-pinned form first, and offers `@v1` for convenience (README.md lines 50 to 55). Its trade-off is the one that matters for testers: a commit SHA "can never change", while `v1` moves to each new `v1.x` release, so you get fixes but also run code you have not reviewed. A SHA is the version you tested.
+
+### A trunk-based service: one gate on `main`
+
+`quality-golden-path` works trunk-based. `AGENTS.md` says to work on a branch, and that `main` accepts changes only through a pull request. The quality workflow runs on every pull request and again on every push to `main`, and a new push cancels the old run:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="13-19" />
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="30-33" />
+
+Only one check is required on `main`, the final `gate` job, so a single name covers every stage that applies. The ruleset on `main` also requires a pull request to be up to date with `main` before it merges (strict status checks). The repo keeps a reviewable copy of it, and the live ruleset has the same setting:
+
+<LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="21-27" mark="4" />
+
+So the `gate` that lets a pull request merge ran on that change on top of the latest `main`, not on an older `main`. That closes the "two green pull requests break `main` together" gap, at a cost: every merge to `main` makes the other open pull requests rerun. After the merge, the push to `main` runs the gates again on the commit that is now `main`.
+
+Pull request titles must follow Conventional Commits. The check only keeps the history readable. No changelog or version is built from the titles:
+
+<LabSnippet lab="quality-golden-path" path="scripts/pr-title.mjs" lines="10-13" />
+
+There are no version releases in this lab; `package.json` stays at `0.1.0`. Its one tag, `v1.0-case-study`, marks the state of the repo at a presentation on 3 December 2026, not a release of the service. The service is identified by its commit.
+
+### This site: every merge to `main` is deployed
+
+This site does continuous deployment. (One nuance: when two merges land close together, a newer CI run on `main` cancels the older one, so only the newer commit goes live.) The `deploy` workflow starts only when the `ci` workflow has finished on `main`:
+
+```yaml title=".github/workflows/deploy.yml (lines 3-8)"
+# Deploys only after the ci workflow has passed on main.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+```
+
+It deploys only if CI succeeded on a push, and it checks out the exact commit CI tested (`head_sha`), not whatever `main` is by then:
+
+```yaml title=".github/workflows/deploy.yml (lines 17-19)"
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+```
+
+```yaml title=".github/workflows/deploy.yml (lines 36-39)"
+      - if: steps.gate.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+```
+
+It builds again from that commit, so what goes live is the same *commit* CI passed, not the same build artifact. For a static site built from a lockfile, that is a reasonable trade.
+
+## Check it works, and its limits
+
+Each setup is pinned, and each still leaves something out.
+
+In `ai-provenance-action`: Built at the pinned commit: the release workflow, the version check and the changelog. Not done yet: no release candidate tag has been published so far.
+
+In `quality-golden-path`: Built at the pinned commit: the gate and the protected `main`. Only described, not built: canary releases and production checks on a schedule (README.md line 128, ROADMAP.md line 70).
+
+<LabSnippet lab="quality-golden-path" path="README.md" lines="126-128" />
+
+## Pitfalls
+
+Like the setups' trade-offs above, these are the author's reasoning, and name a source where one says it directly.
+
+- **"Which build did you test?"** No one can answer. Record the SHA (and the image digest, if you ship containers) in the test report.
+- **Testing a tag that moves.** A `v1` tag or a `latest` image is not a version. Pin what you test.
+- **Untested flag combinations.** You can't test every combination. The trunk-based development site asks CI to guard the "reasonable expected permutations" of flags. Fowler's site suggests a practical set: the configuration you expect to go live, the fall-back with the new flags off, and, for many teams, all flags on. This only works if "off" always means the old behaviour.
+- **Rollback nobody has tried.** A rollback that fails on a new database schema is not a rollback.
+
+## Sources
+
+All fetched and checked on 2026-12-11.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | Tom Preston-Werner, [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) | MAJOR, MINOR, PATCH; declared public API; released versions never change; 0.x; pre-release and build metadata; fixing a wrong release forward |
+| 2 | [Trunk Based Development: Feature Flags](https://trunkbaseddevelopment.com/feature-flags/) | CI should guard the reasonable expected flag permutations |
+| 3 | Pete Hodgson, [Feature Toggles (aka Feature Flags)](https://martinfowler.com/articles/feature-toggles.html), on martinfowler.com | Release toggles separate release from deployment; which flag configurations to test; flags as inventory |
+| 4 | Martin Fowler, [BlueGreenDeployment](https://martinfowler.com/bliki/BlueGreenDeployment.html) | Two environments, switch the router, schema first |
+| 5 | [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) | Commit types mapped to SemVer; generated changelogs and version bumps |
+| 6 | [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) | Commit log diffs are noise; list deprecations, removals and breaking changes |
+| 7 | Docker Docs, [docker image pull](https://docs.docker.com/reference/cli/docker/image/pull/) | The image digest is the immutable identifier |
+| 8 | GitHub Docs, [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) | Pin actions to a full-length commit SHA; tags can be moved |
+| 9 | GitHub Docs, [Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Without the up-to-date rule, checks may fail after the merge |
+
+The lab examples are synthetic: [ai-provenance-action](https://github.com/ksycz/ai-provenance-action) and [quality-golden-path](https://github.com/ksycz/quality-golden-path).
+
+<LabLinks labs={frontmatter.labs} />
