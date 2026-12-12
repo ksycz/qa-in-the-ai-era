@@ -46,7 +46,7 @@ Then look for gaps, flow by flow. A critical flow with many checks on the left a
 
 For each critical flow, agree one signal that says whether it works for users. Google's SRE book calls this an SLI, a service level indicator, and the target for it an SLO, a service level objective [2].
 
-Use this template, one row per flow:
+Use this template, one row per flow. The numbers are example values, not a standard: set your own from your flow's history and risk.
 
 ```text
 Flow:          card payment
@@ -100,14 +100,14 @@ A synthetic check runs a subset of your automated tests against production on a 
 3. **Mark the traffic as synthetic,** for example with a header or a URL parameter, so analytics, reports and fraud rules can exclude it [8].
 4. **Make the test idempotent,** which means it can run again and again with the same result. Clean up what it creates at the start of each run, as the example in the source does [8].
 5. **Point the test at production by configuration,** not a copy of the test. One test, two targets: CI and production.
-6. **Run it on a schedule,** for example every 5 to 15 minutes, from outside your network, so it sees what users see. Google's SRE book calls this black-box monitoring: testing behaviour "as a user would see it" [3].
+6. **Run it on a schedule,** for example every 5 to 15 minutes (an example value, not a rule), from outside your network, so it sees what users see. Google's SRE book calls this black-box monitoring: testing behaviour "as a user would see it" [3].
 7. **Send failures to the same alerting as the SLO,** with the same owner. Alert after two or three failures in a row, not one, so one network blip doesn't page anyone.
 
 ### 5. Release behind a flag with a canary and a rollback rule
 
 A feature flag changes behaviour without changing code [9]. A canary release sends the new version to a small subset of users first [10]. Together, a bad change reaches few users and can be switched off in seconds.
 
-Write the plan in the pull request before the release:
+Write the plan in the pull request before the release. The steps, hold times and limits below are example values; set your own:
 
 ```text
 Flag:             new-card-form (default off)
