@@ -20,7 +20,7 @@ test.describe('no real payment data guide', () => {
   });
 
   test('says the scan runs in Stage 0, so docs-only changes are scanned', async ({ page }) => {
-    const where = page.locator('article p', { hasText: 'docs-only' }).first();
+    const where = page.locator('article li', { hasText: 'docs-only' });
     await expect(where).toContainText('Stage 0');
   });
 
