@@ -1,0 +1,128 @@
+---
+title: "Severity, priority, impact and likelihood"
+description: What severity, priority, impact and likelihood mean, who usually sets each one, how they differ, and how they drive bug triage and the quality gate when agents file and fix bugs.
+section: leading
+order: 1
+format: concept
+pair: triage-bugs
+gateJobs: []
+tldr: Severity says how much damage a bug does. Priority says how soon the team will fix it. The tester or reporter usually proposes severity, and the product owner or lead sets priority. Impact and likelihood describe a risk before it happens, and together they give its risk level. Keep the four apart, and write down who decides each one, especially when an agent files the bug.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [severity, priority, risk, bug triage, defect management, istqb]
+labs:
+  - lab: playwright-ai-qa-workflow
+    label: README.md · every caught bug gets a report with a severity
+    path: README.md
+  - lab: playwright-ai-qa-workflow
+    label: docs/test-strategy.md · risks ranked by cost, then by likelihood
+    path: docs/test-strategy.md
+  - lab: quality-golden-path
+    label: risks.yml · the service tier and its risks
+    path: risks.yml
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+A bug report says "High". High what? The tester meant the damage is high: customers are charged the wrong amount. The developer read it as "fix it today". The product owner had already planned it for next week. Three people used one word for two different questions.
+
+Severity and priority answer different questions. When a team mixes them up, two things go wrong. Serious bugs wait because nobody said they were urgent. Or small bugs jump the queue because someone called them "high".
+
+Impact and likelihood are the words for the same idea one step earlier, before a bug exists. They describe a **risk**: something that could go wrong. The team uses them to decide where to test. Once a bug is found, the same thinking helps set its severity and priority.
+
+## How it works
+
+### Severity: how much damage
+
+The ISTQB glossary defines severity as "the degree of impact that a defect has" on a component or system [1]. A **defect** is a fault in the code or another work product. Severity is about the defect itself: what breaks, for whom, and how badly. It does not change with the calendar.
+
+Severity usually comes from the person who saw the failure: a tester, a developer, or a user who reported it. They know what happened. Bugzilla's documentation describes the field as running from "blocker" (the application is unusable) to "trivial" (a minor cosmetic issue) [5].
+
+Many teams use four or five levels. Mozilla uses S1 to S4 for Firefox. Its S1 examples include web search not working from the address bar and crashes with data loss [3]. The scale only works if everyone uses the same definitions, with examples.
+
+### Priority: how soon we fix it
+
+The ISTQB glossary defines priority as "the level of importance assigned to a task" according to specific criteria [1]. For a bug, priority is a decision about order: what gets fixed first, given everything else the team must do.
+
+Priority is a business decision, so a person with authority over the team's time sets it. Bugzilla's documentation says the field is set "either by the assignee" or by someone such as a project manager, and advises against changing it on other people's bugs [5]. In most teams today that person is the product owner or the team lead.
+
+Mozilla's priorities are tied to release cycles: P1 means fix in the current release, P2 in the next one or the one after, P3 is the backlog [4]. Priority as a time frame is easy to check. "P1" with no meaning is not.
+
+### Why they differ
+
+Severity and priority often move together, but not always:
+
+| | Low priority | High priority |
+|---|---|---|
+| **High severity** | A crash in an admin report that two staff use once a year, and they have a workaround. | Customers are charged the wrong amount at checkout. |
+| **Low severity** | A typo on a help page few people visit. | The company name is spelled wrong on the login page, the day before launch. |
+
+A low-severity bug can be urgent, because of who sees it or when. A high-severity bug can wait, because almost nobody meets it, or there is a safe workaround. That is why the ISTQB Foundation syllabus lists them as two separate fields in a defect report: the severity, as the degree of impact on stakeholders or requirements, and the priority to fix [2].
+
+### Impact and likelihood: the risk before the bug
+
+The ISTQB glossary defines **risk impact** as the damage if a risk becomes an actual event, and **risk likelihood** as the probability that it will [1]. Together they give the **risk level**, "the measure of a risk defined by risk impact and risk likelihood" [1]. The Foundation syllabus adds that the higher the risk level, the more important it is to deal with. You can multiply the two as numbers, or place them in a risk matrix [2].
+
+Severity is close to impact, but it is measured after the fact. When a bug is found, it turns a likely risk into a real one. Its severity says how bad that one failure is. How often users will meet it (the likelihood part) is one of the things that sets its priority.
+
+This site's [Risk-based testing](/guides/risk-based-testing) page explains how risk levels and service tiers decide how much testing each part of the product gets. [Set up risk-based testing](/guides/set-up-risk-based-testing) shows the risk list and the tier in a real repository.
+
+### Triage: where they meet
+
+**Triage** is the meeting or routine where the team looks at new bug reports and decides what to do with each one. The ISTQB Foundation syllabus describes the defect workflow: log the report, analyse and classify it, decide what to do (fix it or keep it as it is), and close it [2]. Classification is where severity and priority are set.
+
+A short routine *(author's reasoning, based on [2], [3] and [5])*:
+
+1. Is it a real defect? Or a duplicate, a false alarm, or a change request? The syllabus names these outcomes [2].
+2. The reporter proposes a severity from the shared scale. The triager checks it against the examples.
+3. The product owner or lead sets the priority from severity, how many users meet it, workarounds, deadlines and cost.
+4. Someone owns the bug, and the report records who set each field.
+
+The standard ISO/IEC/IEEE 29119-3 gives templates for this report, and calls it an incident report [2].
+
+### The quality gate
+
+A **quality gate** is a set of checks that a change must pass before it can move on, for example before a release. Bug fields feed it. A common rule *(author's reasoning)*: no release while an open bug of the top severity touches a Tier 1 flow, whatever its priority. Severity is the right field for that rule, because it describes damage. Priority can change when a deadline moves. Severity should only change when the facts change.
+
+## What changes with AI
+
+- **Agents file bug reports.** A coding or testing agent can write a clear report with steps, expected and actual results, and a severity. In the owner's lab, a planted bug was reported this way, with a severity of High and the six failing tests ([issue #25](https://github.com/ksycz/playwright-ai-qa-workflow/issues/25)). Treat an agent's severity as a proposal. A person confirms it at triage. *(Author's reasoning.)*
+- **Agents should not set priority.** Priority is a decision about the team's time and the business. Write it down: the agent proposes severity, a person sets priority. *(Author's reasoning, based on who sets priority in [5].)*
+- **Volume goes up.** An agent that runs tests all night can file many reports. Without a shared scale and duplicate checks, triage drowns. *(Author's reasoning.)*
+- **Agents fix bugs too.** If an agent picks up work by priority, the priority field now steers the agent. A wrong P1 sends it to the wrong place first. *(Author's reasoning.)*
+
+## Pitfalls
+
+- **One field for both.** "High" in a single field hides whether it means damage or urgency. Keep two fields.
+- **No scale.** "Critical" means different things to different people. Write the levels down with examples.
+- **Everything is critical.** If most bugs are S1, the scale tells you nothing. Check the spread at triage.
+- **The reporter sets priority.** The person who found the bug rarely knows the release plan. Let them suggest it, and let the owner decide.
+- **Severity bargaining.** Lowering severity to pass a release gate hides risk. Change severity only when the facts change, and say why.
+- **Agent fields taken as final.** A severity an agent wrote is a first guess. A person confirms it.
+
+## Remember
+
+- Severity is how much damage. Priority is how soon you fix it.
+- The reporter proposes severity. The product owner or lead sets priority.
+- Impact and likelihood describe a risk before it happens. Together they give the risk level.
+- A low-severity bug can be urgent. A high-severity bug can wait.
+- Gate releases on severity, not priority.
+- When an agent files a bug, its severity is a proposal and its priority is not its call.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | ISTQB Glossary: [severity](https://glossary.istqb.org/en_US/term/severity), [priority](https://glossary.istqb.org/en_US/term/priority), [risk](https://glossary.istqb.org/en_US/term/risk), [risk impact](https://glossary.istqb.org/en_US/term/risk-impact), [risk likelihood](https://glossary.istqb.org/en_US/term/risk-likelihood), [risk level](https://glossary.istqb.org/en_US/term/risk-level) | Definitions of the terms |
+| 2 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Risk level from likelihood and impact, multiplied or in a matrix (5.2.1, 5.2.3); defect workflow, report fields with severity and priority to fix, ISO/IEC/IEEE 29119-3 incident reports (5.5) |
+| 3 | [Mozilla, Firefox Source Docs: Defect Severity](https://firefox-source-docs.mozilla.org/bug-mgmt/guides/severity.html) | S1 to S4 with examples |
+| 4 | [Mozilla, Firefox Source Docs: Priority Definitions](https://firefox-source-docs.mozilla.org/bug-mgmt/guides/priority.html) | P1 to P5 as release time frames |
+| 5 | [Bugzilla documentation: Understanding a bug](https://bugzilla.readthedocs.io/en/latest/using/understanding.html) | Who sets priority; severity from blocker to trivial |
+
+Related pages: [Risk-based testing](/guides/risk-based-testing), [Set up risk-based testing](/guides/set-up-risk-based-testing), [Definition of tested](/guides/definition-of-tested), [Triage bugs](/guides/triage-bugs).
+
+<LabLinks labs={frontmatter.labs} />
