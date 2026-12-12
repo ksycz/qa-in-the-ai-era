@@ -12,7 +12,7 @@ test.describe('new packages guide', () => {
   });
 
   test('says why "the package exists" proves nothing', async ({ page }) => {
-    await expect(page.locator('article h3', { hasText: 'Why "the package exists" proves nothing' })).toBeVisible();
+    await expect(page.locator('article h3', { hasText: /package exists.? proves nothing/ })).toBeVisible();
     await expect(page.locator('article tr', { hasText: 'Made-up names that came back in all 10 re-runs' })).toContainText('43%');
   });
 
