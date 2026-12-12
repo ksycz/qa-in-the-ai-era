@@ -144,7 +144,20 @@ export function layoutPipeline(stages: GateStage[]): PipelineCard[] {
     }
   }
   const rowOf = (s: GateStage) => rows.get(s.job)!;
-  const mainRows = Math.max(1, ...main.map((s) => rowOf(s) + 1));
+  const besideOf = (s: GateStage) => main.filter((o) => o.job !== FINAL_JOB && col.get(o.job)! >= col.get(s.job)!);
+  const spanOf = (s: GateStage) => {
+    const beside = besideOf(s);
+    return beside.length ? Math.max(...beside.map((o) => col.get(o.job)!)) - col.get(s.job)! + 1 : 1;
+  };
+  // Side jobs go under the main line, sharing a row with other off-chain cards unless their columns overlap.
+  const occupied = main.map((s) => ({ row: rowOf(s), from: col.get(s.job)!, to: col.get(s.job)! }));
+  for (const s of stages.filter(isSide)) {
+    const from = col.get(s.job)!, to = from + spanOf(s) - 1;
+    let r = 1;
+    while (occupied.some((o) => o.row === r && o.from <= to && from <= o.to)) r++;
+    occupied.push({ row: r, from, to });
+    rows.set(s.job, r);
+  }
   const onlyGateWaits = (s: GateStage) => s.job !== FINAL_JOB && neededBy(s.job).every((j) => j === FINAL_JOB);
 
   const cards = stages.map((s, i): PipelineCard & { order: number } => {
@@ -153,11 +166,10 @@ export function layoutPipeline(stages: GateStage[]): PipelineCard[] {
     const base = { job: s.job, title: s.title, checks: s.checks, column, final };
     const arrowTo = (span: number) => stages.some((o) => col.get(o.job) === column + span && o.after.includes(s.job));
     if (isSide(s)) {
-      const beside = main.filter((o) => o.job !== FINAL_JOB && col.get(o.job)! >= column);
-      const nums = [...new Set(beside.map((o) => stageNumber(o.title) ?? label(o)))];
+      const nums = [...new Set(besideOf(s).map((o) => stageNumber(o.title) ?? label(o)))];
       const besideText = nums.every((n) => /^\d+$/.test(n)) ? `Stage${nums.length > 1 ? 's' : ''} ${joinAnd(nums)}` : joinAnd(nums);
-      const span = beside.length ? Math.max(...beside.map((o) => col.get(o.job)!)) - column + 1 : 1;
-      return { ...base, title: s.title.replace(/^Beside [^·]+ · /, ''), row: mainRows, span, side: true, arrow: arrowTo(span), note: `after ${startsAfter(s)}, at the same time as ${besideText}`, order: column - 0.5 + i / 1000 };
+      const span = spanOf(s);
+      return { ...base, title: s.title.replace(/^Beside [^·]+ · /, ''), row: rowOf(s), span, side: true, arrow: arrowTo(span), note: `after ${startsAfter(s)}, at the same time as ${besideText}`, order: column - 0.5 + i / 1000 };
     }
     const atOnce = onlyGateWaits(s) ? 'starts at once · only the gate waits for it' : 'starts at once';
     const note = final ? 'after every stage' : column === 0 ? atOnce : `after ${startsAfter(s)}`;
