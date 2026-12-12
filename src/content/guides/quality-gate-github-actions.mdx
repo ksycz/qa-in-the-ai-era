@@ -36,7 +36,7 @@ This page is for testers and leads who want a quality gate in GitHub Actions tha
 
 ## Step by step
 
-The worked example is the golden path lab, `ksycz/quality-golden-path`, pinned at commit `d996d60`. Its workflow is `.github/workflows/quality.yml`:
+The worked example is the golden path lab, `ksycz/quality-golden-path`, pinned at commit `3143ecd`. Its workflow is `.github/workflows/quality.yml`:
 
 1. `changes` decides from the changed files whether the PR is code or docs-only.
 2. Stage 0 · PR checks: the PR title and description, names, no real payment data, size, removed tests, new packages and secrets. It runs at once, beside the rest.
@@ -139,7 +139,7 @@ Two choices here are worth copying:
 
 Stage 0 has no such `if`, so it runs on every PR, docs included (comment on line 53).
 
-**Where PR text still counts.** Stage 0 does read the description, for things only a person can declare: a reason for a large PR, why a test was removed, why a new package is needed (lines 72-103). The gate doesn't verify those claims. It makes sure they are written down, where the reviewer sees them. An agent can write a reason too. That is why a person reviews it. The guides on [pull request size](/guides/pull-request-size) and [new packages](/guides/new-packages) cover those checks.
+**Where PR text still counts.** Stage 0 does read the description, for things only a person can declare: a reason for a large PR, why a test was removed, why a new package is needed (lines 72-103). The gate doesn't verify those claims. It makes sure they are written down, where the reviewer sees them. An agent can write a reason too. That is why a person reviews it. The how-tos for a [pull request size check](/guides/set-up-a-pull-request-size-check) and a [new packages check](/guides/set-up-a-new-packages-check) cover those checks.
 
 ### 5. Keep it fast and cheap
 
@@ -292,6 +292,6 @@ All fetched and checked on 2026-12-11.
 | 15 | [GitHub Docs: Workflow commands, "Adding a job summary"](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) | `$GITHUB_STEP_SUMMARY`; step summaries grouped per job |
 | 16 | [GitHub Docs: Store and share data with workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data) | `retention-days` on `upload-artifact` |
 
-Worked example: [quality-golden-path](https://github.com/ksycz/quality-golden-path) at commit `58800eb`, files `.github/workflows/quality.yml`, `.github/rulesets/main.json`, `.github/CODEOWNERS`, `scripts/changes.mjs`, `scripts/ci-summary.mjs` and `README.md`. Second example: this site's own `.github/workflows/ci.yml`. The `integration_id` 15368 was checked against GitHub's API for the GitHub Actions app.
+Worked example: [quality-golden-path](https://github.com/ksycz/quality-golden-path) at commit `3143ecd`, files `.github/workflows/quality.yml`, `.github/rulesets/main.json`, `.github/CODEOWNERS`, `scripts/changes.mjs`, `scripts/ci-summary.mjs` and `README.md`. Second example: this site's own `.github/workflows/ci.yml`. The `integration_id` 15368 was checked against GitHub's API for the GitHub Actions app.
 
 <LabLinks labs={frontmatter.labs} />

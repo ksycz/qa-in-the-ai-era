@@ -31,8 +31,8 @@ const placesLabLinks = /<LabLinks\b/.test(entry.body ?? '');
       {d.format && <p class="format">{FORMAT_LABEL[d.format]}</p>}
       <h1>{d.title}</h1>
       <Tldr>{d.tldr}</Tldr>
-      {pair && <PairLink pair={pair} />}
       <ArticleToc items={toc} variant="top" />
+      {pair && <PairLink pair={pair} />}
       <div class="prose"><slot /></div>
       {!placesLabLinks && <LabLinks labs={d.labs} />}
       <p class="byline mono">By {d.author} · reviewed {formatReviewed(d.reviewed)}</p>
