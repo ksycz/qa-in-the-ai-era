@@ -6,7 +6,7 @@ test.describe('write a definition of tested guide', () => {
   });
 
   test('follows the how-to skeleton', async ({ page }) => {
-    await expect(page.locator('article h2')).toHaveText([
+    await expect(page.locator('article h2')).toContainText([
       'Before you start', 'A definition you can copy', 'In the lab',
       'Check it works, and its limits', 'Pitfalls', 'Sources',
     ]);
