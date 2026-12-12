@@ -1,6 +1,6 @@
 - id: quality-golden-path
   repo: https://github.com/ksycz/quality-golden-path
-  commit: 8b6ba998a693345c63c793c452a604ca14f7d6df
+  commit: 3143ecd8fb322b434e8a7eddb1641132c13141de
   description: "Demo: quality standards for teams where coding agents write the code. Tests from the requirement, a mutation-testing gate in CI, and a quality dashboard. Synthetic payment service, made-up data."
 - id: playwright-ai-qa-workflow
   repo: https://github.com/ksycz/playwright-ai-qa-workflow
@@ -25,6 +25,6 @@
 - id: quality-golden-path-pr9
   repo: https://github.com/ksycz/quality-golden-path
   commit: 0d6bbc3e727ab0c85a9dc7cc7fc4a0c77e7c4067
-  description: "Pull request 9, kept open on purpose: a coding agent's single transfer maximum with a < where the rule needs <=."
+  description: "Pull request 9, closed without merging, its branch kept: a coding agent's single transfer maximum with a < where the rule needs <=."
   listed: false
   followsBranch: false
