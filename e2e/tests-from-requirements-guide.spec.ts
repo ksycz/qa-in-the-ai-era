@@ -12,7 +12,7 @@ test.describe('tests from requirements guide', () => {
   });
 
   test('shows the requirement from the golden path at a pinned commit', async ({ page }) => {
-    const requirement = page.locator('.snippet', { hasText: 'Reaching the limit exactly is allowed' });
+    const requirement = page.locator('.snippet', { hasText: 'Inputs from our own system' });
     await expect(requirement).toContainText('REQ-TL-1');
     await expect(requirement.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
       'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/requirements\/daily-transfer-limit\.md#L10-L37$/,
