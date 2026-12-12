@@ -24,6 +24,12 @@ test.describe('release setups in practice guide', () => {
     await expect(rule).toContainText('true');
   });
 
+  test('keeps the moved claims and limits', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('Pin what you test');
+    await expect(page.locator('article')).toContainText('Not done yet: no release candidate tag has been published so far');
+    await expect(page.locator('article')).toContainText('Only described, not built: canary releases');
+  });
+
   test('links back to the concept page for the why', async ({ page }) => {
     await expect(page.locator('article a[href="/guides/release-strategies"]').first()).toBeVisible();
   });

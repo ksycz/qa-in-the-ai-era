@@ -80,8 +80,6 @@ Pull request titles must follow Conventional Commits. The check only keeps the h
 
 There are no version releases in this lab; `package.json` stays at `0.1.0`. Its one tag, `v1.0-case-study`, marks the state of the repo at a presentation on 3 December 2026, not a release of the service. The service is identified by its commit.
 
-<LabSnippet lab="quality-golden-path" path="README.md" lines="126-128" />
-
 ### This site: every merge to `main` is deployed
 
 This site does continuous deployment. (One nuance: when two merges land close together, a newer CI run on `main` cancels the older one, so only the newer commit goes live.) The `deploy` workflow starts only when the `ci` workflow has finished on `main`:
@@ -114,13 +112,13 @@ It builds again from that commit, so what goes live is the same *commit* CI pass
 
 ## Check it works, and its limits
 
-Each setup checks something different, and each still leaves something out:
+Each setup is pinned, and each still leaves something out.
 
-| Setup | What a tester checks | Built at the pinned commit | Not built yet |
-|---|---|---|---|
-| `ai-provenance-action` | The tests ran on the tagged commit, and the tag matches `package.json` | The release workflow, the version check and the changelog | No release candidate tag has been published so far |
-| `quality-golden-path` | The `gate` that let a pull request merge ran on top of the latest `main` | The gate and the protected `main` | Canary releases and production checks on a schedule, only described (README.md line 128, ROADMAP.md line 70) |
-| This site | The deploy checks out the `head_sha` CI tested | The `deploy` workflow after `ci` on `main` | It rebuilds from that commit, so it does not ship the same build artifact |
+In `ai-provenance-action`: Built at the pinned commit: the release workflow, the version check and the changelog. Not done yet: no release candidate tag has been published so far.
+
+In `quality-golden-path`: Built at the pinned commit: the gate and the protected `main`. Only described, not built: canary releases and production checks on a schedule (README.md line 128, ROADMAP.md line 70).
+
+<LabSnippet lab="quality-golden-path" path="README.md" lines="126-128" />
 
 ## Pitfalls
 
