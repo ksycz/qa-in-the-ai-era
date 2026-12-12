@@ -52,7 +52,7 @@ Don't create a Pages project and don't use "Connect to Git". The deploy workflow
    - **Add secret**
 4. Delete the note where you pasted them.
 
-That's all. After the next merge to `main`, once `ci` passes there, the site deploys to `https://qa-in-the-ai-era.pages.dev`. The first deploy also creates the Pages project.
+That's all. After the next merge to `main`, once `ci` passes there, the site deploys to `https://qa-in-the-ai-era.pages.dev`. The first deploy also creates the Pages project. Since December 2026 the site's main address is `https://testingwithai.dev` (see 4.4); the pages.dev address keeps working.
 
 ## 4. After the first deploy
 
@@ -66,7 +66,7 @@ That's all. After the next merge to `main`, once `ci` passes there, the site dep
 ### 4.2 Analytics (optional, cookie-free)
 
 1. Cloudflare dashboard → **Analytics & Logs** → **Web Analytics** → **Add a site**.
-2. Enter `qa-in-the-ai-era.pages.dev`, choose the JS snippet option and copy only the `token` value from the snippet.
+2. Enter `testingwithai.dev`, choose the JS snippet option and copy only the `token` value from the snippet.
 3. GitHub → **Settings** → **Secrets and variables** → **Actions** → tab **Variables** → **New repository variable**: name `PUBLIC_CF_ANALYTICS_TOKEN`, value the token.
 
 ### 4.3 News pipeline keys
@@ -103,3 +103,14 @@ The `news` workflow runs every day at 6:00 UTC. Until these three secrets exist 
 - Anthropic: about 1–2 cents per candidate, roughly $3–10 a month. One run makes at most 25 model calls, so it can't cost more than about $1.
 
 **When something fails:** if a search or model call fails, the run still adds what it found, then ends red, and GitHub emails you. Items that failed are tried again the next day.
+
+### 4.4 Own domain ✅
+
+The domain `testingwithai.dev` is registered at Cloudflare Registrar, in the same account as the site. About $12 a year to renew; keep auto-renew on so it can't lapse.
+
+How it was connected:
+1. Cloudflare → **Workers & Pages** → `qa-in-the-ai-era` → **Custom domains** → **Set up a custom domain**.
+2. Enter `testingwithai.dev` → **Continue** → **Activate domain**. Cloudflare adds the DNS record itself. Do the same for `www.testingwithai.dev`.
+3. Wait until both show **Active** (the HTTPS certificate is ready).
+
+The site's own address is set in `astro.config.mjs` (`site`). Change it there if the domain ever changes.

@@ -1,6 +1,6 @@
 # Roadmap
 
-What is done, what comes next, and what is left out on purpose. The site's [/roadmap](https://qa-in-the-ai-era.pages.dev/roadmap) page is built from this file.
+What is done, what comes next, and what is left out on purpose. The site's [/roadmap](https://testingwithai.dev/roadmap) page is built from this file.
 
 ## Done
 - Site foundation: design, page templates, lab snippets at pinned commits, search, news, radar and roadmap pages, CI and deploy
@@ -15,6 +15,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Risk-based testing and service tiers, and How to set up a quality gate in GitHub Actions: published
 - Lab drift check: before a lab's pinned commit is bumped, it lists every code excerpt whose lines moved or changed
 - Draft preview: the real site with draft pages shown, to see them in the final design before publishing
+- Own domain: testingwithai.dev (the old pages.dev address still works)
 
 ## Next
 - Definition of tested: what must be true before a change counts as tested, which items a gate checks and which a person checks, and why quality does not end with the release (research writer started)
@@ -51,7 +52,6 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - A glossary: short definitions with links to the pages that use each term
 - Useful agent skills for QA: what skills are (packaged instructions an agent loads when a task needs them), skills worth having in a QA workflow (test-driven development, systematic debugging, verification before saying "done", code and test review), how to write your own QA skill, and the risks of installing other people's skills
 - Learning paths: suggested reading orders, such as "new QA lead" or "first agent in the team"
-- A shorter address: qawhenaicodes.pages.dev
 - A writer guide in the repo, so every research writer follows the same rules for sources and examples
 - Leaner CI: run only the checks a change needs, so a text-only edit does not wait for the full suite
 - News archive: keep older news, and decide whether anything should be removed after about three months
@@ -59,7 +59,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Newsletter with a weekly summary of the news
 - Light mode
 - Visual regression tests: screenshot comparisons of the key pages in CI, so a design change is seen before it ships
-- Live-site checks after each deploy: smoke tests against qa-in-the-ai-era.pages.dev (pages load, search works, security headers are served) plus a scheduled synthetic check
+- Live-site checks after each deploy: smoke tests against testingwithai.dev (pages load, search works, security headers are served) plus a scheduled synthetic check
 - Non-functional testing: performance, load, stress, soak and spike testing, chaos engineering, and the rest (security, accessibility, usability, compatibility, recovery). What each one checks, when it pays off, and where it fits around the gate
 
 ## Left out on purpose
