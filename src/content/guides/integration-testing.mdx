@@ -1,0 +1,143 @@
+---
+title: Integration testing
+description: What an integration test checks, why the word means different things to different teams, what to run for real and what to fake, where these tests sit in the gate, and how agents quietly turn them into unit tests.
+section: foundations
+order: 6.6
+format: concept
+pair: write-integration-tests
+gateJobs: []
+tldr: An integration test checks that two parts work together across a real boundary, such as your code and a database. Teams use the word for very different things, so say which boundary each test crosses. Run the boundary you want to check for real (a real Postgres in a container) and fake only what is outside it. With agents, watch for a mock that replaces the very boundary the test was meant to check, for sleeps and retries, and for tests changed to match a broken integration.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [integration testing, Testcontainers, test doubles, quality gates]
+labs:
+  - lab: quality-golden-path
+    label: smoke/transfer-api.smoke.ts · the only tests that cross a real HTTP boundary
+    path: smoke/transfer-api.smoke.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Why it matters
+
+A repository function saves a transfer. Its unit test passes, because the database is a mock that accepts any SQL. In production the column is called `amount_cents`, not `amountCents`, and every save fails. No unit test could catch this. The mistake lives in the gap between your code and the database.
+
+Integration tests check those gaps. They are slower than unit tests and need more setup, so the skill is choosing which gaps to test, and keeping each test small.
+
+## How it works
+
+### The definition
+
+The ISTQB glossary defines **integration testing** as "a test level that focuses on interactions between components or systems" [1]. It names two kinds:
+
+- **Component integration testing:** "the integration testing of components" [2]. For example, your code and its database, inside one service.
+- **System integration testing:** "a test level that focuses on the integration of systems" [3]. For example, your service and a payment provider.
+
+A **component** here means a part of your software you can test on its own, such as a module or a class.
+
+### The word means different things
+
+Martin Fowler writes that the term "has become blurred" [4]. He describes two kinds [4]:
+
+- **Narrow integration tests** check only the part of your code that talks to something else. The other side can be a **test double**, a stand-in for the real thing. They are often "no larger in scope than a unit test" and run in the same test framework.
+- **Broad integration tests** need live versions of all services, a test environment and network access.
+
+He adds a third use: some people call a **sociable unit test** (a unit test with real collaborators) an integration test [4]. The [unit tests guide](/guides/unit-tests) explains sociable and solitary tests.
+
+So when someone says "integration test", ask which boundary it crosses and what is real. This guide uses "integration test" for a narrow test that crosses one real boundary, such as a real database. (Author's choice of wording.)
+
+### What to run for real, and what to fake
+
+A simple rule: run for real the boundary you want to check, and fake what is outside it. (Author's reasoning.)
+
+- **Your database: run it for real.** An in-memory fake or a different database engine hides real behaviour, such as SQL dialect, constraints and transactions. Testcontainers starts a real database in a container from your test code [5]. It picks a random free port on the host "to avoid port conflicts when running tests quickly or in parallel" [6].
+- **Third-party services you don't own: fake them.** Use an in-process fake, or an over-the-wire one such as a stub HTTP server. Fowler names both options, and mountebank as an over-the-wire tool [4]. This kind of over-the-wire fake is often called **service virtualisation**.
+- **Is the fake still true?** A fake can drift away from the real service. Fowler's answer is contract tests: a narrow integration test against a double, plus a contract test that checks the double is faithful [4]. See [contract testing](/guides/contract-testing).
+
+### How it relates to the other test types
+
+| Test type | What it checks | What it misses |
+|---|---|---|
+| [Unit](/guides/unit-tests) | One rule or function, fast and exact | Real SQL, real HTTP, config, wiring |
+| Integration (narrow) | Your code across one real boundary, such as Postgres | Other services, the whole journey |
+| [API](/guides/api-testing) | The service's HTTP interface: status codes, bodies, errors | Often the database is faked or shared; checks one service |
+| [Contract](/guides/contract-testing) | The agreement between a consumer and a provider, each side alone | Whether the real services, config and network work together |
+| End to end | A user journey through the whole system | Why it failed; it is slow, so it covers few paths |
+
+(Author's summary. Table based on [4] and the other guides.)
+
+Fowler's point is that narrow integration tests plus contract tests can replace most broad integration tests between services [4]. Teams that do this may keep some end-to-end tests, but as "a final smoke test" over a few paths [4]. See [smoke tests](/guides/smoke-tests).
+
+### Where they run in the gate
+
+Narrow integration tests "often run very fast, so can run in early stages" of a pipeline [4]. A real database in a container still costs seconds to start, so a common setup is:
+
+- Unit tests first, on every push, in seconds.
+- Integration tests next, on every pull request, in minutes. Start one database per test file, not one per test.
+- Broad and end-to-end tests last, on fewer paths.
+
+(Author's reasoning.)
+
+GitHub says that for service containers and job containers on GitHub-hosted runners, "you must use an Ubuntu runner" [7]. Plan your integration job on `ubuntu-latest` too. (Author's reasoning: Testcontainers also needs Docker.)
+
+### Data isolation and cleanup
+
+Every test should start from a known state and leave nothing behind. Options, from strongest to cheapest (author's summary):
+
+- A fresh container per test file. Testcontainers notes that one shared container "limits your tests to run sequentially" and you must manage its state [8].
+- Empty the tables before each test (`TRUNCATE`).
+- Run each test in a transaction and roll it back.
+
+Stop the container after the tests. Testcontainers also runs a helper called Ryuk that removes containers left behind if the process dies [6].
+
+### Flakiness causes in integration tests
+
+These causes are typical of integration tests (author's summary; see [flaky tests](/guides/flaky-tests)):
+
+- **Shared state.** Two tests write to the same table, or a test reads rows another test left behind.
+- **Ports.** A fixed port is already in use on the runner. Use the mapped port the container reports [6].
+- **Time.** The database clock and the test's clock differ, or a test depends on "today".
+- **Ordering.** A test passes only after another test has created data.
+
+## What changes with AI
+
+These points are the author's reasoning from reviewing agent-written tests.
+
+- **Agents mock the boundary.** Asked to "fix the failing integration test", an agent can replace the database client with a mock. The test turns green and becomes a unit test. It no longer checks the SQL. In review, check that the real dependency is still started.
+- **Agents add sleeps and retries.** A slow container start or a race gets a `setTimeout` or a retry loop. That hides the cause. Ask for a wait on a real condition, such as the container being ready, or a fix to the shared state.
+- **Agents change the test to match a broken integration.** If a query returns the wrong rows, an agent may change the expected rows. Take the expected values from the requirement, as in [unit tests](/guides/unit-tests).
+- **Write it into the agent's instructions:** integration tests use the real database; don't mock it, and don't change expected data without a requirement.
+
+## Pitfalls
+
+- **Calling a test with every dependency mocked an integration test.** Name the boundary it crosses. If it crosses none, it is a unit test.
+- **Using an in-memory database instead of the real engine.** It passes on SQL your production database rejects.
+- **Testing rules through the database.** Limits and calculations belong in unit tests. Integration tests check that the parts connect.
+- **Calling a real third-party sandbox from every pull request.** It is slow and can fail for reasons you don't control. Fake it, and check the fake with a contract test.
+- **No cleanup.** Leftover rows make tests depend on their order.
+
+### What the labs show
+
+No lab has an integration test against a real database yet. The golden path service keeps its daily totals in memory. Its smoke tests are the only tests that cross a real HTTP boundary. Playwright starts the real server and the tests call it:
+
+<LabSnippet lab="quality-golden-path" path="smoke/transfer-api.smoke.ts" lines="6-10" />
+
+## Remember
+
+- Say which boundary an integration test crosses, and what is real.
+- Run your own database for real; fake third parties and check the fakes with contract tests.
+- Keep integration tests narrow, isolated and cleaned up, and run them after unit tests.
+- In review, check that the agent did not mock the boundary, add sleeps, or change expected data.
+
+## Sources
+
+| # | Source | Used for |
+|---|---|---|
+| 1 | [ISTQB Glossary: integration testing](https://glossary.istqb.org/en_US/term/integration-testing) | Definition |
+| 2 | [ISTQB Glossary: component integration testing](https://glossary.istqb.org/en_US/term/component-integration-testing) | Definition |
+| 3 | [ISTQB Glossary: system integration testing](https://glossary.istqb.org/en_US/term/system-integration-testing) | Definition |
+| 4 | [Martin Fowler: IntegrationTest (bliki)](https://martinfowler.com/bliki/IntegrationTest.html) | Narrow and broad; sociable; test doubles; contract tests; early in the pipeline |
+| 5 | [Testcontainers for Node: Usage](https://node.testcontainers.org/quickstart/usage/) | Start a real dependency from test code |
+| 6 | [Testcontainers for Node: Containers](https://node.testcontainers.org/features/containers/) | Random host ports; Ryuk cleanup |
+| 7 | [GitHub Docs: Using Docker service containers](https://docs.github.com/en/actions/tutorials/use-containerized-services/use-docker-service-containers) | Containers need an Ubuntu runner |
+| 8 | [Testcontainers for Node: Global setup](https://node.testcontainers.org/quickstart/global-setup/) | One shared container runs tests sequentially |

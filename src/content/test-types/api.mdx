@@ -1,0 +1,51 @@
+---
+title: API
+description: Call the running service over HTTP and check the status, body, schema, headers and errors, including who may see what.
+layer: service
+kind: functional
+gateJobs: [fast, smoke]
+what: An API test sends a real request to the service and checks the answer, below the UI and above unit tests. It checks the status code, the values in the body, the body's schema, the headers and the error responses. It also checks input validation, the boundaries of business rules, and authorisation, such as whether one user can read another user's data.
+question: Does the service give the right answer, and the right error, to every caller, including the ones who shouldn't get in?
+whenYes:
+  - Business rules, limits and errors behind an endpoint, on every pull request
+  - Authorisation, with two users and a "who may call what" table
+  - Responses checked against the OpenAPI schema
+  - Setting up or checking server data for a browser test
+whenNo:
+  - Pure calculations with no HTTP in them (use unit tests)
+  - Whether every consumer still gets the fields it reads (use contract tests)
+  - Whether a customer can finish a journey in the UI (use end-to-end tests)
+tools:
+  primary: { name: Playwright, radar: playwright }
+  alternatives:
+    - { name: Ajv (JSON Schema and OpenAPI schemas) }
+    - { name: REST Assured (Java) }
+ai:
+  - Agents write API tests that only check for a 200. Ask what the test would catch, and add the values and the schema.
+  - An agent copies today's response into the expected value. If the API is wrong, the test now protects the bug. Take expected values from the requirement.
+  - Agents skip negative and authorisation cases. Give them a case table with the 400s, the 401s and a "wrong user" row.
+  - When the API changes shape, an agent "fixes" the test to match. A person decides whether it was a planned change or a breaking one.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [API testing, Playwright, OpenAPI, OWASP]
+labs:
+  - lab: quality-golden-path
+    label: tests/transfer-api.test.ts · status codes and 400 errors for the transfer API
+    path: tests/transfer-api.test.ts
+  - lab: quality-golden-path
+    label: smoke/transfer-api.smoke.ts · API smoke tests against the real server
+    path: smoke/transfer-api.smoke.ts
+  - lab: playwright-test-ai-inspector
+    label: tests/api/products-api.spec.ts · @api tests for a read-only JSON catalogue, no backend
+    path: tests/api/products-api.spec.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+The golden path checks its transfer API in the fast stage, one row per broken input, each with its own 400 error:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="42-54" />
+
+Its smoke stage then sends the same kind of request over HTTP to the real server, with Playwright's `request` fixture.
+
+Read [API testing](/guides/api-testing) for the why, and [Write API tests](/guides/write-api-tests) for the steps. For the agreement between services, see [Contract tests](/test-types/contract).

@@ -12,7 +12,7 @@ whenYes:
   - Before each release, as a "can I deploy?" check against what is already running
   - A public API, with a breaking-change check on its OpenAPI file
 whenNo:
-  - The provider's business rules, such as limits and calculations (use unit tests)
+  - The provider's business rules, errors and authorisation (use API tests and unit tests)
   - Config, network and authentication between the real services (use a few integration tests)
   - Whether a customer can finish a journey (use end-to-end tests)
 tools:
@@ -31,6 +31,6 @@ labs: []
 status: draft
 ---
 
-Read more in [Contract testing](/guides/contract-testing) and [Set up contract tests](/guides/set-up-contract-tests).
+Read more in [Contract testing](/guides/contract-testing) and [Set up contract tests](/guides/set-up-contract-tests). To check the provider's business rules, errors and authorisation, use [API tests](/test-types/api).
 
 The golden path lab has no contract tests yet. It has one service, and its roadmap says contract tests need a second service to agree a contract with.
