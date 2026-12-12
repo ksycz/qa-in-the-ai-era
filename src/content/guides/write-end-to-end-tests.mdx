@@ -49,7 +49,7 @@ A test ID such as `getByTestId('cart-total')` is fine when no role or label fits
 
 ### 3. Set up the data through the API
 
-Create what the journey needs before the page opens. Playwright's `request` fixture can "prepare server side state" [5]. Give each test its own user or record, so tests can run in parallel [1]:
+Create what the journey needs before the page opens. Playwright's `request` fixture is made for this: "Prepare server side state before visiting the web application in a test." [5]. Give each test its own user or record, so tests can run in parallel [1]:
 
 ```ts
 import { test, expect } from '@playwright/test';

@@ -73,7 +73,7 @@ Playwright's best practices give the main rules [1]:
 - **Test what the user sees.** Avoid "implementation details" such as CSS class names [1]. Playwright recommends "prioritizing user-facing attributes and explicit contracts" such as `getByRole()` [2]. Its best-practices page says to prefer them to XPath or CSS selectors [1]. A **locator** is how a test finds an element on the page.
 - **Use web-first assertions.** These assertions wait on their own. They "retry until the assertion passes, or the assertion timeout is reached" [3]. So you never need a fixed wait such as `waitForTimeout(2000)`, which is too short on a slow day and wasted time on a fast one.
 - **Isolate every test.** "Each test should be completely isolated from another test" [1], with its own storage, cookies and data. A test that needs the result of another test fails when they run in a different order or in parallel.
-- **Set up data through the API, not the UI.** Playwright's request API can "prepare server side state before visiting the web application" [5]. Only the steps you are testing go through the UI.
+- **Set up data through the API, not the UI.** Playwright's docs list this use of its request API: "Prepare server side state before visiting the web application in a test." [5]. Only the steps you are testing go through the UI.
 - **Sign in once, then reuse it.** "Tests can load existing authenticated state" [4], saved to a file. Only the sign-in test itself needs to type a password.
 - **Keep evidence on failure.** A **trace** records each step with the page, network and console. The `retain-on-failure` mode records every run and keeps the trace "only for runs that failed" [6]. Add screenshots on failure too.
 
