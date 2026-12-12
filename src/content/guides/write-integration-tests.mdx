@@ -21,7 +21,7 @@ status: draft
 **What you need:**
 
 - A TypeScript project with Vitest.
-- Docker (or another container runtime) on your machine. GitHub-hosted Ubuntu runners can run containers in CI [4].
+- Docker (or another container runtime) on your machine. In CI, use a GitHub-hosted Ubuntu runner [4].
 - A piece of code that talks to the database. Here it is a small repository that saves and reads transfers.
 
 **Why:** read [Integration testing](/guides/integration-testing) first. It explains what to run for real, what to fake, and how this test differs from [unit](/guides/unit-tests), [API](/guides/api-testing) and [contract](/guides/contract-testing) tests.
@@ -149,7 +149,7 @@ Add a script: `"test:integration": "vitest run --config vitest.integration.confi
 
 ### 5. Run it in GitHub Actions
 
-GitHub-hosted jobs that use containers "must use an Ubuntu runner" [4]. Testcontainers starts the container itself, so you don't need a `services:` block:
+For service containers and job containers on GitHub-hosted runners, GitHub says "you must use an Ubuntu runner" [4]. Use `ubuntu-latest` here too. Testcontainers starts the container itself, so you don't need a `services:` block. (Author's reasoning.)
 
 ```yaml title=".github/workflows/integration.yml"
 name: integration

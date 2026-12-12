@@ -78,7 +78,7 @@ Narrow integration tests "often run very fast, so can run in early stages" of a 
 
 (Author's reasoning.)
 
-On GitHub-hosted runners, jobs that use containers "must use an Ubuntu runner" [7]. Plan your integration job on `ubuntu-latest`.
+GitHub says that for service containers and job containers on GitHub-hosted runners, "you must use an Ubuntu runner" [7]. Plan your integration job on `ubuntu-latest` too. (Author's reasoning: Testcontainers also needs Docker.)
 
 ### Data isolation and cleanup
 
