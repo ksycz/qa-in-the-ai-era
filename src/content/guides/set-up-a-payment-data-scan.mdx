@@ -162,7 +162,7 @@ PR #40's description reports a mutation score of 95.92% on the file. See [Mutati
 
 ## Pitfalls
 
-- **Treating a hit as noise.** Before you add an exception, find out where the value came from. If it might be real, handle it as a leak: see [Secrets and customer data](/guides/secrets-and-customer-data).
+- **Treating a hit as noise.** Before you add an exception, find out where the value came from. If it might be real, handle it as a leak: see [If something leaks](/guides/set-up-secret-and-data-checks#if-something-leaks).
 - **A blanket skip.** Skipping a whole folder (`tests/`, `fixtures/`) to quiet false positives skips exactly where agents put data.
 - **A scan nobody tests.** A detector is code. Test what it must catch and what it must let through, and see the result fail when you break it. A test the agent deletes to make the scan pass is caught by [No tests removed or skipped](/guides/no-tests-removed).
 - **Logging what you scan for.** A scanner that prints the full match puts the card number in the CI log. The lab prints file, line and kind only.

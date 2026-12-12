@@ -1,0 +1,91 @@
+---
+title: "How quality gates work in GitHub Actions"
+description: Why a pipeline is not a gate until branch rules make it block, why one summary job should be the only required check, how GitHub counts each job result, and what changes when agents write the code.
+section: foundations
+order: 0.5
+format: concept
+pair: quality-gate-github-actions
+tldr: A quality gate has two halves. The workflow decides pass or fail, and branch rules decide whether that answer blocks the merge. One summary job that needs every stage is easier to keep right than many required checks, because GitHub counts a skipped job as passing. When agents write the code, a PR can edit its own gate, so the gate files need owners of their own.
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [quality gates, github actions, ci, branch protection, rulesets, required status checks]
+labs:
+  - lab: quality-golden-path
+    label: quality.yml · the gate workflow, its stages and the summary job
+    path: .github/workflows/quality.yml
+status: published
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+A pipeline that runs on every pull request is not a gate. It is a report. If nothing stops the merge button while the report is red, a tired reviewer, a deadline or a coding agent will merge anyway.
+
+A gate has two halves. The workflow decides *pass or fail*. The repository's branch rules decide *whether that answer blocks the merge*. Most broken gates have one half and not the other, or have both but with a hole between them: a check that never reports, a skipped job that counts as green, a renamed job the rules still wait for.
+
+When agents write the code, the gate is also the one reviewer that never gets tired. It needs to be fast enough that nobody wants to skip it, and locked enough that nobody can.
+
+## How it works
+
+In GitHub Actions terms:
+
+- **Each stage is a job.** Jobs run in parallel by default; `needs` makes them run in order [1].
+- **`needs` sets the order.** A job with `needs` waits for those jobs to succeed. If a needed job fails or is skipped, the jobs that need it are skipped too, unless their `if` says otherwise [1].
+- **One summary job is the gate.** It needs every stage, runs with `if: always()`, reads each stage's result and fails if any stage failed or was cancelled. GitHub's troubleshooting page gives this advice for required checks that depend on other jobs: use `always()` with `needs` [2].
+- **Branch rules require that one job.** A ruleset or a branch protection rule on `main` lists the summary job as a required status check [3][4]. Until it passes on the latest commit, the merge button stays blocked [2].
+
+### Why one required check instead of many
+
+You could list every job as a required check. One summary job is easier to keep right:
+
+- **The list of required checks lives in the ruleset. The list of jobs lives in the workflow.** With many required checks, every new, renamed or removed stage means changing both, in step. With one, you change the ruleset only if you rename the summary job.
+- **A renamed required job does not pass. It waits.** The ruleset keeps waiting for the old name, so every pull request is blocked until someone fixes the ruleset. That is safe, but loud. (This follows from how required checks work. The lab's summary job says so in a comment at the top of the job, lines 229-231, shown in [step 2 of the how-to](/guides/quality-gate-github-actions#2-add-one-summary-job-and-make-it-the-only-required-check).)
+- **The real silent hole is a stage the gate doesn't know about.** If you add a stage and forget to add it to the summary job's `needs` and result check, the gate passes without it. The rules see nothing wrong. Review the summary job whenever you add a stage.
+- **Skipped jobs need a decision.** GitHub treats `success`, `skipped` and `neutral` as passing for a required check [2]. If each stage were required on its own, a stage skipped for the wrong reason would count as green. The summary job decides on purpose what a skip means.
+
+### How results count
+
+A job that depends on another can read `needs.<job_id>.result`. The value is `success`, `failure`, `cancelled` or `skipped` [5].
+
+| Result of a stage | What GitHub does with a required check | What the lab's summary job does |
+|---|---|---|
+| `success` | Passes | Passes |
+| `skipped` by an `if` | Reports "Success" [2] | Passes, and writes why it was skipped |
+| `failure` | Blocks | Fails the gate |
+| `cancelled` | Not a success state [2] | Fails the gate |
+| Never reported (whole workflow filtered out) | Stays "Pending" and blocks merging [2] | Can't help: the summary job never ran either |
+
+## What changes with AI
+
+- **More pull requests, more pushes.** Agents push small fixes one after another. Without `concurrency` and `cancel-in-progress`, each push queues another full run.
+- **A red gate is a target.** An agent told "make CI pass" may edit the test, the threshold or the workflow itself. On `pull_request`, the workflow runs in the context of the PR's merge commit [6], so the PR's own edits to the workflow and its scripts are what run. Only branch rules and code owners stop a PR from switching its own gate off.
+- **PR text is written by the author, and the author may be an agent.** A title that says `docs:` is a claim, not a fact. Decide which stages run from the changed files, never from the title or description.
+- **PR text is also untrusted input.** GitHub lists PR titles and bodies among the contexts to treat as untrusted input [7]. Never paste them into a `run:` script.
+- **Faster feedback matters more.** An agent waits for the gate before its next step. A ten-minute gate is ten minutes of an idle agent, every push.
+
+## Remember
+
+- The workflow decides pass or fail. Only the ruleset makes it block a merge.
+- Require one summary job, not every stage. Check its `needs` whenever you add a stage.
+- Skipped counts as passing. Make every skip a decision, not an accident.
+- Decide what runs from the changed files, never from the PR title.
+- A PR runs its own copy of the workflow. Protect the gate files with code owners.
+- PR text is untrusted input: never into `run:`.
+
+## Sources
+
+All fetched and checked on 2026-12-11.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [GitHub Docs: Workflow syntax for GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) | Jobs run in parallel; `needs`; skipped dependents; path filters leave checks pending; unlisted permissions become `none`; 360-minute default timeout |
+| 2 | [GitHub Docs: Troubleshooting required status checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) | Latest commit only; `success`, `skipped` and `neutral` pass; skipped workflows block; `always()` with `needs`; eligible events; `merge_group` |
+| 3 | [GitHub Docs: About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) | Rulesets compared with branch protection; bypass list; all applicable rules enforced |
+| 4 | [GitHub Docs: Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Require a PR; code owner review; stale approvals; required checks and their source; strict and loose; force pushes; deletions |
+| 5 | [GitHub Docs: Contexts reference](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts) | Values of `needs.<job_id>.result` |
+| 6 | [GitHub Docs: Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) | `pull_request` and `pull_request_target` contexts; default activity types; forks get no secrets and a read-only token |
+| 7 | [GitHub Docs: Script injections](https://docs.github.com/en/actions/concepts/security/script-injections) | Expressions are filled in before the shell runs; the example title; PR title and body are untrusted |
+
+Worked example: [quality-golden-path](https://github.com/ksycz/quality-golden-path) at commit `3143ecd`, file `.github/workflows/quality.yml`.
+
+<LabLinks labs={frontmatter.labs} />

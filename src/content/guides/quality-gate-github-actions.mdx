@@ -23,60 +23,20 @@ labs:
   - lab: quality-golden-path
     label: ci-summary.mjs · results on the run's Summary page
     path: scripts/ci-summary.mjs
+format: how-to
+pair: how-quality-gates-work-in-github-actions
 status: published
 ---
 import LabSnippet from '../../components/code/LabSnippet.astro';
 import LabLinks from '../../components/LabLinks.astro';
 
-## Why it matters
+## Before you start
 
-A pipeline that runs on every pull request is not a gate. It is a report. If nothing stops the merge button while the report is red, a tired reviewer, a deadline or a coding agent will merge anyway.
-
-A gate has two halves. The workflow decides *pass or fail*. The repository's branch rules decide *whether that answer blocks the merge*. Most broken gates have one half and not the other, or have both but with a hole between them: a check that never reports, a skipped job that counts as green, a renamed job the rules still wait for.
-
-When agents write the code, the gate is also the one reviewer that never gets tired. It needs to be fast enough that nobody wants to skip it, and locked enough that nobody can.
-
-## How it works
-
-In GitHub Actions terms:
-
-- **Each stage is a job.** Jobs run in parallel by default; `needs` makes them run in order [1].
-- **`needs` sets the order.** A job with `needs` waits for those jobs to succeed. If a needed job fails or is skipped, the jobs that need it are skipped too, unless their `if` says otherwise [1].
-- **One summary job is the gate.** It needs every stage, runs with `if: always()`, reads each stage's result and fails if any stage failed or was cancelled. GitHub's troubleshooting page gives this advice for required checks that depend on other jobs: use `always()` with `needs` [2].
-- **Branch rules require that one job.** A ruleset or a branch protection rule on `main` lists the summary job as a required status check [3][4]. Until it passes on the latest commit, the merge button stays blocked [2].
-
-### Why one required check instead of many
-
-You could list every job as a required check. One summary job is easier to keep right:
-
-- **The list of required checks lives in the ruleset. The list of jobs lives in the workflow.** With many required checks, every new, renamed or removed stage means changing both, in step. With one, you change the ruleset only if you rename the summary job.
-- **A renamed required job does not pass. It waits.** The ruleset keeps waiting for the old name, so every pull request is blocked until someone fixes the ruleset. That is safe, but loud. (This follows from how required checks work. The lab's summary job says so in a comment at the top of the job, lines 229-231.)
-- **The real silent hole is a stage the gate doesn't know about.** If you add a stage and forget to add it to the summary job's `needs` and result check, the gate passes without it. The rules see nothing wrong. Review the summary job whenever you add a stage.
-- **Skipped jobs need a decision.** GitHub treats `success`, `skipped` and `neutral` as passing for a required check [2]. If each stage were required on its own, a stage skipped for the wrong reason would count as green. The summary job decides on purpose what a skip means.
-
-### How results count
-
-A job that depends on another can read `needs.<job_id>.result`. The value is `success`, `failure`, `cancelled` or `skipped` [5].
-
-| Result of a stage | What GitHub does with a required check | What the lab's summary job does |
-|---|---|---|
-| `success` | Passes | Passes |
-| `skipped` by an `if` | Reports "Success" [2] | Passes, and writes why it was skipped |
-| `failure` | Blocks | Fails the gate |
-| `cancelled` | Not a success state [2] | Fails the gate |
-| Never reported (whole workflow filtered out) | Stays "Pending" and blocks merging [2] | Can't help: the summary job never ran either |
-
-## What changes with AI
-
-- **More pull requests, more pushes.** Agents push small fixes one after another. Without `concurrency` and `cancel-in-progress`, each push queues another full run.
-- **A red gate is a target.** An agent told "make CI pass" may edit the test, the threshold or the workflow itself. On `pull_request`, the workflow runs in the context of the PR's merge commit [6], so the PR's own edits to the workflow and its scripts are what run. Only branch rules and code owners stop a PR from switching its own gate off.
-- **PR text is written by the author, and the author may be an agent.** A title that says `docs:` is a claim, not a fact. Decide which stages run from the changed files, never from the title or description.
-- **PR text is also untrusted input.** GitHub lists PR titles and bodies among the contexts to treat as untrusted input [14]. Never paste them into a `run:` script.
-- **Faster feedback matters more.** An agent waits for the gate before its next step. A ten-minute gate is ten minutes of an idle agent, every push.
+This page is for testers and leads who want a quality gate in GitHub Actions that blocks the merge, not just reports. You need a repository on GitHub where you can edit the workflows and the branch rules. Why a gate has two halves, why one summary job should be the only required check, and how GitHub counts each job result are on [How quality gates work in GitHub Actions](/guides/how-quality-gates-work-in-github-actions).
 
 ## Step by step
 
-The worked example is the golden path lab, `ksycz/quality-golden-path`, pinned at commit `d996d60`. Its workflow is `.github/workflows/quality.yml`:
+The worked example is the golden path lab, `ksycz/quality-golden-path`, pinned at commit `3143ecd`. Its workflow is `.github/workflows/quality.yml`:
 
 1. `changes` decides from the changed files whether the PR is code or docs-only.
 2. Stage 0 · PR checks: the PR title and description, names, no real payment data, size, removed tests, new packages and secrets. It runs at once, beside the rest.
@@ -118,7 +78,7 @@ Three details worth copying:
 - **A cancelled stage fails the gate.** GitHub does not count `cancelled` as success for a required check either [2].
 - **The comment at the top of the job says the name is load-bearing** (lines 229-231). Renaming the job means changing the ruleset in the same step.
 
-A note on `always()`: the lab keeps `always()`, as GitHub's troubleshooting page recommends for a required check that depends on other jobs [2]. The expressions reference generally prefers `!cancelled()` for running a job "regardless of its success or failure", and warns against `always()` for tasks that could hang [9].
+A note on `always()`: the lab keeps `always()`, as GitHub's troubleshooting page recommends for a required check that depends on other jobs [2]. The expressions reference generally prefers `!cancelled()` for running a job "regardless of its success or failure", and warns against `always()` for tasks that could hang [8].
 
 ### 3. Make it required with a ruleset
 
@@ -134,10 +94,10 @@ For a quality gate, turn on:
 | Required approvals, with code owner review | A PR that changes a file with a code owner needs that owner's approval | [4] |
 | Dismiss stale approvals, or require approval of the most recent push | New commits after an approval need a new look | [4] |
 | Require status checks to pass: `gate · can this PR merge?` | The gate blocks the merge | [4] |
-| Expected source: GitHub Actions | Only the GitHub Actions app can set the check, not any integration with write access | [4][8] |
+| Expected source: GitHub Actions | Only the GitHub Actions app can set the check, not any integration with write access | [4][7] |
 | Block force pushes | Nobody rewrites `main` around the gate | [4] |
 | Restrict deletions | Only people with bypass permission can delete `main` | [4] |
-| No bypass list, or a short one | A ruleset names who may bypass it. A classic branch protection rule doesn't apply to admins unless you turn on "Do not allow bypassing the above settings" | [3][8] |
+| No bypass list, or a short one | A ruleset names who may bypass it. A classic branch protection rule doesn't apply to admins unless you turn on "Do not allow bypassing the above settings" | [3][7] |
 
 The lab keeps a reviewable copy of its ruleset in the repo. It blocks deletion and force pushes, requires a PR with one approval from a code owner, and requires the one check `gate · can this PR merge?` from GitHub Actions on a branch that is up to date with `main` (`integration_id` 15368 is the GitHub Actions app):
 
@@ -179,21 +139,21 @@ Two choices here are worth copying:
 
 Stage 0 has no such `if`, so it runs on every PR, docs included (comment on line 53).
 
-**Where PR text still counts.** Stage 0 does read the description, for things only a person can declare: a reason for a large PR, why a test was removed, why a new package is needed (lines 72-103). The gate doesn't verify those claims. It makes sure they are written down, where the reviewer sees them. An agent can write a reason too. That is why a person reviews it. The guides on [pull request size](/guides/pull-request-size) and [new packages](/guides/new-packages) cover those checks.
+**Where PR text still counts.** Stage 0 does read the description, for things only a person can declare: a reason for a large PR, why a test was removed, why a new package is needed (lines 72-103). The gate doesn't verify those claims. It makes sure they are written down, where the reviewer sees them. An agent can write a reason too. That is why a person reviews it. The how-tos for a [pull request size check](/guides/set-up-a-pull-request-size-check) and a [new packages check](/guides/set-up-a-new-packages-check) cover those checks.
 
 ### 5. Keep it fast and cheap
 
 **Quick checks first, heavy ones later.** In the lab, the checks that cost seconds run in Stage 0, on every change. Mutation testing, smoke and E2E run only for code changes and only after Stage 1 passes. A lint error doesn't spend a browser install.
 
-**Cancel superseded runs.** A new push to the same branch cancels the old run [1][10]. The group is per ref, so each PR has its own group, and a push to `main` doesn't cancel a PR run:
+**Cancel superseded runs.** A new push to the same branch cancels the old run [1][9]. The group is per ref, so each PR has its own group, and a push to `main` doesn't cancel a PR run:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="30-33" />
 
-**Cache dependencies.** `actions/setup-node` with `cache: npm` creates and restores the npm cache for you [11]:
+**Cache dependencies.** `actions/setup-node` with `cache: npm` creates and restores the npm cache for you [10]:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="123-127" mark="2" />
 
-One detail from GitHub's caching reference: a cache created by a `pull_request` run is scoped to that PR's merge ref, and other PRs can't restore it. PR runs can restore caches from the base branch [11]. Running the gate on `push` to `main` too, as the lab does, keeps a fresh cache on `main` for every PR to start from. Caches not used for 7 days are removed [11].
+One detail from GitHub's caching reference: a cache created by a `pull_request` run is scoped to that PR's merge ref, and other PRs can't restore it. PR runs can restore caches from the base branch [10]. Running the gate on `push` to `main` too, as the lab does, keeps a fresh cache on `main` for every PR to start from. Caches not used for 7 days are removed [10].
 
 For anything that isn't a package manager cache, use `actions/cache` with a key. **Not built in the lab**: `quality.yml` has no `actions/cache` step. This site's `ci.yml` uses one for its lab snippets:
 
@@ -216,17 +176,17 @@ jobs:
 
 ### 6. Lock down the gate workflow
 
-**Least-privilege token.** Set the default `GITHUB_TOKEN` permission to read-only for contents and raise it only per job, where needed [7][12]. If you set any permission, every one you don't list becomes `none` [1]. No job in the lab's gate needs to write:
+**Least-privilege token.** Set the default `GITHUB_TOKEN` permission to read-only for contents and raise it only per job, where needed [6][11]. If you set any permission, every one you don't list becomes `none` [1]. No job in the lab's gate needs to write:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="21-23" />
 
-**Lock or pin actions.** GitHub's secure-use reference now calls a workflow dependency lockfile the strongest protection: it records the exact commit of every action, including the actions those actions use [7][13]. For repositories that can't adopt a lockfile, pin each action to a full-length commit SHA [7]. A tag can be moved if the action's repository is compromised; a SHA can't [7][13]. The lab pins every action in its workflows to a full SHA, with the version as a comment. **No lockfile in the lab** at the pinned commit.
+**Lock or pin actions.** GitHub's secure-use reference now calls a workflow dependency lockfile the strongest protection: it records the exact commit of every action, including the actions those actions use [6][12]. For repositories that can't adopt a lockfile, pin each action to a full-length commit SHA [6]. A tag can be moved if the action's repository is compromised; a SHA can't [6][12]. The lab pins every action in its workflows to a full SHA, with the version as a comment. **No lockfile in the lab** at the pinned commit.
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="121-124" />
 
-**Use `pull_request`, not `pull_request_target`, for a gate that runs the PR's code.** `pull_request_target` runs in the context of the base repository's default branch, can have write access and secrets, and GitHub says to avoid it "if you need to build or run code from the pull request" [6][7]. On `pull_request` from a fork, secrets other than `GITHUB_TOKEN` are not passed, and the token is read-only [6]. The lab uses `pull_request` (lines 13-19).
+**Use `pull_request`, not `pull_request_target`, for a gate that runs the PR's code.** `pull_request_target` runs in the context of the base repository's default branch, can have write access and secrets, and GitHub says to avoid it "if you need to build or run code from the pull request" [5][6]. On `pull_request` from a fork, secrets other than `GITHUB_TOKEN` are not passed, and the token is read-only [5]. The lab uses `pull_request` (lines 13-19).
 
-**Never interpolate PR text into `run:`.** `${{ }}` expressions are filled in *before* the shell script runs, so a PR title like `a"; ls $GITHUB_WORKSPACE"` becomes a command [14]. Put the value in an environment variable and use the variable in the script [7][14]. In the lab, title and body reach the scripts through `env`, with a comment on each line saying so:
+**Never interpolate PR text into `run:`.** `${{ }}` expressions are filled in *before* the shell script runs, so a PR title like `a"; ls $GITHUB_WORKSPACE"` becomes a command [13]. Put the value in an environment variable and use the variable in the script [6][13]. In the lab, title and body reach the scripts through `env`, with a comment on each line saying so:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="60-72" mark="5,13" />
 
@@ -236,7 +196,7 @@ Two more habits the lab follows, without a source of their own: `actions/checkou
 
 Since a PR runs its own version of the workflow, the protection has to come from outside the workflow: code owners plus a ruleset that requires their review.
 
-GitHub reads `CODEOWNERS` from `.github/`, the repository root or `docs/`, and uses the version on the PR's base branch [15]. Its advice for full protection: own the `CODEOWNERS` file itself, for example by owning the whole `.github/` directory [15]. If a file has several owners, approval from any one of them is enough [4].
+GitHub reads `CODEOWNERS` from `.github/`, the repository root or `docs/`, and uses the version on the PR's base branch [14]. Its advice for full protection: own the `CODEOWNERS` file itself, for example by owning the whole `.github/` directory [14]. If a file has several owners, approval from any one of them is enough [4].
 
 <LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-22" lang="txt" mark="3,14-15" />
 
@@ -248,7 +208,7 @@ In the lab, `@ksycz` stands in for a team such as a QA guild. As noted in step 3
 
 ### 8. Report results where people look
 
-**Job summaries.** Anything a step appends to `$GITHUB_STEP_SUMMARY` shows up as Markdown on the run's summary page. Summaries from all steps of a job are grouped into one job summary [16]. The lab's summary job writes one table with every stage, a badge and the reason for each skip:
+**Job summaries.** Anything a step appends to `$GITHUB_STEP_SUMMARY` shows up as Markdown on the run's summary page. Summaries from all steps of a job are grouped into one job summary [15]. The lab's summary job writes one table with every stage, a badge and the reason for each skip:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="254-276" />
 
@@ -258,7 +218,7 @@ Each stage also writes its own section, with an `if: always()` step so it report
 
 <LabSnippet lab="quality-golden-path" path="scripts/ci-summary.mjs" lines="44-45" lang="js" />
 
-**Artifacts for failed test reports.** Upload the report only when a step failed, and keep it for a limited time with `retention-days` [17]. On failure, the lab keeps the Playwright HTML report and traces for 14 days:
+**Artifacts for failed test reports.** Upload the report only when a step failed, and keep it for a limited time with `retention-days` [16]. On failure, the lab keeps the Playwright HTML report and traces for 14 days:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="213-223" mark="4,11" />
 
@@ -272,14 +232,14 @@ Each stage also writes its own section, with an `if: always()` step so it report
 | Summary job without `if: always()` | When a stage fails, the summary job is skipped. GitHub says a job skipped this way "may not block merging" [1][2] | `if: always()` with `needs`, and fail on `failure` or `cancelled` [2] |
 | Summary job renamed, ruleset not updated | The ruleset waits for a check that never comes. Every PR is blocked | Rename the job and the ruleset in the same change. Leave a comment on the job |
 | Gate triggered by an event not on GitHub's list, such as `workflow_dispatch` | Its checks don't count for the PR's required status check [2] | Trigger the gate on `pull_request` (and `merge_group` if you use a merge queue) [2] |
-| PR title in `run:` as `${{ github.event.pull_request.title }}` | Script injection on the runner [14] | Pass it through `env` and use `"$TITLE"` [7][14] |
+| PR title in `run:` as `${{ github.event.pull_request.title }}` | Script injection on the runner [13] | Pass it through `env` and use `"$TITLE"` [6][13] |
 | Stage selection from the PR title or labels | An agent writes `docs:` on a code change and skips the heavy stages | Decide from the changed files. Treat policy files as code |
-| `pull_request_target` to get secrets into a test run | PR code can run with write access and secrets [6][7] | Use `pull_request`. Keep secrets out of jobs that run PR code |
-| Actions pinned to a tag like `@v4` | A moved tag runs new code in your gate [7][13] | Lockfile, or pin to a full commit SHA [7] |
-| PR title or description checks without the `edited` trigger | By default `pull_request` runs only on `opened`, `synchronize` and `reopened` [6]. Fixing the title or description doesn't re-run the check, so it stays red until the next push | Add `edited` to `types`, as the lab does (lines 15-17) |
+| `pull_request_target` to get secrets into a test run | PR code can run with write access and secrets [5][6] | Use `pull_request`. Keep secrets out of jobs that run PR code |
+| Actions pinned to a tag like `@v4` | A moved tag runs new code in your gate [6][12] | Lockfile, or pin to a full commit SHA [6] |
+| PR title or description checks without the `edited` trigger | By default `pull_request` runs only on `opened`, `synchronize` and `reopened` [5]. Fixing the title or description doesn't re-run the check, so it stays red until the next push | Add `edited` to `types`, as the lab does (lines 15-17) |
 | No `timeout-minutes` | A hung job holds a runner for up to 360 minutes [1] | Set a timeout per job |
-| Workflow files without an owner | A PR can weaken its own gate | CODEOWNERS on `/.github/` and required code owner review [4][15] |
-| Admins on the bypass list "just in case" | The gate is optional for whoever is on the list | Empty bypass list, or a short named one you review. On classic branch protection, turn on "Do not allow bypassing the above settings" [3][8] |
+| Workflow files without an owner | A PR can weaken its own gate | CODEOWNERS on `/.github/` and required code owner review [4][14] |
+| Admins on the bypass list "just in case" | The gate is optional for whoever is on the list | Empty bypass list, or a short named one you review. On classic branch protection, turn on "Do not allow bypassing the above settings" [3][7] |
 
 ## Checklist
 
@@ -319,20 +279,19 @@ All fetched and checked on 2026-12-11.
 | 2 | [GitHub Docs: Troubleshooting required status checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) | Latest commit only; `success`, `skipped` and `neutral` pass; skipped workflows block; `always()` with `needs`; eligible events; `merge_group` |
 | 3 | [GitHub Docs: About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) | Rulesets compared with branch protection; bypass list; all applicable rules enforced |
 | 4 | [GitHub Docs: Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Require a PR; code owner review; stale approvals; required checks and their source; strict and loose; force pushes; deletions |
-| 5 | [GitHub Docs: Contexts reference](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts) | Values of `needs.<job_id>.result` |
-| 6 | [GitHub Docs: Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) | `pull_request` and `pull_request_target` contexts; default activity types; forks get no secrets and a read-only token |
-| 7 | [GitHub Docs: Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) | Read-only token by default; untrusted input through env; `pull_request_target` risks; lockfile first, then SHA pinning |
-| 8 | [GitHub Docs: About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) | Admins bypass classic protection by default; expected source of a status check |
-| 9 | [GitHub Docs: Evaluate expressions in workflows and actions](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions) | The warning on `always()` and the `!cancelled()` alternative |
-| 10 | [GitHub Docs: Control the concurrency of workflows and jobs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) | A per-ref group cancels the previous run on a new push |
-| 11 | [GitHub Docs: Dependency caching reference](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) | setup-node caches npm; PR caches scoped to the merge ref; base-branch caches; 7-day eviction |
-| 12 | [GitHub Docs: Use GITHUB_TOKEN for authentication in workflows](https://docs.github.com/en/actions/tutorials/authenticate-with-github_token) | Least access for the token |
-| 13 | [GitHub Docs: Workflow dependency lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) | What a lockfile pins, including transitive actions; tags can move |
-| 14 | [GitHub Docs: Script injections](https://docs.github.com/en/actions/concepts/security/script-injections) | Expressions are filled in before the shell runs; the example title; PR title and body are untrusted |
-| 15 | [GitHub Docs: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | File locations; the base branch's version is used; own `CODEOWNERS` itself |
-| 16 | [GitHub Docs: Workflow commands, "Adding a job summary"](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) | `$GITHUB_STEP_SUMMARY`; step summaries grouped per job |
-| 17 | [GitHub Docs: Store and share data with workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data) | `retention-days` on `upload-artifact` |
+| 5 | [GitHub Docs: Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) | `pull_request` and `pull_request_target` contexts; default activity types; forks get no secrets and a read-only token |
+| 6 | [GitHub Docs: Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) | Read-only token by default; untrusted input through env; `pull_request_target` risks; lockfile first, then SHA pinning |
+| 7 | [GitHub Docs: About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) | Admins bypass classic protection by default; expected source of a status check |
+| 8 | [GitHub Docs: Evaluate expressions in workflows and actions](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions) | The warning on `always()` and the `!cancelled()` alternative |
+| 9 | [GitHub Docs: Control the concurrency of workflows and jobs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) | A per-ref group cancels the previous run on a new push |
+| 10 | [GitHub Docs: Dependency caching reference](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) | setup-node caches npm; PR caches scoped to the merge ref; base-branch caches; 7-day eviction |
+| 11 | [GitHub Docs: Use GITHUB_TOKEN for authentication in workflows](https://docs.github.com/en/actions/tutorials/authenticate-with-github_token) | Least access for the token |
+| 12 | [GitHub Docs: Workflow dependency lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) | What a lockfile pins, including transitive actions; tags can move |
+| 13 | [GitHub Docs: Script injections](https://docs.github.com/en/actions/concepts/security/script-injections) | Expressions are filled in before the shell runs; the example title; PR title and body are untrusted |
+| 14 | [GitHub Docs: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | File locations; the base branch's version is used; own `CODEOWNERS` itself |
+| 15 | [GitHub Docs: Workflow commands, "Adding a job summary"](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) | `$GITHUB_STEP_SUMMARY`; step summaries grouped per job |
+| 16 | [GitHub Docs: Store and share data with workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data) | `retention-days` on `upload-artifact` |
 
-Worked example: [quality-golden-path](https://github.com/ksycz/quality-golden-path) at commit `58800eb`, files `.github/workflows/quality.yml`, `.github/rulesets/main.json`, `.github/CODEOWNERS`, `scripts/changes.mjs`, `scripts/ci-summary.mjs` and `README.md`. Second example: this site's own `.github/workflows/ci.yml`. The `integration_id` 15368 was checked against GitHub's API for the GitHub Actions app.
+Worked example: [quality-golden-path](https://github.com/ksycz/quality-golden-path) at commit `3143ecd`, files `.github/workflows/quality.yml`, `.github/rulesets/main.json`, `.github/CODEOWNERS`, `scripts/changes.mjs`, `scripts/ci-summary.mjs` and `README.md`. Second example: this site's own `.github/workflows/ci.yml`. The `integration_id` 15368 was checked against GitHub's API for the GitHub Actions app.
 
 <LabLinks labs={frontmatter.labs} />

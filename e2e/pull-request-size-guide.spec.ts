@@ -5,24 +5,19 @@ test.describe('pull request size guide', () => {
     await page.goto('/guides/pull-request-size');
   });
 
-  test('follows the guide skeleton', async ({ page }) => {
-    await expect(page.locator('article h2')).toContainText([
-      'Why it matters', 'How it works', 'What changes with AI', 'Code', 'When it helps and when it hurts', 'In the cloud / at scale', 'Remember', 'Sources',
+  test('follows the concept skeleton', async ({ page }) => {
+    await expect(page.locator('article h2')).toHaveText([
+      'Why it matters', 'How it works', 'What changes with AI', 'When it helps and when it hurts', 'Remember', 'Sources', 'See it in the lab',
     ]);
   });
 
-  test('shows the size decision from the golden path at a pinned commit', async ({ page }) => {
-    const decision = page.locator('.snippet', { hasText: 'Consider splitting it so a reviewer can read all of it' });
-    await expect(decision).toContainText('Large PR:');
-    await expect(decision.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/pr-size\.mjs#L66-L71$/,
-    );
+  test('links to the how-to for the setup', async ({ page }) => {
+    await expect(page.locator('article a[href^="/guides/set-up-a-pull-request-size-check"]').first()).toBeVisible();
   });
 
-  test('the lab table says what happens over 1,000 lines', async ({ page }) => {
-    const row = page.locator('table tr', { hasText: 'over 1,000' });
-    await expect(row).toContainText('fails in CI');
-    await expect(row).toContainText('Large PR:');
+  test('a size gate warns, stops, and accepts a reason', async ({ page }) => {
+    const row = page.locator('table tr', { hasText: 'Escape hatch' });
+    await expect(row).toContainText('The hard stop passes when the description gives a reason');
   });
 
   test('never splits a change from its tests', async ({ page }) => {

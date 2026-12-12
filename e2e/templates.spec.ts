@@ -28,7 +28,7 @@ test('guides index groups by section and test-types index by layer', async ({ pa
   await page.goto('/guides');
   // Quality gate pages have their own tab; the guides index points there.
   await expect(page.locator('main h2', { hasText: 'Quality gates' })).toHaveCount(0);
-  await expect(page.getByRole('main').getByRole('link', { name: 'Quality gates' })).toHaveAttribute('href', '/quality-gates');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Quality gates', exact: true })).toHaveAttribute('href', '/quality-gates');
   await page.goto('/test-types');
   await expect(page.getByRole('heading', { name: 'Unit' })).toBeVisible();
   await expect(page.getByText('Does the template render every section?')).toBeVisible();

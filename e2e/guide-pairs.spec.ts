@@ -18,7 +18,7 @@ test('a how-to names its format and links back to its concept page', async ({ pa
 });
 
 test('a page that is not split shows no format and no pair', async ({ page }) => {
-  await page.goto('/guides/pull-request-size');
+  await page.goto('/guides/mutation-testing');
   await expect(page.locator('article .format')).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: 'The other half of this topic' })).toHaveCount(0);
 });

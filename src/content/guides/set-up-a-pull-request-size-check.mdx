@@ -1,0 +1,194 @@
+---
+title: Set up a pull request size check
+description: Set up a check that counts the changed lines in every pull request, warns at a soft limit, fails only huge ones, and accepts a one-line reason. The steps, the checklists, the lab's code, and how to tune the limit.
+section: quality-gates
+order: 2.6
+format: how-to
+pair: pull-request-size
+gateJobs: []
+tldr: 'Put the limits in one file the gate owners own. Count added plus removed lines against the merge base, with renames matched, and skip lockfiles, reports, snapshots and binaries. Warn at 400, fail in CI at 1,000 unless the description has a "Large PR:" line, and re-run when the description changes. Tell the agent the limit, then check the limit against your own data.'
+author: Katarzyna Vaňous
+reviewed: 2026-12-11
+tags: [pull requests, code review, quality gates, ci, AGENTS.md]
+labs:
+  - lab: quality-golden-path
+    label: PR 32 · 443 lines, a size warning and its reason
+    pr: 32
+  - lab: quality-golden-path
+    label: PR 35 · tests first, then a refactor with the tests unchanged
+    pr: 35
+  - lab: quality-golden-path
+    label: scripts/pr-size.mjs · the check
+    path: scripts/pr-size.mjs
+  - lab: quality-golden-path
+    label: quality.yml · the limits, owned by the QA Guild
+    path: quality.yml
+  - lab: qa-agent-mini
+    label: docs/STEPS.md · one step, one pull request
+    path: docs/STEPS.md
+status: published
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This page is for testers and leads who want a cheap check on the size of every pull request. You need a repo with CI that runs on every pull request and can read its description, and a place for a small script. Why big pull requests get approved instead of reviewed, what the research says, and how to split a change well are on [Pull request size](/guides/pull-request-size).
+
+## Steps
+
+1. **Put the limits in one config file**, owned by the people who own the gates. Changing a limit is then a reviewed decision.
+2. **Count lines added plus lines removed** against the point where the branch left `main`, with renames matched (`git diff -M`) [4].
+3. **Skip what nobody writes by hand:** lockfiles, generated reports, snapshots and binary files.
+4. **Warn at the soft limit and stop at a much higher one.** The lab uses 400 and 1,000.
+5. **Let a reason pass the hard stop.** A line in the description, such as `Large PR: <why it can't be split>`.
+6. **Re-run the check when the description is edited**, so adding the reason clears the failure.
+7. **Tell the agent the limit** in `AGENTS.md`, and keep refactors apart from behaviour changes.
+
+The reasons behind each choice are in the decisions table on [Pull request size](/guides/pull-request-size#the-practice-in-general).
+
+### Checklists to copy
+
+**Before opening a PR (author)**
+
+- Can I say what it does in one sentence, without "and"?
+- Are the tests in the same PR as the code?
+- Is a refactor mixed with a behaviour change?
+- Does `main` still work if this PR merges alone?
+- Did I run the local gates?
+
+**When the size warning appears (author)**
+
+- Look at the biggest files the check lists.
+- Is there a seam: docs, a refactor, tooling, a second feature?
+- If yes, split along it.
+- If no, write one line in the description saying why.
+- Never split a change from its tests to get under the limit.
+
+**When reviewing a big PR (reviewer)**
+
+- Read the description and the tests first.
+- Review in sessions of under an hour [1].
+- Ask the author to split it if it mixes reasons.
+- Don't approve what you didn't read.
+
+## In the lab
+
+In `quality-golden-path`, `npm run check:size` runs `scripts/pr-size.mjs`. In CI it is the "PR size" step of Stage 0, the PR checks job. That job runs on every change, docs included, and the size step runs on every pull request.
+
+| Changed lines | What happens |
+|---|---|
+| up to 400 | passes |
+| over 400 | warns: "Consider splitting it so a reviewer can read all of it", and lists the five biggest files to help decide where to split |
+| over 1,000 | fails in CI, unless the PR description has a line `Large PR: <why it can't be split>`. With that line it warns and quotes the reason. |
+
+Details that matter:
+
+- **Counted:** lines added plus removed with `git diff --numstat -M` against the merge base. Locally it also counts uncommitted changes and new files not yet added to git.
+- **Skipped:** `package-lock.json`, anything under `reports/`, test snapshots (`.snap`). Binary files count as zero.
+- **Locally it never fails.** There is no PR description yet, so over 1,000 it warns that CI will fail without a reason line.
+- **A warning doesn't fail the job.** The script exits with code 79, which the workflow treats as a warning: an annotation on the PR, and the job still passes.
+- **Adding a reason clears the failure.** The workflow also runs when the PR description is edited, so adding a `Large PR:` line re-runs the gates.
+- **The numbers live in `quality.yml`** (`pr_size_warn: 400`, `pr_size_max: 1000`), owned by the QA Guild.
+- **The agent is told too.** `AGENTS.md` asks for PRs under about 400 changed lines and keeps refactors apart from behaviour changes.
+
+Each example below is from one of the owner's labs at a pinned commit. All of it is **built** at that commit.
+
+### 1. The limits, in one file owned by the QA Guild
+
+<LabSnippet lab="quality-golden-path" path="quality.yml" lines="8-12" mark="4-5" />
+
+### 2. What doesn't count
+
+Lockfiles, reports and snapshots change a lot without anyone writing them.
+
+<LabSnippet lab="quality-golden-path" path="scripts/pr-size.mjs" lines="18-19" lang="js" />
+
+### 3. How it counts
+
+The diff starts at the merge base, `-M` matches renames, and binary files count as zero.
+
+<LabSnippet lab="quality-golden-path" path="scripts/pr-size.mjs" lines="21-41" lang="js" />
+
+### 4. The escape hatch
+
+A `Large PR:` line in the description, read in CI only.
+
+<LabSnippet lab="quality-golden-path" path="scripts/pr-size.mjs" lines="43-46" lang="js" mark="4" />
+
+### 5. The decision
+
+Pass, warn, warn with a reason, fail in CI, or warn locally.
+
+<LabSnippet lab="quality-golden-path" path="scripts/pr-size.mjs" lines="66-71" lang="js" />
+
+### 6. The CI step
+
+Exit code 79 is a warning, so the job still passes. The description comes in as an environment variable, never pasted into the script.
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="78-86" mark="6" />
+
+### 7. Why editing the description clears a failure
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="14-17" mark="4" />
+
+### 8. What the agent is told
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="44-46" />
+
+### 9. The same idea in another lab
+
+A working rule in qa-agent-mini, where an agent builds the project step by step:
+
+<LabSnippet lab="qa-agent-mini" path="CLAUDE.md" lines="7-7" />
+
+### 10. The check at work
+
+**A real warning.** PR 32 added an agent command guard: 443 changed lines, so the check warned. Its description gave the reason: "PR size: 443 changed lines, just over the 400 guideline. About 200 are test rows, one command per line. The learning notes and roadmap are in a separate docs PR." The guard (216 lines) and its tests (203 lines) stayed together, because a change without its tests merges with nothing proving it works. The notes went into PR 33 (119 lines). The follow-up, PR 34, added mutation testing for the guard in 63 lines with one reason. That is the shape to aim for.
+
+**A real split.** PR 35 prepared a planned feature by moving card and IBAN detection into one shared file. It came as two commits, and the description asked reviewers to read them one at a time. First, 14 new tests pinned what the old code did. Then the refactor moved the code, with the tests unchanged in that commit. Green tests on an unchanged test file are the proof that nothing changed.
+
+**Another lab: one step, one PR.** In `qa-agent-mini`, the agent's instructions say: one step of the roadmap is one branch and one pull request, and don't build ahead of the current step. The roadmap says each step is a small pull request, so the history reads like a tutorial. Two steps there were experiments that didn't work (6d and 6f). Each was its own small step, and each was reverted.
+
+## Check it works, and its limits
+
+### Is 400 right for your team? Check with data
+
+Numbers from studies are a starting point. Once you have real PR data, chart:
+
+- PR size against time to first review and time to merge. Does waiting jump past some size?
+- PR size against review comments per 100 lines. Does review depth fall past some size? (Bosu and others saw this for files per change [3].)
+- How often the warning fires, and how often it led to a split.
+
+If the curve bends at 250 or at 600, move the limit in the config file. In the lab both ideas are on the roadmap and **not built**: testing the limit on real dashboard data, and counting "reviewable lines" so that table-style test data and docs weigh less than logic.
+
+### In the cloud / at scale
+
+- **Where the app runs doesn't change the rule.** What changes is deployment. With continuous deployment every merge reaches production, so a small PR is also a small release, easy to roll back.
+- **Large changes still ship in small pieces.** Teams use stacked PRs, feature flags, expand and contract, and branch by abstraction to land a big change as a series of small, safe ones [2] [5] [6] [7]. Dedicated tools exist for stacking PRs and managing flags. The techniques matter more than the tool.
+- **Size says how much to read. Provenance says where to look.** The `ai-provenance-action` lab maps commits declared as AI-assisted (by trailer or label) to the files and lines they added, and runs gates such as a mutation score on just those files. It records what was declared; it doesn't detect AI. Using those lines in a size rule, for example a lower limit for AI-declared lines, is an idea and **not built**.
+- **Limits can differ by risk.** Some teams could set a stricter limit for payment code and a looser one for docs. The lab doesn't do this: one pair of limits applies to every PR. Its roadmap does list "tiering per change", picking the gates from the risk tier of the files touched, as **not built**.
+
+## Pitfalls
+
+- **Splitting to get under the limit.** Never split a change from its tests to get under the limit. A hard fail at 400 would push people to split along bad seams just to pass. That is why the lab warns at 400 and only fails at 1,000 with no reason.
+- **Pasting the description into the script.** The description comes in as an environment variable, never pasted into the script.
+- **Trusting the instruction alone.** An instruction to the agent is not a guarantee. The gate checks the result, and the person who ran the agent doesn't approve its PR.
+
+## Sources
+
+All fetched and checked on 2026-12-11.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [SmartBear: Best Practices for Code Review](https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/) | No more than 60 minutes of review at a time |
+| 2 | [Google Engineering Practices: Small CLs](https://google.github.io/eng-practices/review/developer/small-cls.html) | Stacking and splitting a large change into small ones |
+| 3 | [Bosu, Greiler, Bird: Characteristics of Useful Code Reviews (MSR 2015)](https://www.microsoft.com/en-us/research/publication/characteristics-of-useful-code-reviews-an-empirical-study-at-microsoft/) | More files in a change, lower share of useful comments |
+| 4 | [Git documentation: git-diff](https://git-scm.com/docs/git-diff) | `--numstat` counts per file, `-` for binary files; `-M` detects renames |
+| 5 | [Danilo Sato: Parallel Change](https://martinfowler.com/bliki/ParallelChange.html) | Expand, migrate, contract |
+| 6 | [Martin Fowler: Branch By Abstraction](https://martinfowler.com/bliki/BranchByAbstraction.html) | A large-scale change made gradually while releasing regularly |
+| 7 | [Pete Hodgson: Feature Toggles](https://martinfowler.com/articles/feature-toggles.html) | Release toggles ship incomplete code switched off; short-lived; keep the number small |
+
+The lab examples are synthetic: [quality-golden-path](https://github.com/ksycz/quality-golden-path) (PRs 32 to 35), [qa-agent-mini](https://github.com/ksycz/qa-agent-mini) and [ai-provenance-action](https://github.com/ksycz/ai-provenance-action).
+
+<LabLinks labs={frontmatter.labs} />
