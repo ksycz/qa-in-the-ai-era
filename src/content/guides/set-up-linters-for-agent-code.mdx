@@ -1,0 +1,162 @@
+---
+title: Set up linters for agent code
+description: Run the linter in the agent's hooks and in CI, block on errors, stop new disable comments, protect the lint config with code owners, and count suppressions in each pull request.
+section: foundations
+order: 6.5
+gateJobs: []
+format: how-to
+pair: linters
+tldr: Run the linter on every edit in the agent's hook and again in CI, and fail on errors. Turn off inline disable comments or require a reason, report unused ones, and count new suppressions in each pull request. Put the lint config under CODEOWNERS so only a person can loosen it.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [linters, ESLint, Biome, oxlint, Ruff, hooks, CI, code owners]
+labs:
+  - lab: playwright-test-ai-inspector
+    label: eslint.config.mjs · lint rules for tests that can pass without checking anything
+    path: eslint.config.mjs
+  - lab: playwright-ai-qa-workflow
+    label: biome.json · Biome lint and format with Playwright rules
+    path: biome.json
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This is for a QA engineer or lead whose team lets coding agents write code. You need a repo with a linter (ESLint, Biome, oxlint or Ruff), a CI job that runs on pull requests, and GitHub `CODEOWNERS`. For what a linter is and why it matters more with agents, read [Linters when agents write the code](/guides/linters).
+
+## Set up the linter
+
+### 1. Make errors fail, and drop warnings that don't matter
+
+A rule that only warns is easy to ignore, for a person and for an agent. Set the rules you care about to `error`. Turn the rest off. In CI, run the linter so any error fails the job, for example `eslint .`, `biome ci`, `oxlint` or `ruff check`. ESLint can also fail on warnings with `--max-warnings 0`. *(Author's advice; check each tool's CLI docs.)*
+
+### 2. Stop new disable comments, or make them cost something
+
+Pick one of these, from strictest to loosest:
+
+- **ESLint: no inline config at all.** Set `linterOptions.noInlineConfig: true`, or run with `--no-inline-config` [1]. Every exception then lives in the config file, which step 4 protects.
+- **ESLint: report unused disable comments as errors.** `reportUnusedDisableDirectives` "defaults to `warn`" [1]. Set it to `error`, so old suppressions go away when the code is fixed.
+- **ESLint: require a reason.** A disable comment can carry a description after `--` [1]. A plugin rule can require it; check the plugin's docs before you rely on it.
+- **Biome.** A `biome-ignore` comment needs a reason: "It is required" [2]. Biome also reports suppressions that hide nothing [2].
+- **Ruff.** Turn on `RUF100` to flag unused `# noqa` comments [3].
+
+Example ESLint flat config:
+
+```js
+// eslint.config.js
+export default [
+  {
+    linterOptions: {
+      noInlineConfig: true,
+      reportUnusedDisableDirectives: 'error',
+    },
+  },
+  // ...your rules
+];
+```
+
+### 3. Run the linter in the agent's loop
+
+Give the agent the lint result right after it edits a file, so it fixes the problem before it moves on. In Claude Code, a `PostToolUse` hook runs "After a tool call succeeds", and the docs show a matcher `Edit|Write` that runs a lint script [4]. If the hook exits with code 2, Claude sees its stderr [4].
+
+```bash
+#!/bin/bash
+# .claude/hooks/lint.sh: lint the file the agent just changed
+file=$(jq -r '.tool_input.file_path // empty')
+[ -z "$file" ] && exit 0
+case "$file" in
+  *.ts|*.tsx|*.js|*.mjs) npx eslint --no-warn-ignored "$file" >&2 || exit 2 ;;
+esac
+exit 0
+```
+
+A hook is feedback, not a gate. The agent can still push code that fails. *(Author's reasoning.)* Put the same instruction in `AGENTS.md`: "Fix lint errors; never add disable comments or change the lint config." [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) explains why you need both.
+
+### 4. Protect the lint config with code owners
+
+The agent can make the linter green by changing the config, not the code. Add the config files to `.github/CODEOWNERS`, so a person who owns them must review any change. GitHub requests code owners for review automatically when a pull request changes their files [5], and a ruleset can require their approval [6].
+
+```text
+# .github/CODEOWNERS
+eslint.config.*      @your-org/qa-leads
+biome.json           @your-org/qa-leads
+biome.jsonc          @your-org/qa-leads
+.oxlintrc.json       @your-org/qa-leads
+ruff.toml            @your-org/qa-leads
+pyproject.toml       @your-org/qa-leads
+knip.json            @your-org/qa-leads
+.claude/             @your-org/qa-leads
+```
+
+### 5. Count new suppressions in each pull request
+
+If inline suppressions are allowed, count the ones each pull request adds and show the number in the PR. A cheap step compares the diff with where the branch left `main`:
+
+```bash
+base=$(git merge-base origin/main HEAD)
+added=$(git diff "$base"...HEAD -U0 \
+  | grep -E '^\+' | grep -v '^\+\+\+' \
+  | grep -cE 'eslint-disable|biome-ignore|oxlint-disable|# noqa|@ts-ignore|@ts-expect-error' || true)
+echo "New suppressions in this PR: $added"
+[ "$added" -eq 0 ] || { echo "::error::New lint suppressions need a code owner's review"; exit 1; }
+```
+
+When the count isn't zero, the job fails until a code owner reviews the change. *(Author's design, following [No tests removed or skipped](/guides/no-tests-removed).)*
+
+### 6. Add the other cheap checks
+
+In the same first stage of the gate, run a format check (`prettier --check`, `biome ci` or `ruff format --check`), an unused-code check such as Knip [7], and the dependency checks from [Set up a new packages check](/guides/set-up-a-new-packages-check).
+
+### 7. Optional: run oxlint first, ESLint for the rest
+
+oxlint's docs describe this setup: "Run Oxlint first, then run ESLint with overlapping rules disabled" [8]. The `eslint-plugin-oxlint` package turns off the ESLint rules oxlint already covers, and `@oxlint/migrate` converts an ESLint config [8]. ESLint then keeps only the rules oxlint doesn't have, such as some plugin or type-aware rules. Measure the time saved on your own repo.
+
+## In the lab
+
+The owner's labs show both styles, at pinned commits:
+
+- `playwright-test-ai-inspector` uses ESLint flat config with `eslint-plugin-playwright` on the tests only. Its rules catch tests that can pass without checking anything: no assertion, a missing `await`, an `expect` inside an `if`, and `test.only`.
+- `playwright-ai-qa-workflow` uses Biome for lint and format, with Biome's Playwright rules: no fixed waits, no `force`, no skipped or focused tests.
+
+## Check it works, and its limits
+
+Try each on a branch:
+
+| Try this | Expected |
+|---|---|
+| Add an unused variable or a floating promise | The hook shows the error to the agent; CI fails |
+| Add `// eslint-disable-next-line` with `noInlineConfig: true` | ESLint ignores the comment and still reports the error |
+| Add a `biome-ignore` with no reason | Biome reports the comment |
+| Change `eslint.config.js` to turn a rule off | GitHub asks a code owner to review |
+| Add one `# noqa` in a Python file | The suppression count is 1 and the job fails |
+
+Limits:
+
+- A linter can't tell whether code meets the requirement. Tests and review do that.
+- The suppression count is a text search. A comment built in a strange way, or a rule turned off in a new config file the pattern doesn't list, can slip past. Code owners on config files close most of that gap.
+- A hook only helps an agent that runs it. CI is the gate.
+
+## Pitfalls
+
+- **Linting only changed files in CI.** Fast, but a config change can break files nobody touched. Lint the whole repo in CI, and only changed files in the hook.
+- **Auto-fix in CI.** A fix that changes code in CI hides what changed. Fix locally or in the hook; in CI, only check. Ruff, for one, marks some fixes "unsafe" because they can change behaviour [3].
+- **Forgetting the agent's own settings.** Protect `.claude/` and hook scripts too, or the agent can remove the hook.
+- **Two linters, double reports.** When you run oxlint and ESLint, turn the overlapping ESLint rules off [8].
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ESLint: Configure rules](https://eslint.org/docs/latest/use/configure/rules) | `noInlineConfig`, `--no-inline-config`, `reportUnusedDisableDirectives` default, descriptions after `--` |
+| 2 | [Biome: Suppressions](https://biomejs.dev/analyzer/suppressions/) | Reason required; unused suppressions reported |
+| 3 | [Ruff: The Ruff Linter](https://docs.astral.sh/ruff/linter/) | `RUF100`; safe and unsafe fixes |
+| 4 | [Claude Code: Hooks reference](https://code.claude.com/docs/en/hooks) | `PostToolUse`, `Edit\|Write` matcher, exit code 2 |
+| 5 | [GitHub Docs: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | Code owners requested automatically |
+| 6 | [GitHub Docs: Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Require review from code owners |
+| 7 | [Knip](https://knip.dev/) | Unused files, exports and dependencies |
+| 8 | [Oxc: Oxlint linter guide](https://oxc.rs/docs/guide/usage/linter.html) | Run oxlint first; `eslint-plugin-oxlint`; `@oxlint/migrate` |
+
+<LabLinks labs={frontmatter.labs} />
