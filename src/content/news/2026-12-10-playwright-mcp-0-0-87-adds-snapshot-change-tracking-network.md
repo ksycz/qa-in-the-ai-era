@@ -1,7 +1,7 @@
 ---
 title: Playwright MCP 0.0.87 adds snapshot change tracking, network routing, and service worker inspection
-url: https://newreleases.io/project/npm/@playwright/mcp/release/0.0.87
-source: newreleases.io
+url: https://github.com/microsoft/playwright-mcp/releases/tag/v0.0.87
+source: github.com/microsoft/playwright-mcp
 date: 2026-12-10
 category: tools
 score: 4

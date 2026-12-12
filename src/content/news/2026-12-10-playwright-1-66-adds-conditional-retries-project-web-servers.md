@@ -1,7 +1,7 @@
 ---
 title: Playwright 1.66 adds conditional retries, project web servers and MP4 recording
-url: https://newreleases.io/project/npm/playwright/release/1.66.0
-source: newreleases.io
+url: https://github.com/microsoft/playwright/releases/tag/v1.66.0
+source: github.com/microsoft/playwright
 date: 2026-12-10
 category: tools
 score: 5
