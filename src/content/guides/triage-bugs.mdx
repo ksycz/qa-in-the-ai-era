@@ -1,0 +1,173 @@
+---
+title: Triage bugs with severity and priority
+description: A bug triage routine with a severity scale, a priority scale, a short impact and likelihood matrix, a bug report checklist, and the changes to make when agents file or fix bugs.
+section: leading
+order: 1.5
+format: how-to
+pair: severity-and-priority
+gateJobs: []
+tldr: Write down a four-level severity scale with examples, and a priority scale tied to time frames. The reporter proposes severity, and the product owner or lead sets priority at triage. Use a 3 by 3 impact and likelihood matrix for risks before they become bugs. Put the fields in an issue form so every report has them, and treat an agent's severity as a proposal.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [bug triage, severity, priority, risk matrix, bug reports, issue templates]
+labs:
+  - lab: playwright-ai-qa-workflow
+    label: README.md · every caught bug gets a report with a severity
+    path: README.md
+  - lab: playwright-ai-qa-workflow
+    label: docs/test-strategy.md · risks ranked by cost, then by likelihood
+    path: docs/test-strategy.md
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This page is for QA engineers and QA leads who run or join bug triage, or who set up how bugs are reported. You need a bug tracker (this page uses GitHub Issues as the example), and someone who can set priority, usually the product owner or team lead.
+
+For what the terms mean and why they are kept apart, read [Severity, priority, impact and likelihood](/guides/severity-and-priority) first.
+
+## Set up triage
+
+### 1. Write down the severity scale
+
+Severity is how much damage the bug does. Use few levels, and give each one an example from your own product. The scale below is a starting point, shaped like Mozilla's S1 to S4 [3] and Bugzilla's range from "blocker" to "trivial" [5]. The examples are for a payment service.
+
+| Level | Meaning | Example |
+|---|---|---|
+| S1 Critical | Core flow broken or wrong for many users; data loss; money or security at stake; no workaround | A transfer over the limit is approved |
+| S2 Major | Important function broken or wrong, or a workaround exists but is hard | The remaining limit shown to the customer is wrong |
+| S3 Minor | Function works, but badly in some cases; easy workaround | An error message gives the wrong reason for a rejection |
+| S4 Trivial | Cosmetic; no effect on what the user can do | A label is misaligned on one screen size |
+
+Two rules make the scale work *(author's reasoning)*:
+
+- **Severity describes the bug, not the deadline.** It changes only when the facts change.
+- **Mozilla's examples show how context lowers it.** A bug seen on only one operating system, or one that goes away when a setting is turned off, was rated S2, not S1 [3].
+
+### 2. Write down the priority scale
+
+Priority is how soon the team will fix the bug. Tie each level to a time frame, as Mozilla does with release cycles [4]:
+
+| Level | Meaning |
+|---|---|
+| P1 | Fix now: in this sprint or before the next release |
+| P2 | Fix in the next one or two releases |
+| P3 | Backlog: fix when it fits |
+| P4 | Will not fix, but would accept a fix |
+
+Priority is set by the person who directs the team's time, such as the product owner or lead [5].
+
+### 3. Use a short impact and likelihood matrix for risks
+
+Before a bug exists, rate a risk by **impact** (how bad if it happens) and **likelihood** (how probable it is). Together they give the **risk level** [1][2]. A 3 by 3 matrix is enough for most teams:
+
+| Impact \ Likelihood | Low | Medium | High |
+|---|---|---|---|
+| **High** | Medium | High | High |
+| **Medium** | Low | Medium | High |
+| **Low** | Low | Low | Medium |
+
+The ISTQB Foundation syllabus allows either a matrix like this or likelihood multiplied by impact as numbers [2]. Use the risk level to decide where to test first. [Risk-based testing](/guides/risk-based-testing) explains how, and [Set up risk-based testing](/guides/set-up-risk-based-testing) ties risk to service tiers and the quality gate.
+
+When a bug is found in a high-risk area, the risk's impact is a good first guess at the bug's severity. How many users will meet it (the likelihood) feeds its priority. *(Author's reasoning.)*
+
+### 4. Make the bug report fields required
+
+The ISTQB Foundation syllabus lists what a defect report typically includes [2]. Turn it into a checklist:
+
+- [ ] A short title that names the failure
+- [ ] Date, the reporter, and their role (person or agent)
+- [ ] The version and environment tested
+- [ ] Steps to reproduce, with test data
+- [ ] Expected result, and where it comes from (the requirement)
+- [ ] Actual result, with logs or screenshots
+- [ ] **Severity** (proposed by the reporter)
+- [ ] **Priority** (set at triage, left empty by the reporter)
+- [ ] Status
+- [ ] References: the requirement, the failing test, the risk id
+
+In GitHub, put the form in the `.github/ISSUE_TEMPLATE` folder. Issue forms support dropdowns, required fields and default labels [6]. A minimal bug form:
+
+```yaml
+# .github/ISSUE_TEMPLATE/bug.yml
+name: Bug report
+description: Something does not work as the requirement says.
+labels: [bug, needs-triage]
+body:
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: Expected result and the requirement it comes from }
+    validations: { required: true }
+  - type: textarea
+    id: actual
+    attributes: { label: Actual result }
+    validations: { required: true }
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity (proposed)
+      options: [S1 Critical, S2 Major, S3 Minor, S4 Trivial]
+    validations: { required: true }
+  - type: input
+    id: test
+    attributes: { label: Failing test or risk id }
+```
+
+There is no priority field in the form on purpose. Priority is set at triage, for example as a `P1` to `P4` label. A label in the form's `labels` list must already exist in the repository, or it is not added [6].
+
+### 5. Run the triage routine
+
+Look at every issue labelled `needs-triage`, at a fixed time, for example twice a week. For each one:
+
+1. **Is it a defect?** Or a duplicate, a false alarm, or a change request? The ISTQB syllabus names these outcomes [2]. Close or relabel the ones that are not.
+2. **Check the severity** against the scale and its examples. Change it only with a reason in a comment.
+3. **Set the priority.** The product owner or lead decides, from severity, how many users meet it, workarounds and deadlines.
+4. **Name an owner,** a person or an agent, and remove `needs-triage`.
+5. **Check the release gate.** Any open S1 on a Tier 1 flow blocks the release, whatever its priority. *(Author's reasoning.)*
+
+### 6. Adjust for agents that file or fix bugs
+
+*(Author's reasoning, based on who sets priority in [5].)*
+
+- **An agent that files a bug** fills the same form. It marks itself as the reporter, proposes a severity, and leaves priority empty. Add a label such as `filed-by-agent` so triage can see it.
+- **A person confirms the severity** of every agent-filed bug at triage, before it can block or unblock a release.
+- **Agents check for duplicates first.** Ask the agent to search open issues and link a match instead of filing a new one.
+- **An agent that fixes bugs** picks up only triaged bugs, in priority order. It never changes severity or priority to make its own work look done.
+- **A fix by an agent** closes the bug only after a test that reproduces it passes, and a person has reviewed the change.
+
+In the owner's lab, every bug the tests catch gets a report with steps, expected and actual results, a severity and the failing test. [Issue #25](https://github.com/ksycz/playwright-ai-qa-workflow/issues/25) is one: an 8-ticket order is overcharged, severity High, six failing tests named. The lab's test strategy ranks risks by what a wrong result costs the visitor, then by likelihood.
+
+## Check it works, and its limits
+
+- **Spread of severity.** Count open bugs by level once a month. If most are S1 or S2, the scale is not being used. Rewrite the examples.
+- **Every open bug has both fields.** A search for issues without a severity label, or without a priority label after triage, should return nothing.
+- **Agent reports agree with people.** Sample ten agent-filed bugs. How often did triage change the severity? If it is often, improve the agent's instructions with the scale and examples.
+- **Limits.** A scale does not make people agree. Two testers can still rate the same bug S2 and S3. The examples and the triage discussion are what bring them together. The matrix is a rough guide, not a measurement.
+
+## Pitfalls
+
+- **Priority in the reporter's form.** Reporters set it high to get attention. Leave it to triage.
+- **Too many levels.** Five priority levels and five severity levels give 25 combinations. Four of each is plenty.
+- **No examples.** A scale without examples from your product is read differently by each person.
+- **Changing severity to pass a gate.** Ask for a reason in a comment every time severity goes down.
+- **Agent-filed bugs skip triage.** They must carry `needs-triage` like any other report.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | ISTQB Glossary: [risk impact](https://glossary.istqb.org/en_US/term/risk-impact), [risk likelihood](https://glossary.istqb.org/en_US/term/risk-likelihood), [risk level](https://glossary.istqb.org/en_US/term/risk-level) | Definitions |
+| 2 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Risk matrix or multiplication (5.2.3); defect report fields and outcomes (5.5) |
+| 3 | [Mozilla, Firefox Source Docs: Defect Severity](https://firefox-source-docs.mozilla.org/bug-mgmt/guides/severity.html) | S1 to S4 examples; context that lowers severity |
+| 4 | [Mozilla, Firefox Source Docs: Priority Definitions](https://firefox-source-docs.mozilla.org/bug-mgmt/guides/priority.html) | Priority as release time frames |
+| 5 | [Bugzilla documentation: Understanding a bug](https://bugzilla.readthedocs.io/en/latest/using/understanding.html) | Who sets priority; severity from blocker to trivial |
+| 6 | [GitHub Docs: Syntax for issue forms](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms) | `.github/ISSUE_TEMPLATE`; dropdowns, required fields, default labels; labels must exist |
+
+<LabLinks labs={frontmatter.labs} />
