@@ -54,7 +54,7 @@ Smoke tests run in two places, with the same tests:
 1. **On every pull request, before the slow stages.** Start the app in CI and check that the main pages or endpoints answer. In a web app this is often a few browser tests. If smoke fails, the slower stages have nothing useful to say.
 2. **Right after each deploy, against the real environment.** The build passed in CI, but the deploy can still break it: a missing secret, a wrong environment variable, a broken route or a CDN rule. Only a test against the live URL sees that. *(Author's reasoning.)*
 
-Playwright supports both with the same test files. A project is "a logical group of tests running with the same configuration" [3]. One project can point at a local server, another at staging or production through `baseURL` [3].
+Playwright supports both with the same test files. A project is a "logical group of tests running with the same configuration" [3]. One project can point at a local server, another at staging or production through `baseURL` [3].
 
 ### Smoke tests and synthetic monitoring
 

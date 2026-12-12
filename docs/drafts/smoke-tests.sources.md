@@ -15,7 +15,7 @@ Every source was fetched on **2026-12-12**. Each claim below was checked against
 
 | URL | Claim in the draft | What the source says |
 |---|---|---|
-| https://playwright.dev/docs/test-projects | What a project is | "A project is logical group of tests running with the same configuration." (the page omits "a"; the draft quotes it with "a") |
+| https://playwright.dev/docs/test-projects | What a project is | "A project is logical group of tests running with the same configuration." |
 | same | Run one project | "Use the `--project` command line option to run a single project." |
 | same | Smoke project example, no retries (code copied into the how-to) | "The \"Smoke\" project runs a small subset of tests without retries, and \"Default\" project runs all other tests with retries." Config: `name: 'Smoke', testMatch: /.*smoke.spec.ts/, retries: 0` and `name: 'Default', testIgnore: /.*smoke.spec.ts/, retries: 2` |
 | same | `baseURL` per environment, production with no retries | "we can run our tests against a staging environment with 2 retries as well as against a production environment with 0 retries." |
