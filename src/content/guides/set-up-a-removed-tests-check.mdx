@@ -70,9 +70,9 @@ The examples are from the owner's lab `quality-golden-path` at the pinned commit
 
 ### In the lab: the check
 
-The rule the agent reads, in `AGENTS.md`. The second line is the limit the check can't close:
+The rule the agent reads, in `AGENTS.md`, next to the same rule for switched-off checks. The last line is the limit the check can't close:
 
-<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="35-36" />
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="35-38" mark="1,4" />
 
 What the check does and why it exists. The mutation gate mutates only changed source files, so a PR that touches only tests never reaches it:
 
@@ -110,9 +110,9 @@ The tests and the configs that decide which tests run are in `CODEOWNERS`, so a 
 
 <LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="6-13" lang="txt" />
 
-The step in CI, in the PR checks job. Exit code 79 is a warning and the job still passes:
+The step in CI, in the PR checks job. It runs the base branch's copy of the guard, so a PR that changes the guard is judged by the old one. Exit code 79 is a warning and the job still passes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="91-98" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="106-115" mark="7" />
 
 The workflow re-runs when the PR description is edited, so adding the line clears the failure:
 

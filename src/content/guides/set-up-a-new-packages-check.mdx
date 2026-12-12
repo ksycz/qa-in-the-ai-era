@@ -73,7 +73,7 @@ Before calling npm, the script checks each name against npm's own naming rule, s
 
 The job in CI. A second checkout puts the base branch's copy of the script in `trusted/`, and the step runs that copy against the pull request's `package.json`. So a pull request that loosens the check is still judged by the old rules; its own unit tests run on the new code in Stage 1. The description is passed as an environment variable and never pasted into the script:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="111-131" mark="8-14,18" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="146-166" mark="8-14,18" />
 
 This protects the check's code, not the workflow file. On a pull request, GitHub runs the workflow from the pull request itself, so a pull request could still rewrite this job. A required code owner's review of `.github/` is what closes that, and the live demo can't enforce one, because one account can't approve its own pull request.
 

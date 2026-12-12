@@ -12,7 +12,7 @@ reviewed: 2026-12-12
 tags: [smoke testing, playwright, ci, deploy, github actions]
 labs:
   - lab: quality-golden-path
-    label: quality.yml · Stage 3, the smoke job
+    label: quality.yml · Stage 2, the smoke job
     path: .github/workflows/quality.yml
   - lab: quality-golden-path
     label: playwright.config.ts · a smoke project and an e2e project
@@ -107,7 +107,7 @@ e2e:
   needs: [smoke]
 ```
 
-In the lab, the smoke job is Stage 3. It runs `npm run smoke`, which is `playwright test --project=smoke`, against a server Playwright starts. It runs beside the end-to-end stage, not before it.
+In the lab, the smoke job is Stage 2. It runs `npm run smoke`, which is `playwright test --project=smoke --global-timeout=60000`, against a server Playwright starts. The end-to-end stage has `needs: [changes, packages, fast, smoke]`, so it starts only once smoke passes. The job also has `timeout-minutes: 5`.
 
 ### 5. Run them after each deploy against the live URL
 

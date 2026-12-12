@@ -12,7 +12,7 @@ test('the quality gates tab shows the gate, its check pages and the test types',
   await expect(stages.filter({ hasText: 'Stage 0 · PR checks' }).getByRole('list', { name: 'Checks' }).getByRole('listitem').first()).toHaveText('PR title and description');
   await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('list', { name: 'Runs in this stage' }).getByRole('link', { name: 'Fixture type' })).toBeVisible();
   await expect(stages.filter({ hasText: 'Stage 0 · New packages' }).getByRole('link', { name: 'New packages' }).first()).toHaveAttribute('href', '/guides/new-packages');
-  const evidence = stages.filter({ hasText: 'Stage 2 · Evidence' });
+  const evidence = stages.filter({ hasText: 'Beside Stages 2–3 · Evidence' });
   await expect(evidence.getByRole('link', { name: 'Mutation testing' }).first()).toHaveAttribute('href', '/guides/mutation-testing');
   await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('link', { name: 'Fixture type' })).toHaveAttribute('href', '/test-types/fixture-type');
 
