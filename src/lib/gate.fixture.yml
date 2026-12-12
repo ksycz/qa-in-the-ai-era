@@ -1,7 +1,10 @@
 # Quality gates for every pull request and every push to main.
-# Order: Stage 0 (PR checks) runs at once, beside the rest. Work out which gates apply → Stage 1 (fast)
-# → Stages 2 (mutation), 3 (smoke) and 4 (e2e) side by side
-# → one final "gate" result.
+# Order: Stage 0 (PR checks) runs at once, beside the rest, except the new-packages check, which every
+# job that installs packages waits for. Work out which gates apply → Stage 1 (fast)
+# → Stage 2 (smoke) → Stage 3 (e2e) once smoke passes, with mutation testing (Evidence) beside
+# Stages 2 and 3 → one final "gate" result.
+# Job names read "<title> · <checks>": a site takes the part after the last " · " as the checks and
+# splits it at commas, so each check is short and has no comma of its own.
 # Only "gate" is a required check on main, so one name covers every job that applies to the change.
 name: Quality gates
 # The title at the top of each run page: which PR, or which push to main.
@@ -35,7 +38,7 @@ concurrency:
 jobs:
   # Decide from the changed files whether this is a code change or docs-only (scripts/changes.mjs).
   changes:
-    name: "Which gates apply · code or docs-only, from the changed files"
+    name: "Which gates apply · code or docs-only from the changed files"
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.classify.outputs.code }}
@@ -52,11 +55,24 @@ jobs:
 
   # Checks that cost seconds, so they run on every change, docs included.
   cheap:
-    name: "Stage 0 · PR checks · PR title and description, names, payment data, size, tests kept, new packages, secrets"
+    name: "Stage 0 · PR checks · PR title and description, names, payment data, size, tests kept, no checks switched off, secrets"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
+      # The two guards that let a description line approve a change (tests removed, checks switched off)
+      # run the base branch's copy, as the new-packages check does, so a PR can't change them to pass itself.
+      - name: Check out the guards' code from the base branch
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+      # Out of the PR's working tree, so the checks that count new, untracked files don't count it.
+      - name: Move the base branch's code out of the PR's files
+        if: github.event_name == 'pull_request'
+        run: mv trusted "$RUNNER_TEMP/trusted"
       - name: PR title follows Conventional Commits
         if: github.event_name == 'pull_request'
         run: node scripts/pr-title.mjs
@@ -84,20 +100,34 @@ jobs:
         env:
           BASE_REF: origin/${{ github.base_ref }}
           PR_BODY: ${{ github.event.pull_request.body }} # passed as env, never interpolated into the script
-      # Fails when tests or assertions are removed, or a test is skipped, unless the description names
-      # who approved it. Mutation testing only runs on changed source files, so it never sees a tests-only PR.
+      # Fails when tests or assertions are removed, or a test is skipped, unless the description has the line
+      # "Test removed: <what and why>, approved by <name>". That line records why; a code owner's review
+      # on GitHub approves it. Mutation testing only runs on changed source files, so it never sees a tests-only PR.
+      # Runs the base branch's copy on the PR's files: a PR that changes the guard is judged by the old one;
+      # its unit tests still run on the PR's code in Stage 1.
       - name: No tests removed or skipped
         if: github.event_name == 'pull_request'
         run: |
           # Exit code 79 is a warning: an approved removal, quoted in the log, and the job still passes.
-          node scripts/test-guard.mjs || { code=$?; [ "$code" = 79 ] || exit "$code"; }
+          node "$RUNNER_TEMP/trusted/scripts/test-guard.mjs" || { code=$?; [ "$code" = 79 ] || exit "$code"; }
         env:
           BASE_REF: origin/${{ github.base_ref }}
           PR_BODY: ${{ github.event.pull_request.body }} # passed as env, never interpolated into the script
-      # Every package the PR adds must exist on npm and be named in the description with a reason.
-      - name: New packages exist on npm and are named
+      # Fails when the PR adds a comment that switches a check off (eslint-disable, biome-ignore, @ts-ignore,
+      # @ts-expect-error, Stryker disable), unless the description has the line
+      # "Suppression added: <what>: <why>, approved by <name>". A code owner's review on GitHub approves it.
+      # Runs the base branch's copy, as the test guard does. A base branch without the guard yet (the PR
+      # that adds it) skips it with a notice: the PR's own copy is never trusted to judge the PR.
+      - name: No checks switched off · suppression comments
         if: github.event_name == 'pull_request'
-        run: node scripts/new-dependency.mjs
+        run: |
+          guard="$RUNNER_TEMP/trusted/scripts/suppression-guard.mjs"
+          if [ ! -f "$guard" ]; then
+            echo "::notice::Suppression guard skipped: the base branch has no scripts/suppression-guard.mjs yet. Its tests run on this PR's code in Stage 1."
+            exit 0
+          fi
+          # Exit code 79 is a warning: an approved suppression, quoted in the log, and the job still passes.
+          node "$guard" || { code=$?; [ "$code" = 79 ] || exit "$code"; }
         env:
           BASE_REF: origin/${{ github.base_ref }}
           PR_BODY: ${{ github.event.pull_request.body }} # passed as env, never interpolated into the script
@@ -107,13 +137,41 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # Every package the PR adds must exist on npm and be named in the description with a reason.
+  # Its own job, because every job that runs "npm ci" waits for it: a package it rejects is never
+  # installed, so its code can't run when a test imports it. Node built-ins only; installs nothing.
+  # The check's code comes from the base branch, not the PR, so a PR can't change scripts/ to pass
+  # itself. A PR that changes the check is judged by the old version here; its unit tests still run
+  # on the PR's code in Stage 1. Locally, npm run gates runs the working tree's copy.
+  packages:
+    name: "Stage 0 · New packages · exist on npm, named in the PR, checked before install"
+    runs-on: ubuntu-latest
+    steps:
+      # The PR's files: its package.json, and the full history to find where it left the base branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Check out the check's code from the base branch
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+      # Runs in the PR's checkout: the PR's package.json, judged by the base branch's rules.
+      - name: New packages exist on npm and are named
+        if: github.event_name == 'pull_request'
+        run: node trusted/scripts/new-dependency.mjs
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }} # passed as env, never interpolated into the script
+
   # Stage 1: everything that runs in under a minute. Skipped for docs-only changes.
   fast:
     name: "Stage 1 · Fast · lint, types, tests, risks"
     outputs:
       tests: ${{ steps.summary.outputs.tests }}
       risks: ${{ steps.summary.outputs.risks }}
-    needs: changes
+    needs: [changes, packages]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -140,12 +198,13 @@ jobs:
           node scripts/ci-summary.mjs tests "$RUNNER_TEMP/tests.log"
           node scripts/ci-summary.mjs risks "$RUNNER_TEMP/risks.log"
 
-  # Stage 2: do the tests actually catch bugs? Only runs after Stage 1 passes.
+  # Evidence: do the tests actually catch bugs? Only runs after Stage 1 passes. It has no stage number:
+  # it runs beside Stages 2 and 3, and neither waits for it.
   evidence:
-    name: "Stage 2 · Evidence · mutation score ≥ 80% on changed code"
+    name: "Beside Stages 2–3 · Evidence · mutation score ≥ 80% on changed code"
     outputs:
       mutation: ${{ steps.summary.outputs.mutation }}
-    needs: [changes, fast]
+    needs: [changes, packages, fast]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -165,14 +224,18 @@ jobs:
         if: always()
         run: node scripts/ci-summary.mjs mutation "$RUNNER_TEMP/mutation.log"
 
-  # Stage 3: start the real service and call it. Runs beside Stage 2, since neither needs the other.
+  # Stage 2: start the real service and call it. Runs beside Evidence, since neither needs the other.
   smoke:
-    name: "Stage 3 · Smoke · the real service starts and answers"
+    name: "Stage 2 · Smoke · the real service starts and answers"
     outputs:
       smoke: ${{ steps.summary.outputs.smoke }}
-    needs: [changes, fast]
+    needs: [changes, packages, fast]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    # The whole job takes 14-17 s in CI, install included. 5 minutes leaves room for a cold npm cache,
+    # and stops a hung server long before GitHub's 6-hour default. The tests themselves are capped by
+    # --global-timeout in the "smoke" script in package.json.
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -188,13 +251,14 @@ jobs:
         if: always()
         run: node scripts/ci-summary.mjs smoke "$RUNNER_TEMP/smoke.log"
 
-  # Stage 4: a real browser on the transfer page, a customer's day for each Tier 1 risk.
-  # Runs beside Stages 2 and 3, so it adds the browser download, not a wait.
+  # Stage 3: a real browser on the transfer page, a customer's day for each Tier 1 risk.
+  # Waits for smoke: if the service doesn't start or answer, the slow browser stage is skipped, not run.
+  # Runs beside Evidence.
   e2e:
-    name: "Stage 4 · End to end · a customer's day on the transfer page"
+    name: "Stage 3 · End to end · a customer's day on the transfer page"
     outputs:
       e2e: ${{ steps.summary.outputs.e2e }}
-    needs: [changes, fast]
+    needs: [changes, packages, fast, smoke]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -230,7 +294,7 @@ jobs:
     # .github/rulesets/main.json), so renaming it means changing the ruleset in the same step.
     # Skipped jobs count as passed; failed or cancelled ones don't.
     name: "gate · can this PR merge?"
-    needs: [changes, cheap, fast, evidence, smoke, e2e]
+    needs: [changes, cheap, packages, fast, evidence, smoke, e2e]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -240,6 +304,7 @@ jobs:
           CODE: ${{ needs.changes.outputs.code }}
           CHANGES: ${{ needs.changes.result }}
           CHEAP: ${{ needs.cheap.result }}
+          PACKAGES: ${{ needs.packages.result }}
           FAST: ${{ needs.fast.result }}
           EVIDENCE: ${{ needs.evidence.result }}
           SMOKE: ${{ needs.smoke.result }}
@@ -254,7 +319,7 @@ jobs:
           badge() {
             case "$1" in
               success) echo "🟢 PASS" ;;
-              skipped) [ "$CODE" = "false" ] && echo "⚪ SKIP · docs-only change" || echo "⚪ SKIP · an earlier stage failed" ;;
+              skipped) [ "$CODE" = "false" ] && echo "⚪ SKIP · docs-only change" || echo "⚪ SKIP · an earlier stage or the new-packages check failed" ;;
               *)       echo "🔴 FAIL ($1)" ;;
             esac
           }
@@ -265,16 +330,17 @@ jobs:
             echo "| Stage | What it checks | Result | Detail |"
             echo "|---|---|---|---|"
             echo "| Which gates apply | Code or docs-only, from the changed files (never the PR title) | $(badge "$CHANGES") | $([ "$CODE" = "true" ] && echo "code change: every gate runs" || echo "docs only: heavy gates skipped") |"
-            echo "| Stage 0 · PR checks | PR title and description, name guard, no real payment data, PR size, no tests removed, new packages exist and are named, secret scan | $(badge "$CHEAP") | |"
+            echo "| Stage 0 · PR checks | PR title and description, name guard, no real payment data, PR size, no tests removed, no checks switched off, secret scan | $(badge "$CHEAP") | |"
+            echo "| Stage 0 · New packages | New packages exist on npm and are named; every install waits for it | $(badge "$PACKAGES") | |"
             echo "| Stage 1 · Fast | Lint, types, tests, every risk has a test | $(badge "$FAST") | ${TESTS:+tests $TESTS}${RISKS:+ · $RISKS} |"
-            echo "| Stage 2 · Evidence | Mutation score on changed code, 80% needed | $(badge "$EVIDENCE") | $MUTATION |"
-            echo "| Stage 3 · Smoke | The real service starts and answers | $(badge "$SMOKE") | ${SMOKE_TESTS} |"
-            echo "| Stage 4 · End to end | A customer's day on the transfer page, in Chromium | $(badge "$E2E") | ${E2E_TESTS} |"
+            echo "| Stage 2 · Smoke | The real service starts and answers | $(badge "$SMOKE") | ${SMOKE_TESTS} |"
+            echo "| Stage 3 · End to end | A customer's day on the transfer page, in Chromium | $(badge "$E2E") | ${E2E_TESTS} |"
+            echo "| Beside Stages 2–3 · Evidence | Mutation score on changed code, 80% needed | $(badge "$EVIDENCE") | $MUTATION |"
             echo ""
             echo "Each stage's own section below has the detail: surviving mutants, and each Playwright test."
           } >> "$GITHUB_STEP_SUMMARY"
           # Fail the required check if any job failed or was cancelled; skipped is fine.
-          for result in "$CHANGES" "$CHEAP" "$FAST" "$EVIDENCE" "$SMOKE" "$E2E"; do
+          for result in "$CHANGES" "$CHEAP" "$PACKAGES" "$FAST" "$EVIDENCE" "$SMOKE" "$E2E"; do
             if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
               echo "::error::A quality gate failed. See the Summary table."
               exit 1
