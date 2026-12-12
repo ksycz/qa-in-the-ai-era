@@ -18,6 +18,10 @@ interface Props {
 }
 const { title, description, noindex = false, tab } = Astro.props;
 const fullTitle = title === SITE.title ? title : `${title} · ${SITE.title}`;
+// The page's one address on the site's own domain. Cloudflare serves pages at their
+// trailing-slash URL, so the canonical URL always ends with one.
+const path = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
+const canonical = noindex || !Astro.site ? undefined : new URL(path, Astro.site).href;
 ---
 <!doctype html>
 <html lang="en">
@@ -27,6 +31,7 @@ const fullTitle = title === SITE.title ? title : `${title} · ${SITE.title}`;
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
+    {canonical && <link rel="canonical" href={canonical} />}
     <meta name="color-scheme" content="dark" />
     <slot name="head" />
   </head>
