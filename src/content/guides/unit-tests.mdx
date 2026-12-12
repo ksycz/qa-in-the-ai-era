@@ -125,7 +125,7 @@ A **snapshot** test saves the whole output to a file and fails when it changes. 
 
 Tell an agent "get coverage to 90%" and it will. **Code coverage** measures which lines or branches ran during the tests. It does not measure whether any test would notice a wrong answer. Microsoft: "A high code coverage percentage isn't an indicator of success" [5]. A 2023 study of LLM-generated JavaScript tests reported coverage numbers, a median of 70.2% statements [10], but coverage alone can't tell you how many bugs those tests would catch.
 
-The trap is easy to fall into even with care. In the playwright-ai-qa-workflow lab, at its pinned commit, CI reports unit test coverage of `pricing.ts`. Its config says coverage is "a check for gaps in the pricing rules, not a target to chase". There is no coverage threshold, and mutation testing is listed as a later idea. So a green run there shows which pricing lines ran, but not yet whether the tests would catch a wrong price. A real case of full coverage with a live bug is in [Review agent-written unit tests](/guides/review-agent-written-unit-tests).
+The trap is easy to fall into even with care. In the playwright-ai-qa-workflow lab, at its pinned commit, CI reports unit test coverage of `pricing.ts`. Its config says coverage is "a check for gaps in the pricing rules, not a target to chase". There is no coverage threshold, and mutation testing is listed as a later idea. So a green run there shows which pricing lines ran, but not yet whether the tests would catch a wrong price. A real case where the tests ran the buggy line and still passed is in [Review agent-written unit tests](/guides/review-agent-written-unit-tests).
 
 ### What helps: mutation testing
 
