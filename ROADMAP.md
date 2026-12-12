@@ -22,6 +22,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - The last two gate check pages: No tests removed or skipped, and No real payment data (research writers started)
 - Test types in the stages: a page each for API testing, contract testing, integration testing, smoke tests, end-to-end tests, property-based testing and boundary value testing. Each says what it is, when to use it, and where it runs in the golden path, and the Quality gates stages link to it
 - A faster quality gate: measure where the pipeline's time goes, then cut it without weakening the gate. Covers caching, running stages in parallel, sharding long suites, cheap checks first so a PR fails fast, running only what a change affects (path filters, affected tests, mutation testing on changed code only), time budgets per stage, and what not to cut. Uses the golden path's own timings as the example
+- Flaky tests in the AI era: agents "fix" flaky tests with retries and sleeps; how to spot that and what to do instead. Covers quarantine as an approved skip (see No tests removed or skipped) and what retries cost in gate time
 - Linters: why they matter more when agents write the code, and what else belongs in Stage 1 (formatting, unused code and dependencies, known-vulnerable dependencies, static security analysis, architecture rules)
 - A guard for the agent: the golden path's command guard hook, its rules, its two-sided tests and the mutation run on it
 - Test theory tab: test analysis, test strategy, and a good bug report template
@@ -37,7 +38,6 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 
 ## Later
 - Reviewing an agent's pull request: a checklist for the person who approves it, covering what to read first, how to use provenance, and the red flags
-- Flaky tests in the AI era: agents "fix" flaky tests with retries and sleeps; how to spot that and what to do instead
 - Test data management: synthetic data, fixtures, and keeping real data out of tests
 - Testing AI tab: a separate tab for testing the AI features a team ships, apart from the rest of the site, which is about quality when AI writes the code. First pages: evals, LLM-as-judge, hallucination, prompt injection, and prompt testing, with the prompt-testing lab
 - Accessibility testing in the gate: automated checks in CI, and what automation misses
