@@ -58,6 +58,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - News archive: keep older news, and decide whether anything should be removed after about three months
 - Semantic search and "Ask the site"
 - Newsletter with a weekly summary of the news
+- News published without waiting for approval, after an automatic check: a second model reopens each source and checks every claim in the summary. Only items from primary sources (official release notes, vendor pages, papers) that pass every check go straight to the site, with a label saying they were AI-checked, not human-reviewed. Everything else stays in the review PR, and a weekly list of what was published lets the owner spot-check it. Doing this changes the footer's "human-reviewed" wording and the "Left out on purpose" item below
 - Light mode
 - Visual regression tests: screenshot comparisons of the key pages in CI, so a design change is seen before it ships
 - Live-site checks after each deploy: smoke tests against testingwithai.dev (pages load, search works, security headers are served) plus a scheduled synthetic check
