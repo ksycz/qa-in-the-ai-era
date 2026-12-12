@@ -16,7 +16,7 @@ test.describe('shift-left and shift-right guide', () => {
   });
 
   test('says shift-right is informal shorthand', async ({ page }) => {
-    await expect(page.locator('article')).toContainText('"Shift-right" is industry shorthand');
+    await expect(page.locator('article')).toContainText(/Shift-right.{0,2} is industry shorthand/);
   });
 
   test('links to the how-to', async ({ page }) => {
