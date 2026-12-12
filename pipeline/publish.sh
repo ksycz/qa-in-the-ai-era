@@ -6,6 +6,9 @@
 # 3. seen.json is committed to the news-state branch, outside the PR, so deleting an item
 #    from the PR or closing the PR never brings it back.
 # Needs PUSH_URL (remote with a token that can push), GH_TOKEN and GITHUB_REPOSITORY.
+# Optional: COMMENT_TOKEN posts the report comment as another account (the workflow uses the
+# github-actions bot), and NOTIFY names a user to mention in it. GitHub sends no email for your
+# own actions, and the PR is opened with the owner's token, so the bot's mention is what emails them.
 set -euo pipefail
 : "${WORK:?}" "${PUSH_URL:?}" "${GITHUB_REPOSITORY:?}"
 OPEN=${OPEN:-}
@@ -29,17 +32,25 @@ if [ -n "$OPEN" ] && ! git diff --cached --quiet; then
   fi
 fi
 
+comment() {
+  local body="$WORK/comment.md"
+  { if [ -n "${NOTIFY:-}" ]; then printf '@%s %s new news item(s) to review.\n\n' "$NOTIFY" "$count"; fi
+    cat "$WORK/report.md"; } > "$body"
+  GH_TOKEN="${COMMENT_TOKEN:-${GH_TOKEN:-}}" gh pr comment "$1" --repo "$GITHUB_REPOSITORY" --body-file "$body" \
+    || echo "publish: couldn't add the report comment" >&2
+}
+
 if ! git diff --cached --quiet; then
   count=$(git diff --cached --name-only --diff-filter=A | wc -l | tr -d ' ')
   git commit -q -m "news: $count new item(s) to review"
   if [ -n "$OPEN" ]; then
     git push -q "$PUSH_URL" HEAD:refs/heads/news/pending
-    gh pr comment "$OPEN" --repo "$GITHUB_REPOSITORY" --body-file "$WORK/report.md" || echo "publish: couldn't add the report comment" >&2
+    comment "$OPEN"
   else
     git push -q --force "$PUSH_URL" HEAD:refs/heads/news/pending
     url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head news/pending \
       --title "News: items to review" --body-file "$here/PR_BODY.md")
-    gh pr comment "$url" --repo "$GITHUB_REPOSITORY" --body-file "$WORK/report.md" || echo "publish: couldn't add the report comment" >&2
+    comment "$url"
   fi
 fi
 
