@@ -5,8 +5,12 @@ test('the quality gates tab shows the gate, its check pages and the test types',
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quality gates');
   await expect(page.locator('main h2')).toHaveText(['The gate in the golden path', 'Gate checks', 'Ready-made gates', 'Test types']);
 
-  const stages = page.getByRole('list', { name: 'Quality gate stages' }).getByRole('listitem');
+  const stages = page.getByRole('list', { name: 'Quality gate stages' }).locator(':scope > li');
   await expect(stages).toHaveCount(7);
+  // What a stage checks, and the test types that run there, are lists, not one comma-separated line.
+  await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('list', { name: 'Checks' }).getByRole('listitem')).toHaveText(['lint', 'types', 'tests', 'risks']);
+  await expect(stages.filter({ hasText: 'Stage 0 · PR checks' }).getByRole('list', { name: 'Checks' }).getByRole('listitem').first()).toHaveText('PR title and description');
+  await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('list', { name: 'Runs in this stage' }).getByRole('link', { name: 'Fixture type' })).toBeVisible();
   await expect(stages.filter({ hasText: 'Stage 0 · New packages' }).getByRole('link', { name: 'New packages' }).first()).toHaveAttribute('href', '/guides/new-packages');
   const evidence = stages.filter({ hasText: 'Stage 2 · Evidence' });
   await expect(evidence.getByRole('link', { name: 'Mutation testing' }).first()).toHaveAttribute('href', '/guides/mutation-testing');

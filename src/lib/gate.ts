@@ -7,8 +7,8 @@ export interface GateStage {
   job: string;
   /** "Stage 1 · Fast" */
   title: string;
-  /** "lint, types, tests, risks" */
-  checks: string;
+  /** ["lint", "types", "tests", "risks"]: the part of the job name after the title, split at commas. */
+  checks: string[];
   /** Other shown stages this one waits for. */
   after: string[];
 }
@@ -28,9 +28,9 @@ export function parseGateStages(workflowYaml: string): GateStage[] {
   const shown = Object.keys(jobs).filter((j) => !ROUTING_JOBS.has(j));
   return shown.map((job) => {
     const name = jobs[job].name ?? job;
-    // "Stage 1 · Fast · lint, types…" → title "Stage 1 · Fast", checks "lint, types…"
+    // "Stage 1 · Fast · lint, types…" → title "Stage 1 · Fast", checks ["lint", "types", …]
     const parts = name.split(' · ');
-    const checks = parts.length > 1 ? parts.pop()! : '';
+    const checks = parts.length > 1 ? parts.pop()!.split(',').map((c) => c.trim()).filter(Boolean) : [];
     const needs = jobs[job].needs ?? [];
     return { job, title: parts.join(' · '), checks, after: (Array.isArray(needs) ? needs : [needs]).filter((n) => shown.includes(n)) };
   });

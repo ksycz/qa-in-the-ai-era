@@ -13,10 +13,15 @@ describe('parseGateStages', () => {
   });
 
   it('splits the job name into a title and what the stage checks', () => {
-    expect(stages[0]).toMatchObject({ title: 'Stage 0 · PR checks', checks: 'PR title and description, names, payment data, size, tests kept, new packages, secrets' });
-    expect(stages[1]).toMatchObject({ title: 'Stage 1 · Fast', checks: 'lint, types, tests, risks' });
-    expect(stages[2]).toMatchObject({ title: 'Stage 2 · Evidence', checks: 'mutation score ≥ 80% on changed code' });
-    expect(stages[5]).toMatchObject({ title: 'gate', checks: 'can this PR merge?' });
+    expect(stages[0]).toMatchObject({ title: 'Stage 0 · PR checks', checks: ['PR title and description', 'names', 'payment data', 'size', 'tests kept', 'new packages', 'secrets'] });
+    expect(stages[1]).toMatchObject({ title: 'Stage 1 · Fast', checks: ['lint', 'types', 'tests', 'risks'] });
+    expect(stages[2]).toMatchObject({ title: 'Stage 2 · Evidence', checks: ['mutation score ≥ 80% on changed code'] });
+    expect(stages[5]).toMatchObject({ title: 'gate', checks: ['can this PR merge?'] });
+  });
+
+  it('gives an empty list when a job name says nothing about what it checks', () => {
+    const [only] = parseGateStages('jobs:\n  build:\n    name: Build\n    runs-on: ubuntu-latest\n');
+    expect(only.checks).toEqual([]);
   });
 
   it('knows which stages wait for stage 1', () => {
