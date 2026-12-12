@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { parseGateStages, pyramidPlacement, findStages, typeStages, GateParseError } from './gate';
+import { parseGateStages, pyramidPlacement, findStages, typeStages, layoutPipeline, GateParseError } from './gate';
 
 // A copy of quality-golden-path's .github/workflows/quality.yml at the pinned lab commit.
 const workflow = readFileSync('src/lib/gate.fixture.yml', 'utf8');
@@ -76,5 +76,88 @@ describe('typeStages', () => {
   });
   it('fails the build when gateFit names a stage the workflow does not have', () => {
     expect(() => typeStages(stages, { gateJobs: [], gateFit: ['nightly'] }, 'contract')).toThrow(/contract.*gateFit.*"nightly"/);
+  });
+});
+
+describe('parseGateStages and needs', () => {
+  it('fails the build when a job needs a job the workflow does not have', () => {
+    const yml = 'jobs:\n  a:\n    name: "Stage 1 · A · x"\n  b:\n    name: "Stage 2 · B · y"\n    needs: [a, nightly]\n';
+    expect(() => parseGateStages(yml)).toThrow(/"b" needs "nightly".*a, b/);
+  });
+});
+
+describe('layoutPipeline', () => {
+  const cards = layoutPipeline(parseGateStages(workflow));
+  const card = (job: string) => cards.find((c) => c.job === job)!;
+
+  it('lists the cards in running order, the side job right after the card it starts after', () => {
+    expect(cards.map((c) => c.job)).toEqual(['cheap', 'packages', 'fast', 'evidence', 'smoke', 'e2e', 'gate']);
+  });
+
+  it('puts each job in the column of its longest needs chain, the gate last', () => {
+    expect(Object.fromEntries(cards.map((c) => [c.job, c.column]))).toEqual({ cheap: 0, packages: 0, fast: 1, evidence: 2, smoke: 2, e2e: 3, gate: 4 });
+  });
+
+  it('puts each job on the row of the job that needs it, so the main chain is one straight row', () => {
+    expect(Object.fromEntries(cards.map((c) => [c.job, c.row]))).toEqual({ packages: 0, fast: 0, smoke: 0, e2e: 0, gate: 0, cheap: 1, evidence: 2 });
+  });
+
+  it('draws an arrow only where a job in the next column needs the card', () => {
+    expect(cards.filter((c) => c.arrow).map((c) => c.job)).toEqual(['packages', 'fast', 'evidence', 'smoke', 'e2e']);
+  });
+
+  it('stacks jobs of one column in rows and puts the side job in a row under the main line, spanning the jobs it runs beside', () => {
+    expect(card('cheap').row).not.toBe(card('packages').row);
+    expect(card('evidence')).toMatchObject({ side: true, row: 2, span: 2 });
+    expect(cards.filter((c) => c.side).map((c) => c.job)).toEqual(['evidence']);
+    expect(card('gate')).toMatchObject({ side: false, final: true, span: 1 });
+  });
+
+  it('says when each job starts, from its needs', () => {
+    expect(cards.map((c) => c.note)).toEqual([
+      'starts at once · only the gate waits for it',
+      'starts at once',
+      'after New packages',
+      'after Stage 1, at the same time as Stages 2 and 3',
+      'after Stage 1',
+      'after Stage 2',
+      'after every stage',
+    ]);
+  });
+
+  it('shows the side job without its "Beside …" prefix and keeps the other titles', () => {
+    expect(card('evidence').title).toBe('Evidence');
+    expect(card('fast').title).toBe('Stage 1 · Fast');
+    expect(card('gate').title).toBe('gate');
+  });
+
+  it('builds the side note from the stage numbers of the jobs it runs beside', () => {
+    const yml = [
+      'jobs:',
+      '  a:\n    name: "Stage 1 · A · x"',
+      '  side:\n    name: "Beside Stage 5 · Side · s"\n    needs: [a]',
+      '  b:\n    name: "Stage 5 · B · y"\n    needs: [a]',
+      '  c:\n    name: "Stage 6 · C · z"\n    needs: [b]',
+      '  gate:\n    name: "gate · ok?"\n    needs: [a, side, b, c]',
+    ].join('\n');
+    const small = layoutPipeline(parseGateStages(yml));
+    expect(small.find((c) => c.job === 'side')).toMatchObject({ title: 'Side', side: true, note: 'after Stage 1, at the same time as Stages 5 and 6', span: 2 });
+  });
+
+  it('finds the side job by its needs, not by a "Beside" prefix', () => {
+    const yml = 'jobs:\n  a:\n    name: "Stage 1 · A · x"\n  side:\n    name: "S · s"\n    needs: [a]\n  b:\n    name: "Stage 2 · B · y"\n    needs: [a]\n  c:\n    name: "Stage 3 · C · z"\n    needs: [b]\n  gate:\n    name: "gate · ok?"\n    needs: [side, c]\n';
+    // side (column 1) runs beside b (column 1) and c (column 2).
+    expect(layoutPipeline(parseGateStages(yml)).find((c) => c.job === 'side')?.note).toBe('after Stage 1, at the same time as Stages 2 and 3');
+  });
+
+  it('shows the same title once the lab drops the "Beside Stages 2–3" prefix (quality-golden-path#55)', () => {
+    const renamed = workflow.replace('Beside Stages 2–3 · Evidence ·', 'Evidence ·');
+    expect(renamed).not.toBe(workflow);
+    expect(layoutPipeline(parseGateStages(renamed)).find((c) => c.job === 'evidence')).toMatchObject({ title: 'Evidence', side: true, note: 'after Stage 1, at the same time as Stages 2 and 3' });
+  });
+
+  it('fails the build on a needs cycle', () => {
+    const yml = 'jobs:\n  a:\n    name: "Stage 1 · A · x"\n    needs: [b]\n  b:\n    name: "Stage 2 · B · y"\n    needs: [a]\n';
+    expect(() => layoutPipeline(parseGateStages(yml))).toThrow(/cycle.*a.*b/);
   });
 });
