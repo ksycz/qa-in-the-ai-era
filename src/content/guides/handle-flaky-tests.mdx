@@ -1,0 +1,146 @@
+---
+title: Handle flaky tests
+description: Spot an agent's retry or sleep "fix", find the cause of a flaky test, set retries that stay visible, and quarantine only with a person's approval.
+section: ai-assisted
+order: 2.5
+gateJobs: []
+format: how-to
+pair: flaky-tests
+tldr: Ban fixed sleeps with a lint rule, keep retries low and visible, and fail CI on flaky results. When a test flakes, reproduce it with repeats, find the cause, and fix that. Quarantine only with a code owner's approval, an owner and an end date.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [flaky tests, retries, Playwright, quality gates, CI]
+labs:
+  - lab: playwright-test-ai-inspector
+    label: playwright.config.ts · no retries locally, two in CI
+    path: playwright.config.ts
+  - lab: playwright-test-ai-inspector
+    label: eslint.config.mjs · no fixed waitForTimeout
+    path: eslint.config.mjs
+  - lab: playwright-test-ai-inspector
+    label: tests/pages/checkout-page.ts · wait for the confirmation URL, not for time
+    path: tests/pages/checkout-page.ts
+  - lab: playwright-test-ai-inspector
+    label: ai/flaky-detector/README.md · flaky versus hard failures from the JSON report
+    path: ai/flaky-detector/README.md
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This is for a QA engineer or lead whose team uses coding agents and has end-to-end tests that sometimes fail for no clear reason. The examples use Playwright Test. You need a CI job that runs the tests on pull requests, and the right to change its config. For why flaky tests matter and why agents hide them, read [Flaky tests in the AI era](/guides/flaky-tests).
+
+## Handle flaky tests
+
+### 1. Spot the agent's "fix" in review
+
+Look for these in any pull request that touches tests or test config:
+
+- `retries` raised in `playwright.config.ts`, or `test.describe.configure({ retries: ... })` added to one file.
+- `page.waitForTimeout(...)`, `setTimeout` or a `sleep` helper in a test.
+- A timeout raised (`timeout`, `expect.timeout`, `actionTimeout`) with no reason given.
+- `test.skip`, `test.fixme` or `test.fail` added to a test that "keeps failing".
+- A description that says "flaky" or "intermittent" but doesn't name a cause.
+
+Each one makes a red check green without saying why the test failed. Ask the agent, or the person who ran it, for the cause.
+
+### 2. Make the checks catch it, not only review
+
+- **Ban fixed waits with a lint rule.** `eslint-plugin-playwright` has a rule, `playwright/no-wait-for-timeout`, that disallows `page.waitForTimeout` [7]. Playwright's own docs say tests that wait for time are "inherently flaky" [1].
+- **Keep retries low, and only in CI.** No retries locally, so a developer sees the flake the first time. One or two in CI at most.
+- **Fail CI on flaky results.** Set `failOnFlakyTests: !!process.env.CI` [2]. A test that needed a retry then fails the job, so the flake can't hide.
+- **Or retry only known infrastructure errors.** Since Playwright 1.66, `retries` can be a list of rules, each with a `count` and an optional `condition` matched on the error message [3]:
+
+```ts
+// playwright.config.ts
+retries: [
+  { count: 0 },
+  { count: 2, condition: /Target crashed|worker process exited unexpectedly/ },
+],
+```
+
+A crashed browser gets two more tries. A failing assertion fails at once. *(The pattern is from the release notes; the `count: 0` default is the author's choice.)*
+
+- **Guard the config.** Put `playwright.config.ts` in `CODEOWNERS`, so a change to retries or timeouts needs a code owner's review, as [Set up a check for removed tests](/guides/set-up-a-removed-tests-check) does for the tests.
+
+### 3. Reproduce the flake
+
+A flake you can't reproduce, you can't fix. Run the one test many times:
+
+```sh
+npx playwright test checkout.spec.ts --repeat-each=50 --retries=0 --workers=4
+```
+
+Both options are in the CLI docs [8]. Use `--workers=1` too: a test that fails only with other tests in the same worker points at shared state or test order. Record a trace on failure (`--trace retain-on-failure`) and open it to see what the page looked like when the step failed.
+
+### 4. Find the cause and fix it
+
+Match what you see to a cause [4][5]:
+
+| You see | Likely cause | Fix |
+|---|---|---|
+| The step ran before the page was ready | Timing and waits | Use locator actions and web-first assertions that wait for a state [1][6] |
+| The order of two events changes between runs | Async code or a race in the app | Wait for the result you need, such as the URL. If the app races, file a bug in the app |
+| It fails only after another test | Test order and shared state | Give each test its own data and state |
+| It fails on CI only, or at certain times | Environment and network | Mock or stub the outside service; give the runner enough resources |
+| It fails on certain dates or values | Test data | Fix the clock and the random seed; create data per test |
+
+Then run the repeat command from step 3 again. A fix you didn't repeat is a guess.
+
+### 5. Quarantine only as an approved skip
+
+If you can't fix it today, quarantine it. Google's approach takes a too-flaky test off the critical path and files a bug [4]. A quarantined test is a skip, so follow [No tests removed or skipped](/guides/no-tests-removed):
+
+1. Mark it with `test.fixme()` and a comment that links the bug.
+2. Name an owner and a date to fix or delete it.
+3. Get a code owner's review on the PR. The agent doesn't approve its own skip.
+4. Review the list of quarantined tests on a schedule, and delete the ones nobody fixes.
+
+## In the lab
+
+The [playwright-test-ai-inspector](https://github.com/ksycz/playwright-test-ai-inspector) lab shows several of these steps:
+
+- `playwright.config.ts` sets `retries: process.env.CI ? 2 : 0` and records a trace on the first retry.
+- `eslint.config.mjs` turns `playwright/no-wait-for-timeout` into an error, and CI runs the lint on every pull request.
+- A checkout test failed now and then. The fix changed the app so it navigates before it clears the cart, and changed `placeOrder` in `tests/pages/checkout-page.ts` to wait for the confirmation URL. No sleep and no retry.
+- `npm run analyze:flaky` reads Playwright's JSON report and separates flaky tests (failed, then passed on a retry) from hard failures.
+
+## Check it works, and its limits
+
+**Check it works:**
+
+- Add `await page.waitForTimeout(1000)` to a test. The lint step should fail.
+- Make a test fail on its first attempt only, for example with `test.info().retry === 0`. With `failOnFlakyTests` on, the CI job should fail and the report should show the test as flaky [2][6].
+- Change `retries` in the config on a branch. The PR should request a code owner's review.
+
+**Limits:**
+
+- The lint rule catches `waitForTimeout`, not every sleep. A custom `sleep()` helper or a long `setTimeout` gets past it.
+- `failOnFlakyTests` only sees a flake when a retry happens. With `retries: 0`, a flake is a plain failure, which is fine, but you lose the "flaky" label.
+- Repeating a test 50 times doesn't prove it is stable. It only makes a rare failure more likely to show.
+- Retry rules match on the error text. If the message changes in a new browser or Playwright version, the rule may stop matching.
+
+## Pitfalls
+
+- **Raising the timeout as the fix.** It is a slower sleep. Find what the test should wait for.
+- **Retrying everything in CI.** Each retry of a test that always fails adds its full run time to the gate. Five 40-second tests with three retries add more than ten worker-minutes. *(Author's reasoning.)*
+- **Fixing only the test when the app races.** If users can hit the same race, it is an app bug.
+- **A quarantine list nobody reads.** Give every entry an owner and a date.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Playwright docs: Page, waitForTimeout](https://playwright.dev/docs/api/class-page#page-wait-for-timeout) | Tests that wait for time are flaky |
+| 2 | [Playwright docs: TestConfig, failOnFlakyTests](https://playwright.dev/docs/api/class-testconfig#test-config-fail-on-flaky-tests) | Fail when a test is flaky; useful on CI |
+| 3 | [Playwright v1.66.0 release notes](https://github.com/microsoft/playwright/releases/tag/v1.66.0) | Retry rules with `count` and `condition` |
+| 4 | [Google Testing Blog: Flaky Tests at Google and How We Mitigate Them (2016)](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html) | Automatic quarantine and a bug for developers |
+| 5 | [Google Testing Blog: Test Flakiness, One of the main challenges of automated testing (2020)](https://testing.googleblog.com/2020/12/test-flakiness-one-of-main-challenges.html) | Causes by component |
+| 6 | [Playwright docs: Retries](https://playwright.dev/docs/test-retries) | Passed, flaky and failed results; `testInfo.retry` |
+| 7 | [eslint-plugin-playwright: no-wait-for-timeout](https://github.com/mskelton/eslint-plugin-playwright/blob/main/docs/rules/no-wait-for-timeout.md) | The rule disallows `page.waitForTimeout` |
+| 8 | [Playwright docs: Command line](https://playwright.dev/docs/test-cli) | `--repeat-each`, `--trace retain-on-failure` |
+
+<LabLinks labs={frontmatter.labs} />
