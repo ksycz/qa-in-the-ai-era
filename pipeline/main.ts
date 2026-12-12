@@ -1,14 +1,15 @@
 // Usage: node pipeline/main.ts --seen <seen.json> [--out src/content/news] [--existing <dir>]... [--report <file>] [--dry-run]
-// Needs EXA_API_KEY and ANTHROPIC_API_KEY. NEWS_MODEL overrides the model.
+// Needs EXA_API_KEY, and for Claude either the federation settings in GitHub Actions or ANTHROPIC_API_KEY
+// locally (see claude-client.ts). NEWS_MODEL overrides the model.
 // Writes new item files into --out and the updated seen list into --seen; --dry-run writes nothing.
 // If some API calls failed, the run still writes what it found and lists the errors in --errors-file,
 // so the workflow can publish first and then fail.
-import Anthropic from '@anthropic-ai/sdk';
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
 import { checkNewsSource } from '../scripts/check-news-lib.ts';
 import { assessWithClaude, DEFAULT_MODEL } from './assess.ts';
+import { createClaudeClient } from './claude-client.ts';
 import { searchExa } from './exa.ts';
 import { readExistingUrls, readSeen, writeItems } from './files.ts';
 import { pruneSeen } from './lib.ts';
@@ -26,8 +27,9 @@ const { values: args } = parseArgs({
 });
 
 const exaKey = process.env.EXA_API_KEY;
-if (!exaKey || !process.env.ANTHROPIC_API_KEY || !args.seen) {
-  console.error('news: needs --seen <file>, EXA_API_KEY and ANTHROPIC_API_KEY');
+const client = createClaudeClient(process.env);
+if (!exaKey || !client || !args.seen) {
+  console.error('news: needs --seen <file>, EXA_API_KEY, and the Anthropic federation settings (GitHub Actions) or ANTHROPIC_API_KEY (local)');
   process.exit(1);
 }
 
@@ -38,7 +40,6 @@ if (!queries.length) {
   process.exit(1);
 }
 
-const client = new Anthropic();
 const model = process.env.NEWS_MODEL || DEFAULT_MODEL;
 const now = new Date();
 const result = await runPipeline({
@@ -70,6 +71,6 @@ if (result.failedSearches === queries.length) {
   process.exit(1);
 }
 if (result.assessed > 0 && result.failedAssessments === result.assessed) {
-  console.error(`news: the model gave no answer for any of ${result.assessed} candidates; check ANTHROPIC_API_KEY and NEWS_MODEL`);
+  console.error(`news: the model gave no answer for any of ${result.assessed} candidates; check the Anthropic federation settings (or ANTHROPIC_API_KEY locally) and NEWS_MODEL`);
   process.exit(1);
 }

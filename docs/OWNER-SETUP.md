@@ -71,17 +71,25 @@ That's all. After the next merge to `main`, once `ci` passes there, the site dep
 
 ### 4.3 News pipeline keys
 
-The `news` workflow runs every day at 6:00 UTC. Until these three secrets exist it skips itself (green, with a notice). Add each one under GitHub → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Paste each value straight into GitHub, never into a chat or a file.
+The `news` workflow runs every day at 6:00 UTC. Until these secrets exist it skips itself (green, with a notice). Add each one under GitHub → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Paste each value straight into GitHub, never into a chat or a file.
 
 **1. `EXA_API_KEY`** (the search)
 1. Sign up at [dashboard.exa.ai](https://dashboard.exa.ai). The free plan gives $10 of credit each month, with no card needed.
 2. **API Keys** → create a key named `qa-in-the-ai-era news`.
 3. Save it in GitHub as `EXA_API_KEY`.
 
-**2. `ANTHROPIC_API_KEY`** (scoring and summaries)
-1. At [console.anthropic.com](https://console.anthropic.com) → **Settings** → **API keys** → **Create key**, named `qa-in-the-ai-era news`.
-2. Under **Settings** → **Limits**, set a monthly spend limit, for example $20.
-3. Save the key in GitHub as `ANTHROPIC_API_KEY`.
+**2. Claude, without a key** (workload identity federation: scoring and summaries) ✅ set up
+GitHub proves to Anthropic that the run is this repo's `news` workflow on `main`, and Anthropic answers with a token that expires within minutes. No Anthropic key is stored anywhere.
+1. [Claude Console](https://platform.claude.com) → **Workload identity** → **Connect workload** → **GitHub Actions**.
+2. Rule: repository `ksycz/qa-in-the-ai-era`, branch `main`, events **Any event** (the workflow runs on a schedule and by hand, never on push), owner ID `26904895` (the `ksycz` account; it stays the same after a rename), audience `https://api.anthropic.com`, workspace **Default**.
+3. Service account: a new one, `qa-in-the-ai-era-news`, used for nothing else.
+4. Save three repository **secrets** (secrets, not variables, because the repo is public and run logs are too):
+   - `ANTHROPIC_FEDERATION_RULE_ID`: the rule ID (`fdrl_…`)
+   - `ANTHROPIC_SERVICE_ACCOUNT_ID`: the service account ID (`svac_…`)
+   - `ANTHROPIC_ORGANIZATION_ID`: from platform.claude.com/settings/organization
+5. Set a monthly spend limit under **Settings** → **Limits**, for example $20.
+
+If a run fails with `Authentication failed`, the reason is under **Workload identity** → authentication history.
 
 **3. `NEWS_PAT`** (lets the workflow push the news branch and open the PR, so CI runs on it)
 1. GitHub → your avatar → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
