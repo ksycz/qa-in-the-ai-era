@@ -16,7 +16,7 @@ describe('parseGateStages', () => {
     expect(stages[0]).toMatchObject({ title: 'Stage 0 · PR checks', checks: ['PR title and description', 'names', 'payment data', 'size', 'tests kept', 'no checks switched off', 'secrets'] });
     expect(stages[1]).toMatchObject({ title: 'Stage 0 · New packages', checks: ['exist on npm', 'named in the PR', 'checked before install'] });
     expect(stages[2]).toMatchObject({ title: 'Stage 1 · Fast', checks: ['lint', 'types', 'tests', 'risks'] });
-    expect(stages[3]).toMatchObject({ title: 'Beside Stages 2–3 · Evidence', checks: ['mutation score ≥ 80% on changed code'] });
+    expect(stages[3]).toMatchObject({ title: 'Evidence', checks: ['mutation score ≥ 80% on changed code'] });
     expect(stages[4]).toMatchObject({ title: 'Stage 2 · Smoke', checks: ['the real service starts and answers'] });
     expect(stages[5]).toMatchObject({ title: 'Stage 3 · End to end', checks: ["a customer's day on the transfer page"] });
     expect(stages[6]).toMatchObject({ title: 'gate', checks: ['can this PR merge?'] });
@@ -150,10 +150,10 @@ describe('layoutPipeline', () => {
     expect(layoutPipeline(parseGateStages(yml)).find((c) => c.job === 'side')?.note).toBe('after Stage 1, at the same time as Stages 2 and 3');
   });
 
-  it('shows the same title once the lab drops the "Beside Stages 2–3" prefix (quality-golden-path#55)', () => {
-    const renamed = workflow.replace('Beside Stages 2–3 · Evidence ·', 'Evidence ·');
-    expect(renamed).not.toBe(workflow);
-    expect(layoutPipeline(parseGateStages(renamed)).find((c) => c.job === 'evidence')).toMatchObject({ title: 'Evidence', side: true, note: 'after Stage 1, at the same time as Stages 2 and 3' });
+  it('finds the renamed Evidence job, with no "Beside" prefix, as the side job (quality-golden-path#55)', () => {
+    expect(workflow).toContain('name: "Evidence · mutation score ≥ 80% on changed code"');
+    expect(workflow).not.toContain('Beside Stages 2–3');
+    expect(layoutPipeline(parseGateStages(workflow)).find((c) => c.job === 'evidence')).toMatchObject({ title: 'Evidence', side: true, note: 'after Stage 1, at the same time as Stages 2 and 3' });
   });
 
   it('fails the build on a needs cycle', () => {
