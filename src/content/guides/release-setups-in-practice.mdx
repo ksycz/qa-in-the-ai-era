@@ -32,6 +32,27 @@ import LabLinks from '../../components/LabLinks.astro';
 
 This page is for testers and leads who want to see how a release setup is built, and what to check in one. You need to read a GitHub Actions workflow and know the basics of tags and pull requests. Why branching models, version numbers and release types matter for testing is in [Release and branching strategies, for testers](/guides/release-strategies).
 
+## Choose a setup for your team
+
+The choice starts from where each model runs tests and what its gate guards:
+
+| Model | Where tests run | What the gate guards | Typical risks for testers |
+|---|---|---|---|
+| Gitflow | Feature branches, `develop`, each release and hotfix branch, then `master` | Merges into `develop`, and the release branch before it reaches `master` | Long-lived branches and big merges; a regression window on each release branch; fixes that don't make it back to `develop`; unclear which branch you tested |
+| GitHub flow | The pull request, then `main` | The merge into `main` | A branch that lives for weeks; a `main` that is not really releasable; no second chance after merge |
+| Trunk-based, short-lived branches | Each pull request, then trunk after every merge | The merge into trunk (it must be safe to release) | Untested flag combinations; flags never removed; two pull requests that pass alone but fail together |
+| Trunk-based with release branches or a release train | Trunk, and again on each release branch | The merge into trunk, and the cut release | Regression window before the train; cherry-picks tested only on trunk; work rushed to catch the train |
+| Continuous deployment from trunk | The pull request, the trunk build, then production checks | The merge (it is also the release) and the rollout | No manual step before users; the version under test is only a SHA; rollback not tested |
+
+
+You rarely choose alone, but you can ask the right questions:
+
+1. **Do you support more than one version in the wild?** (Installed software, libraries, mobile apps, customers who upgrade late.) If yes, you need release branches or long-lived support lines, and Gitflow or trunk-based with release branches may fit. If no, prefer GitHub flow or trunk-based.
+2. **Is there friction you can't remove before a release?** (App store review, an external sign-off.) A release train makes the schedule predictable. Otherwise, release on demand.
+3. **Do other people depend on your version number?** Use SemVer and declare the public API. If the date matters more than compatibility, CalVer plus a changelog. If nobody installs it, the commit SHA is enough, as long as you can see which SHA is live.
+4. **Can you turn things off safely?** If you merge unfinished work, you need flags and tests for flag states. If a bad release would hurt users, add a canary or blue-green step and test the rollback.
+5. **Do agents open many pull requests?** Short-lived branches, one required gate, and a merge queue or "branch must be up to date" rule.
+
 ## In the lab
 
 Two of the owner's labs, plus this site, show three different release styles. Each snippet is pinned.

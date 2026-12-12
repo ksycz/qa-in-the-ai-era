@@ -7,7 +7,7 @@ test.describe('release strategies guide', () => {
 
   test('follows the concept skeleton', async ({ page }) => {
     await expect(page.locator('article h2')).toContainText([
-      'Why it matters', 'How it works', 'What changes with AI', 'Choosing one', 'Pitfalls',
+      'Why it matters', 'How it works', 'What changes with AI', 'Pitfalls',
       'Quality does not end with the release', 'Remember', 'Sources',
     ]);
   });

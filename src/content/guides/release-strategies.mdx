@@ -165,35 +165,17 @@ For a tester, the commit type is a claim about the change. A `fix:` that changes
 
 **Rollback vs roll forward.** Rollback returns to the previous version. Roll forward ships a new fix instead. The trunk-based development site describes high-throughput continuous delivery teams choosing roll-forward: the fix goes into trunk, and the release is from trunk. Rollback is fast only if the old version is still deployable and the data can still be read by it. That is worth a test of its own.
 
-### Comparison
-
-| Model | Where tests run | What the gate guards | Typical risks for testers |
-|---|---|---|---|
-| Gitflow | Feature branches, `develop`, each release and hotfix branch, then `master` | Merges into `develop`, and the release branch before it reaches `master` | Long-lived branches and big merges; a regression window on each release branch; fixes that don't make it back to `develop`; unclear which branch you tested |
-| GitHub flow | The pull request, then `main` | The merge into `main` | A branch that lives for weeks; a `main` that is not really releasable; no second chance after merge |
-| Trunk-based, short-lived branches | Each pull request, then trunk after every merge | The merge into trunk (it must be safe to release) | Untested flag combinations; flags never removed; two pull requests that pass alone but fail together |
-| Trunk-based with release branches or a release train | Trunk, and again on each release branch | The merge into trunk, and the cut release | Regression window before the train; cherry-picks tested only on trunk; work rushed to catch the train |
-| Continuous deployment from trunk | The pull request, the trunk build, then production checks | The merge (it is also the release) and the rollout | No manual step before users; the version under test is only a SHA; rollback not tested |
+The table that compares the models, and the questions to choose one, are in [Choose a setup for your team](/guides/release-setups-in-practice#choose-a-setup-for-your-team) on the how-to page.
 
 ## What changes with AI
 
-These points are the author's reasoning unless a source is named. The same goes for the "What it means for testing" lists, the comparison table, Choosing one and Pitfalls: they apply the sources to testing, and name a source where one says it directly.
+These points are the author's reasoning unless a source is named. The same goes for the "What it means for testing" lists, Pitfalls, and the comparison table and questions in [Release setups in practice](/guides/release-setups-in-practice): they apply the sources to testing, and name a source where one says it directly.
 
 - **Many small pull requests favour trunk-based work.** Agents open pull requests fast. Long-lived branches would multiply merge conflicts and regression windows. Short-lived branches and a strong merge gate scale better. See the guides on [pull request size](/guides/pull-request-size) and [setting up a quality gate in GitHub Actions](/guides/quality-gate-github-actions).
 - **Two green pull requests can still break `main` together.** GitHub's documentation says that when branches don't have to be up to date before merging, status checks "may fail after you merge your branch if there are incompatible changes with the base branch". A merge queue tests each pull request against the latest target branch plus the pull requests ahead of it. With many agent pull requests a day, that difference matters more. The golden path lab requires pull requests to be up to date with `main` (see [Release setups in practice](/guides/release-setups-in-practice)).
 - **An agent's version bump is a claim, not a fact.** If an agent bumps the version, writes the changelog or picks the commit type, check it against the diff. A removed field labelled `fix:` is a breaking change labelled as a patch. The question to ask is SemVer's own: what is the public API, and did this change break it?
 - **Test the exact commit you release.** Agents push often, and runs get cancelled and replaced. Write down the SHA you tested, and check it is the SHA that goes out. What counts as tested is the subject of the [Definition of tested](/guides/definition-of-tested) guide.
 - **Flags multiply faster.** An agent asked to "hide it behind a flag" will add one. Fowler's site describes teams that treat flags as inventory with a carrying cost: a removal task when a flag is added, or an expiry date. Ask for that when the agent adds the flag.
-
-## Choosing one
-
-You rarely choose alone, but you can ask the right questions:
-
-1. **Do you support more than one version in the wild?** (Installed software, libraries, mobile apps, customers who upgrade late.) If yes, you need release branches or long-lived support lines, and Gitflow or trunk-based with release branches may fit. If no, prefer GitHub flow or trunk-based.
-2. **Is there friction you can't remove before a release?** (App store review, an external sign-off.) A release train makes the schedule predictable. Otherwise, release on demand.
-3. **Do other people depend on your version number?** Use SemVer and declare the public API. If the date matters more than compatibility, CalVer plus a changelog. If nobody installs it, the commit SHA is enough, as long as you can see which SHA is live.
-4. **Can you turn things off safely?** If you merge unfinished work, you need flags and tests for flag states. If a bad release would hurt users, add a canary or blue-green step and test the rollback.
-5. **Do agents open many pull requests?** Short-lived branches, one required gate, and a merge queue or "branch must be up to date" rule.
 
 ## Pitfalls
 
