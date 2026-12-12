@@ -21,7 +21,7 @@ Every source was fetched on **2026-12-12**. Each claim below was checked against
 | same | `baseURL` per environment, production with no retries | "we can run our tests against a staging environment with 2 retries as well as against a production environment with 0 retries." |
 | https://playwright.dev/docs/test-annotations | Tag syntax | "Note that tags must start with `@` symbol." Example `test('test login page', { tag: '@fast', }, ...)` |
 | same | `--grep` and `--grep-invert` | `npx playwright test --grep @fast`; `npx playwright test --grep-invert @fast` |
-| https://playwright.dev/docs/test-timeouts | No default global timeout | "There is no default global timeout, but you can set a reasonable one in the config." |
+| https://playwright.dev/docs/test-timeouts | No default global timeout | "There is no default global timeout, but you can set a reasonable one in the config" |
 
 ## GitHub Actions
 
