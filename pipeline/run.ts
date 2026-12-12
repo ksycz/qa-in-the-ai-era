@@ -1,12 +1,23 @@
 import type { NewsSourceCheck } from '../scripts/check-news-lib.ts';
 import type { NewsCategory, NewsItem, Seen } from './lib.ts';
-import { normalizeUrl, similarTitles, sourceLabel } from './lib.ts';
+import { isBlocked, normalizeUrl, similarTitles, sourceLabel } from './lib.ts';
 
 /** A search hit. `text` is the page text the summary must come from. */
 export type Candidate = { title: string; url: string; publishedDate?: string; text: string };
 
+/** Who published the page. Only `other` is rejected: see the prompt in assess.ts. */
+export const SOURCE_TYPES = ['official', 'research', 'publication', 'other'] as const;
+export type SourceType = (typeof SOURCE_TYPES)[number];
+
 /** What the model says about one candidate. */
-export type Assessment = { relevance: number; category: NewsCategory; title: string; summary: string; reason: string };
+export type Assessment = {
+  relevance: number;
+  category: NewsCategory;
+  title: string;
+  summary: string;
+  reason: string;
+  sourceType: SourceType;
+};
 
 export type PipelineDeps = {
   queries: string[];
@@ -18,6 +29,8 @@ export type PipelineDeps = {
   /** null = the model declined or gave no usable answer. */
   assess: (candidate: Candidate) => Promise<Assessment | null>;
   checkSource: (url: string) => Promise<NewsSourceCheck>;
+  /** Domains from pipeline/sources.yaml: their results (and subdomains') are dropped before the model sees them. */
+  blocked?: string[];
 };
 
 /**
@@ -47,7 +60,7 @@ type Fresh = { c: Candidate; key: string; twins: string[] };
 /** Page-written text in a PR comment must not @mention anyone or embed images. */
 const defang = (t: string) => t.replace(/@/g, '@\u200b').replace(/!\[/g, '[');
 
-type Accepted = { item: NewsItem; entry: Fresh; reason: string };
+type Accepted = { item: NewsItem; entry: Fresh; reason: string; sourceType: SourceType };
 
 export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   const day = deps.now.toISOString().slice(0, 10);
@@ -55,6 +68,8 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   const seen: Seen = { ...deps.seen };
   const known = new Set([...Object.keys(seen), ...deps.existingUrls.map(normalizeUrl)]);
   const notes: string[] = [];
+  const dropped: string[] = [];
+  const blocked = deps.blocked ?? [];
   /** withTwins = false when the reason is this copy's own (no usable date): a dated twin should still get its turn. */
   const remember = (e: Fresh, withTwins = true) => {
     for (const k of withTwins ? [e.key, ...e.twins] : [e.key]) seen[k] ??= day;
@@ -83,6 +98,11 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       }
       if (known.has(key)) continue;
       known.add(key);
+      if (isBlocked(c.url, blocked)) {
+        seen[key] ??= day;
+        dropped.push(`- ${c.url} (blocked domain)`);
+        continue;
+      }
       const twin = fresh.find((f) => similarTitles(f.c.title, c.title));
       if (twin) twin.twins.push(key); // same story elsewhere: remembered together with it
       else fresh.push({ c, key, twins: [] });
@@ -132,9 +152,15 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       remember(e);
       return;
     }
+    if (a.sourceType === 'other') {
+      remember(e);
+      dropped.push(`- ${c.url} (unreliable source: ${a.reason})`);
+      return;
+    }
     accepted.push({
       entry: e,
       reason: a.reason,
+      sourceType: a.sourceType,
       item: { title: a.title, url: c.url, source: sourceLabel(c.url), date, category: a.category, score: a.relevance, summary: a.summary },
     });
   };
@@ -151,11 +177,12 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
 
   const report = [
     kept.length ? `### ${kept.length} new item${kept.length === 1 ? '' : 's'}` : '### No new items',
-    ...kept.map((k) => `- **${k.item.title}** (${k.item.category}, ${k.item.score}/5): ${k.reason}\n  ${k.item.url}`),
+    ...kept.map((k) => `- **${k.item.title}** (${k.item.category}, ${k.item.score}/5, ${k.sourceType} source): ${k.reason}\n  ${k.item.url}`),
     '',
     `Searched ${deps.queries.length} queries, ${found} results, ${fresh.length} new. ` +
       `No usable date: ${counts.noDate}. Source down: ${counts.sourceDown}. Below ${MIN_RELEVANCE}: ${counts.lowScore}. ` +
       `Model gave no answer: ${counts.failed}. Left for the next run (over ${MAX_ASSESS} model calls): ${counts.overCap}. Over the limit of ${MAX_ITEMS}: ${accepted.length - kept.length}.`,
+    ...(dropped.length ? ['', `Dropped ${dropped.length} result${dropped.length === 1 ? '' : 's'} from unreliable sources:`, ...dropped] : []),
     ...(notes.length ? ['', ...notes] : []),
   ].join('\n');
   const safeReport = defang(report);

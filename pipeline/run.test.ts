@@ -16,6 +16,7 @@ const good = (score = 4): Assessment => ({
   title: 'A headline',
   summary: 'Two sentences from the page.',
   reason: 'Relevant to QA leads.',
+  sourceType: 'official',
 });
 
 function deps(over: Partial<PipelineDeps> = {}): PipelineDeps {
@@ -190,5 +191,32 @@ describe('runPipeline', () => {
       }),
     );
     expect(r.apiErrors).toBe(2);
+  });
+
+  test('a source judged "other" is rejected whatever its score, remembered, and listed in the report', async () => {
+    const r = await runPipeline(deps({ assess: async () => ({ ...good(5), sourceType: 'other' }) }));
+    expect(r.items).toEqual([]);
+    expect(r.seen['https://site1.example/post']).toBe('2026-12-11');
+    expect(r.report).toMatch(/Dropped[\s\S]*https:\/\/site1\.example\/post[\s\S]*unreliable source/i);
+  });
+
+  test('results from a blocked domain or its subdomains never reach the model and are listed in the report', async () => {
+    let calls = 0;
+    const r = await runPipeline(
+      deps({
+        blocked: ['newreleases.io'],
+        search: async () => [cand(1, { url: 'https://newreleases.io/project/x' }), cand(2, { url: 'https://www.newreleases.io/y', title: 'Other story entirely' }), cand(3, { url: 'https://notnewreleases.io/z', title: 'A third unrelated thing' })],
+        assess: async () => (calls++, good()),
+      }),
+    );
+    expect(calls).toBe(1);
+    expect(r.items.map((i) => i.url)).toEqual(['https://notnewreleases.io/z']);
+    expect(r.report).toMatch(/https:\/\/newreleases\.io\/project\/x \(blocked domain\)/);
+    expect(r.report).toMatch(/https:\/\/www\.newreleases\.io\/y \(blocked domain\)/);
+  });
+
+  test('the report shows each kept item\'s source type', async () => {
+    const r = await runPipeline(deps({ assess: async () => ({ ...good(), sourceType: 'research' }) }));
+    expect(r.report).toMatch(/agents, 4\/5, research source/);
   });
 });

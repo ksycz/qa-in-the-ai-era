@@ -8,9 +8,16 @@ type ExaResult = { title?: string | null; url?: string; publishedDate?: string |
 
 /**
  * One Exa search (https://docs.exa.ai/reference/search) for pages published since `since`, with their text.
+ * `excludeDomains` (from pipeline/sources.yaml) keeps blocked sites out of the results.
  * No `category` filter: releases, repositories and papers are some of the best sources.
  */
-export async function searchExa(query: string, since: Date, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<Candidate[]> {
+export async function searchExa(
+  query: string,
+  since: Date,
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+  excludeDomains: string[] = [],
+): Promise<Candidate[]> {
   const res = await fetchImpl('https://api.exa.ai/search', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': apiKey },
@@ -20,6 +27,7 @@ export async function searchExa(query: string, since: Date, apiKey: string, fetc
       numResults: RESULTS_PER_QUERY,
       startPublishedDate: since.toISOString(),
       contents: { text: { maxCharacters: MAX_TEXT } },
+      ...(excludeDomains.length ? { excludeDomains } : {}),
     }),
     signal: AbortSignal.timeout(60_000),
   });

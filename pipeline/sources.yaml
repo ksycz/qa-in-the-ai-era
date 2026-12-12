@@ -1,0 +1,8 @@
+# Domains the daily news search never uses. Results from these domains (and their subdomains)
+# are dropped before Claude sees them, and are excluded from the Exa search.
+# To block another site, add its domain on a new line, e.g. "  - example.com" (no https://, no path).
+# Use this for aggregators, personal blogs with affiliate ads, content farms and AI-generated sites.
+blocked:
+  - newreleases.io # release aggregator: link the official release page instead
+  - 3chome.net # personal blog with affiliate ads
+  - andrew.ooo # personal answers site

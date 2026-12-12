@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 import { newsSchema } from '../src/content/schemas.ts';
-import { normalizeUrl, pruneSeen, similarTitles, slugify, sourceLabel, toNewsMarkdown } from './lib.ts';
+import { isBlocked, normalizeUrl, pruneSeen, similarTitles, slugify, sourceLabel, toNewsMarkdown } from './lib.ts';
 
 describe('normalizeUrl', () => {
   test('treats www, tracking params, fragments and trailing slashes as the same page', () => {
@@ -74,5 +74,31 @@ describe('pruneSeen', () => {
   test('forgets URLs first seen more than 60 days ago', () => {
     const now = new Date('2026-12-11T06:00:00Z');
     expect(pruneSeen({ old: '2026-10-01', recent: '2026-11-01' }, now)).toEqual({ recent: '2026-11-01' });
+  });
+});
+
+describe('isBlocked', () => {
+  const blocked = ['newreleases.io', '3chome.net'];
+  test('matches the domain, www and other subdomains', () => {
+    expect(isBlocked('https://newreleases.io/a', blocked)).toBe(true);
+    expect(isBlocked('https://www.3chome.net/playwright-1-66/', blocked)).toBe(true);
+    expect(isBlocked('https://api.newreleases.io/x', blocked)).toBe(true);
+  });
+  test('does not match look-alike domains or unparseable URLs', () => {
+    expect(isBlocked('https://notnewreleases.io/a', blocked)).toBe(false);
+    expect(isBlocked('https://newreleases.io.example.com/a', blocked)).toBe(false);
+    expect(isBlocked('not a url', blocked)).toBe(false);
+  });
+  test('is case-insensitive and ignores blank entries', () => {
+    expect(isBlocked('https://NewReleases.IO/a', ['NEWRELEASES.IO ', ''])).toBe(true);
+    expect(isBlocked('https://a.example/', [''])).toBe(false);
+  });
+});
+
+describe('sources.yaml', () => {
+  test('blocks the known unreliable domains', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { blocked } = parse(await readFile(new URL('sources.yaml', import.meta.url), 'utf8')) as { blocked: string[] };
+    expect(blocked).toEqual(expect.arrayContaining(['newreleases.io', '3chome.net', 'andrew.ooo']));
   });
 });
