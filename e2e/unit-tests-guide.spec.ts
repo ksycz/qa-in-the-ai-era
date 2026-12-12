@@ -25,7 +25,7 @@ test.describe('unit tests guide', () => {
   });
 
   test('marks the pyramid or trophy stance as the author\'s reasoning', async ({ page }) => {
-    await expect(page.locator('article')).toContainText("fewer, wider tests. (Author's reasoning.)");
+    await expect(page.locator('article')).toContainText(/fewer, wider tests\. \(Author.s reasoning\.\)/);
   });
 
   test('links to the how-to and the unit test-type card', async ({ page }) => {
