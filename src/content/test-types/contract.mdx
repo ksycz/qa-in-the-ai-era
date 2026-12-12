@@ -1,0 +1,36 @@
+---
+title: Contract
+description: Check the agreement between the service that calls an API and the service that answers it, with each side running alone.
+layer: service
+kind: functional
+gateJobs: []
+what: A contract test checks the agreement between a consumer (the side that calls an API or reads a message) and a provider (the side that answers or publishes it), without running both together. Consumer-driven tools such as Pact record what the consumer really uses and replay it against the provider. Schema checks such as oasdiff compare an OpenAPI file with the one on main and fail on breaking changes.
+question: If this service changes, does every service that calls it still get what it needs?
+whenYes:
+  - Two or more services your organisation owns that talk over HTTP or messages
+  - Every pull request on the provider, and every change to a consumer's pact
+  - Before each release, as a "can I deploy?" check against what is already running
+  - A public API, with a breaking-change check on its OpenAPI file
+whenNo:
+  - The provider's business rules, such as limits and calculations (use unit tests)
+  - Config, network and authentication between the real services (use a few integration tests)
+  - Whether a customer can finish a journey (use end-to-end tests)
+tools:
+  primary: { name: Pact }
+  alternatives:
+    - { name: PactFlow (hosted Pact Broker) }
+    - { name: oasdiff (OpenAPI breaking changes) }
+ai:
+  - An agent can change a response in one service and then "fix" the other side to match. Every consumer it didn't open still breaks.
+  - An agent stuck on a red contract check may edit the pact, the matchers or the OpenAPI file instead of the code. Treat contract files as tests, with a code owner.
+  - A contract change needs a person from each side to approve it. With Pact, can-i-deploy blocks the provider until the consumer agrees.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [contract testing, Pact, OpenAPI]
+labs: []
+status: draft
+---
+
+Read more in [Contract testing](/guides/contract-testing) and [Set up contract tests](/guides/set-up-contract-tests).
+
+The golden path lab has no contract tests yet. It has one service, and its roadmap says contract tests need a second service to agree a contract with.

@@ -1,0 +1,164 @@
+---
+title: Write smoke tests
+description: Pick 5 to 10 journeys, tag them in Playwright, run them as a CI stage on every pull request, and run them again against the live URL after each deploy, with a time limit.
+section: foundations
+order: 8.5
+gateJobs: []
+format: how-to
+pair: smoke-tests
+tldr: Choose the few journeys that must never break. Mark them as smoke tests with a Playwright tag or a separate project. Run them first in CI, then against the live URL right after each deploy. Give them a time limit and no retries, and decide what a red result does.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [smoke testing, playwright, ci, deploy, github actions]
+labs:
+  - lab: quality-golden-path
+    label: quality.yml · Stage 3, the smoke job
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: playwright.config.ts · a smoke project and an e2e project
+    path: playwright.config.ts
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+**Who it's for:** QA engineers and developers who own a web app or API with a CI pipeline and a deploy step.
+
+**What you need:** Playwright Test, a CI system such as GitHub Actions, and a URL for each environment you deploy to.
+
+**Why:** [Smoke tests](/guides/smoke-tests) explains what a smoke test is and why it must stay few, fast and stable.
+
+## Steps
+
+### 1. Pick 5 to 10 journeys
+
+Write down the paths that must work for the product to be usable at all. For a web app, for example:
+
+1. The home page loads and shows its main heading.
+2. A user can sign in with a test account.
+3. The main action works once: search returns a result, or a basket accepts an item.
+4. The API health endpoint answers.
+
+Check each one with the question "if this broke, would we stop the release?" If not, leave it in the full suite. *(Author's reasoning.)*
+
+### 2. Mark them as smoke tests
+
+Playwright gives you two ways. Pick one.
+
+**A tag.** "Tags must start with `@` symbol" [1]. Add a tag in the test details:
+
+```ts
+import { test, expect } from '@playwright/test';
+
+test('home page loads', { tag: '@smoke' }, async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+```
+
+Run only the tagged tests with `npx playwright test --grep @smoke`, and the rest with `--grep-invert @smoke` [1].
+
+**A project.** Playwright's docs show a "Smoke" project that matches smoke files and runs "without retries" [2]:
+
+```ts
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  timeout: 60000, // Timeout is shared between all tests.
+  projects: [
+    {
+      name: 'Smoke',
+      testMatch: /.*smoke.spec.ts/,
+      retries: 0,
+    },
+    {
+      name: 'Default',
+      testIgnore: /.*smoke.spec.ts/,
+      retries: 2,
+    },
+  ],
+});
+```
+
+Run it with `npx playwright test --project=Smoke` [2].
+
+A tag is easy to add anywhere, which is also its risk. A folder or file pattern, such as `smoke/` or `*.smoke.spec.ts`, can have a code owner in `CODEOWNERS`, so a person approves every change to the list. *(Author's reasoning.)*
+
+### 3. Set a time budget
+
+Decide how long the smoke run may take, for example two minutes, and enforce it twice:
+
+- In Playwright, set `globalTimeout`. There is "no default global timeout" [3].
+- In CI, set `timeout-minutes` on the job. GitHub Actions cancels a job after 360 minutes by default [4].
+
+```yaml
+smoke:
+  runs-on: ubuntu-latest
+  timeout-minutes: 5
+```
+
+### 4. Run them in CI as the first browser stage
+
+Make the smoke job a stage of its own, after the quick checks and before the slow ones. The slow stages wait for it with `needs:`, so a broken build stops early. *(Author's reasoning.)*
+
+```yaml
+e2e:
+  needs: [smoke]
+```
+
+In the lab, the smoke job is Stage 3. It runs `npm run smoke`, which is `playwright test --project=smoke`, against a server Playwright starts. It runs beside the end-to-end stage, not before it.
+
+### 5. Run them after each deploy against the live URL
+
+Point the same tests at the deployed site. Playwright's projects docs show a `baseURL` per environment, with a production project that has no retries [2]. Run that project in the deploy workflow, right after the deploy step:
+
+```yaml
+- name: Deploy
+  run: ./deploy.sh
+- name: Smoke tests against the live site
+  run: npx playwright test --project=production --grep @smoke
+```
+
+Use a test account, and don't create real orders or payments.
+
+### 6. Decide what a red result does
+
+Write it down before the first failure: *(Author's reasoning.)*
+
+1. **Roll back** to the last good version, if your deploy tool can do it safely.
+2. **Alert** the person on call, if it can't. For example after a database migration.
+3. Open a bug with the trace. Keep `trace: 'retain-on-failure'` on, so a failed test keeps one.
+
+## Check it works, and its limits
+
+**Check it works:**
+
+- Break the build on purpose, such as a missing environment variable, and see the smoke stage go red and the slow stages not start.
+- Time the smoke run in CI. It should be well inside its budget.
+- Deploy a known-bad version to staging and see the post-deploy smoke test roll back or alert.
+
+**Its limits:**
+
+- A smoke test proves the main paths answer. It doesn't prove the rules are right. Unit, API and end-to-end tests do that.
+- A post-deploy run checks one moment. For "still working an hour later", add synthetic monitoring: see [Shift-left and shift-right](/guides/shift-left-and-shift-right).
+
+## Pitfalls
+
+- **Every new feature adds a smoke test.** Agents do this happily. Review the list each quarter and keep it under your time budget.
+- **A retry on the smoke project.** It turns a broken deploy green on the second try.
+- **A smoke test that is skipped to unblock a deploy.** Treat it like any removed test: see [No tests removed or skipped](/guides/no-tests-removed).
+- **Smoke tests that need test data you don't have in production.** Pick journeys that a test account can run safely.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Playwright docs: Annotations, Tag tests](https://playwright.dev/docs/test-annotations) | Tag syntax, `--grep`, `--grep-invert` |
+| 2 | [Playwright docs: Projects](https://playwright.dev/docs/test-projects) | The Smoke and Default projects; `--project`; `baseURL` per environment |
+| 3 | [Playwright docs: Timeouts](https://playwright.dev/docs/test-timeouts) | `globalTimeout`, no default |
+| 4 | [GitHub Docs: Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) | Job `timeout-minutes`, default 360 |
+
+<LabLinks labs={frontmatter.labs} />

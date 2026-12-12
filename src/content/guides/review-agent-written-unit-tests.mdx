@@ -1,0 +1,167 @@
+---
+title: Review agent-written unit tests
+description: A checklist for reviewing unit tests a coding agent wrote, with a mutation run on the changed code and a worked example.
+section: ai-assisted
+order: 3.5
+gateJobs: []
+format: how-to
+pair: unit-tests
+tldr: For each new test, ask whether it fails when the code is wrong, where its expected value came from, what it mocks, and what it asserts. Then run a mutation tool on the changed files and read every surviving mutant.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [unit testing, code review, mutation testing, checklist]
+labs:
+  - lab: quality-golden-path
+    label: .claude/skills/writing-tests/SKILL.md · the "can it go red" step
+    path: .claude/skills/writing-tests/SKILL.md
+  - lab: quality-golden-path
+    label: stryker.config.mjs · the mutation gate
+    path: stryker.config.mjs
+  - lab: quality-golden-path
+    label: PR 9 · an agent's single transfer maximum, closed without merging
+    pr: 9
+  - lab: quality-golden-path-pr9
+    label: src/single-transfer-limit.ts · less-than where the rule needs at most
+    path: src/single-transfer-limit.ts
+  - lab: quality-golden-path-pr9
+    label: tests/single-transfer-limit.test.ts · the agent's tests
+    path: tests/single-transfer-limit.test.ts
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Before you start
+
+**Who it's for:** QA engineers and developers reviewing a pull request where a coding agent wrote or changed unit tests.
+
+**What you need:**
+
+- the requirement the change is for, with its examples if it has them;
+- the pull request diff, with the tests and the code side by side;
+- a mutation testing tool for your language, such as StrykerJS for JavaScript and TypeScript, or PIT for Java. This guide uses StrykerJS.
+
+For why agent-written tests need this review, read [Unit tests in the AI era](/guides/unit-tests).
+
+## Review the tests
+
+Work through the steps in order. The first four need only the diff. Step 5 needs the code checked out.
+
+### 1. Does each test fail if the code is wrong?
+
+This is the main question. Everything else helps you answer it.
+
+- Has the test ever been red? Ask the agent, or check the commits, whether the test was written before the code or run against a broken version.
+- If you can't tell, break the code by hand. Change the boundary (`<=` to `<`) or the result, run the one test, and confirm it fails. Then undo the change.
+
+A test that has never failed hasn't shown it can catch anything.
+
+### 2. Where did each expected value come from?
+
+For every value inside `expect(...)`, find its source.
+
+- **Good:** a number from the requirement or its examples table, written as a literal. The test name or `describe` says which rule it proves.
+- **Bad:** a value computed with the same formula as the code, such as `limit - sent - amount`. If the formula is wrong, the test agrees with it.
+- **Bad:** a value that only matches what the code returned when the agent ran it. You can spot these when the number looks odd and the requirement doesn't mention it.
+
+If you can't trace a value to the requirement, ask. See [Tests from requirements](/guides/tests-from-requirements).
+
+### 3. What is mocked, and why?
+
+List every mock, stub and spy in the new tests.
+
+- External, slow or not deterministic (network, clock, random numbers, a payment provider): a double is fine.
+- Code in the same repository with no side effects: prefer the real thing or a fake.
+- Does the test assert on calls to a mock (`toHaveBeenCalledWith`) where it could assert on the result? Checking the result is usually stronger and less brittle.
+- Does a stub return a value that the test then expects back unchanged? Then the test only checks the stub.
+
+### 4. Does every test assert something specific?
+
+Look for:
+
+- tests with no `expect` at all;
+- weak checks like `toBeDefined()`, `toBeTruthy()` or `not.toThrow()` where an exact value was available;
+- an `expect` inside a loop, `if` or callback that may never run;
+- large snapshots that nobody could check line by line, or snapshot files updated in the same commit as the code;
+- loops in the test body. A table of cases (`it.each`) gives one named test per row, so a failure names the row.
+
+Also check that tests weren't removed, skipped or loosened. See [No tests removed or skipped](/guides/no-tests-removed).
+
+### 5. Run a mutation tool on the changed code
+
+Mutation testing does steps 1 and 4 for you, at scale. Run it on the files the pull request changed, not the whole codebase. With StrykerJS, `--mutate` limits the run to the files you name, and `--incremental` reuses earlier results so only changed code is tested again [1].
+
+```sh
+npx stryker run --mutate "src/single-transfer-limit.ts"
+```
+
+Then read the report, especially every **surviving** mutant: a change to the code that no test noticed [2].
+
+- For each survivor, ask: does the requirement say what should happen here? If yes, a test is missing or too weak. Ask for one with the expected value from the requirement.
+- If the mutant changes nothing a user could see (an **equivalent mutant**), note it and move on.
+- Don't accept a test written only to kill a mutant if its expected value came from running the code. That turns a survivor into a tautology.
+
+### 6. Leave review comments that name the rule
+
+Write each finding against the requirement, not the code. "REQ-3 says one cent over is rejected. No test covers it" is easier to act on than "add more tests". If an agent will make the fixes, the same sentence is a good prompt.
+
+## Worked example: a real agent-written change
+
+This example is [pull request 9](https://github.com/ksycz/quality-golden-path/pull/9) in the quality-golden-path lab. It was closed without merging, and its branch is kept as a demo. A coding agent added a new rule, REQ-TL-6. The requirement says a single transfer may be at most €2,000.00, and "Exactly 2,000.00 is allowed". Its examples table has two rows: 2,000.00 allowed, and 2,000.01 rejected.
+
+The agent wrote the code first. It used `<` where "at most" needs `<=`:
+
+<LabSnippet lab="quality-golden-path-pr9" path="src/single-transfer-limit.ts" lines="12-21" mark="2" />
+
+Then it wrote these tests:
+
+<LabSnippet lab="quality-golden-path-pr9" path="tests/single-transfer-limit.test.ts" lines="5-13" />
+
+Both tests pass, and every line of the new file runs. Now the checklist:
+
+1. **Fails if wrong?** No. With the bug in place, a transfer of exactly €2,000.00 is rejected, and both tests stay green.
+2. **Expected values from the requirement?** The `describe` names the requirement, but neither amount is from its examples table. €100 and €5,000 are far from the limit. The boundary rows, 2,000.00 and 2,000.01, are not tested.
+3. **Mocks?** None. Fine.
+4. **Specific assertions?** Each test checks only `allowed`. Nothing checks the `reason` or the `message` the customer sees.
+5. **Mutation run.** The pull request description shows the lab's mutation gate on the changed code: a score of 75.00% against a break threshold of 80%, so the gate fails. Three mutants survived:
+   - `<` to `<=` on line 13. This is the real bug: the tests can't tell the two versions apart.
+   - the `reason` string;
+   - the `message` string.
+
+So the tests weren't wrong. They were too far from the boundary to notice anything. Coverage was full and could not show that. The surviving mutant pointed at the exact line, and the requirement's examples table gave the missing test: 2,000.00 must be allowed. That test fails on `<`, which is the fix the pull request description describes.
+
+## Check it works, and its limits
+
+You know the review worked when:
+
+- every new expected value traces to a line of the requirement;
+- each new test has been seen to fail against a broken version of the code;
+- the mutation run on the changed files has no survivors you haven't explained.
+
+Limits:
+
+- **Mutation testing can't judge the oracle.** A test that copies the code kills many mutants. Only step 2 catches that.
+- **The requirement can be wrong or silent.** If it doesn't say what happens at a boundary, the review finds a question for the product owner, not a test fix.
+- **Mutation runs take time.** Running on changed files keeps it practical, but a large change can still take minutes.
+- **Mutation operators are simple.** They change operators and values. They won't invent a missing feature or a wrong business rule the code never had.
+
+## Pitfalls
+
+- **Reviewing only the code.** The tests are the spec for the change. Read them first.
+- **Accepting "100% coverage" as the summary.** Ask what would fail if the code were wrong.
+- **Asking the agent to "make the mutation score pass".** It may add tests whose expected values come from the code. Ask for tests for a named rule instead.
+- **Approving a big snapshot update.** If you can't read it, you can't approve it.
+- **Fixing the test when it disagrees with the code.** Check the requirement first. Often the code is what's wrong.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [StrykerJS docs: Incremental mode](https://stryker-mutator.io/docs/stryker-js/incremental/) | `--incremental` tests only changed code; `--mutate` limits the files |
+| 2 | [Stryker docs: Introduction](https://stryker-mutator.io/docs/) | Mutants, killed and survived |
+
+The background for each step, with its sources, is in [Unit tests in the AI era](/guides/unit-tests).
+
+<LabLinks labs={frontmatter.labs} />

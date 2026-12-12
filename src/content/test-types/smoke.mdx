@@ -1,0 +1,43 @@
+---
+title: Smoke
+description: A few fast, shallow checks that the build starts and its main paths answer, before deeper testing and right after each deploy.
+layer: system
+kind: functional
+gateJobs: [smoke]
+what: A smoke test checks that the build starts and its main paths answer, before anyone spends time on deeper testing. It is broad and shallow, a handful of journeys, not every rule. Run the same tests in CI on every pull request and against the real environment right after each deploy.
+question: Is this build ready for deeper testing, and did this deploy break the main paths?
+whenYes:
+  - Every pull request, as an early stage before the slow ones
+  - Right after every deploy, against the live URL
+  - 5 to 10 journeys that must never break, with a time limit and no retries
+whenNo:
+  - Business rules and boundaries (use unit and API tests)
+  - Checking that production still works hours later (use synthetic monitoring)
+  - The full regression run (use the whole suite)
+tools:
+  primary: { name: Playwright, radar: playwright }
+  alternatives:
+    - { name: GitHub Actions }
+ai:
+  - Agents add a smoke test for every feature. The smoke run grows until it is slow. Keep a time budget and a short list.
+  - An agent blocked by a red smoke test may skip it, loosen it or add a retry to get a deploy through. Guard it like any test.
+  - Give the smoke list an owner. A folder with a code owner is easier to guard than a tag anyone can add.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [smoke testing, playwright, ci, deploy]
+labs:
+  - lab: quality-golden-path
+    label: quality.yml · Stage 3, the smoke job
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: smoke/transfer-api.smoke.ts · four API smoke tests
+    path: smoke/transfer-api.smoke.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+The golden path keeps its smoke tests in their own folder. Playwright starts the real server, and the tests call its API. No browser is needed:
+
+<LabSnippet lab="quality-golden-path" path="smoke/transfer-api.smoke.ts" lines="1-10" />
+
+Read [Smoke tests](/guides/smoke-tests) for the why, and [Write smoke tests](/guides/write-smoke-tests) for the steps.

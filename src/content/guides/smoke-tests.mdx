@@ -1,0 +1,142 @@
+---
+title: Smoke tests
+description: What a smoke test is, how it differs from sanity and regression tests and from synthetic monitoring, where it runs, and why the smoke list needs an owner when agents write the tests.
+section: foundations
+order: 8
+gateJobs: [smoke]
+format: concept
+pair: write-smoke-tests
+tldr: A smoke test is a short, shallow check that the build starts and its main paths answer, before anyone spends time on deeper testing. Run it on every pull request and again right after each deploy, against the real environment. Keep it few, fast and stable, with a time limit. When agents write tests, the smoke list grows or gets weaker unless a person owns it.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [smoke testing, playwright, ci, deploy, quality gates]
+labs:
+  - lab: quality-golden-path
+    label: quality.yml · Stage 3, the smoke job
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: smoke/transfer-api.smoke.ts · four API smoke tests
+    path: smoke/transfer-api.smoke.ts
+  - lab: quality-golden-path
+    label: playwright.config.ts · a smoke project and an e2e project
+    path: playwright.config.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+A new build goes out. The home page returns an error because a config value is missing. The full end-to-end suite would find this, but it takes twenty minutes, and every test in it fails for the same reason. Nobody learns anything new from the other failures.
+
+A smoke test answers one question first: does the build start, and do its main paths answer at all? If not, stop. There is no point in deeper testing yet.
+
+The ISTQB glossary defines **smoke testing** as a test type that gives "sufficient confidence that a test object is ready for planned testing" [1]. The test object is the thing under test: the build, the service or the deployed site.
+
+## How it works
+
+### Smoke, sanity and regression
+
+| Term | What it checks | Size |
+|---|---|---|
+| **Smoke test** | The build starts and its main paths answer. Ready for deeper testing? [1] | A handful of tests, broad and shallow |
+| **Sanity test** | Common usage: a quick, narrow check of one area after a small change or fix | A few tests, narrow |
+| **Regression test** | Defects introduced or uncovered in unchanged areas after a change [2] | The whole suite |
+
+"Sanity test" is not a term in the current ISTQB glossary: a search for it finds no match [1]. Teams use it loosely, and some use it as a synonym for smoke. If your team uses both words, write down what each means for you. *(Author's reasoning.)*
+
+A smoke test is also part of the regression run. It reruns on every change. The difference is the goal: the smoke test is the fast first signal, and the regression run is the full proof. See [Regression testing](/test-types/regression).
+
+### Where smoke tests run
+
+Smoke tests run in two places, with the same tests:
+
+1. **On every pull request, before the slow stages.** Start the app in CI and check that the main pages or endpoints answer. In a web app this is often a few browser tests. If smoke fails, the slower stages have nothing useful to say.
+2. **Right after each deploy, against the real environment.** The build passed in CI, but the deploy can still break it: a missing secret, a wrong environment variable, a broken route or a CDN rule. Only a test against the live URL sees that. *(Author's reasoning.)*
+
+Playwright supports both with the same test files. A project is a "logical group of tests running with the same configuration" [3]. One project can point at a local server, another at staging or production through `baseURL` [3].
+
+### Smoke tests and synthetic monitoring
+
+**Synthetic monitoring** runs a subset of the automated tests "against the live production system on a regular basis", with alerts on failure [4]. It looks like a post-deploy smoke test, but the trigger is different:
+
+| | Post-deploy smoke test | Synthetic monitoring |
+|---|---|---|
+| When | Once, right after a deploy | On a schedule, all the time |
+| Question | Did this deploy break the main paths? | Do the main paths still work now? |
+| On failure | Stop or roll back this release | Alert the person on call |
+
+You often use the same journeys for both. [Shift-left and shift-right](/guides/shift-left-and-shift-right) explains where synthetic checks fit after the release.
+
+### Few, fast and stable
+
+A smoke suite is useful only while it is fast and trusted. *(Author's reasoning for this section, unless a source is named.)*
+
+- **Few.** Pick 5 to 10 journeys that must never break: the home page loads, a user can sign in, the main action works. Everything else belongs in the full suite.
+- **Fast.** Give it a time budget, such as under two minutes, and enforce it. Playwright has "no default global timeout" [5], and a GitHub Actions job runs for up to 360 minutes by default [6]. Set both limits yourself.
+- **Stable.** A flaky smoke test blocks every pull request and every deploy. Playwright's own example runs the smoke project "without retries" [3], so a failure is a real failure. Fix a flaky smoke test at once, or move it out of the smoke list.
+- **Shallow.** Check that the pieces are wired together, not every rule. Business rules and boundaries belong in unit and API tests.
+
+### What a failed post-deploy smoke test should do
+
+A failed smoke test after a deploy means users may already see the break. Decide in advance what happens: *(Author's reasoning.)*
+
+- **Roll back automatically** when the deploy tool can restore the last good version, then tell the team.
+- **Alert a person** when a rollback is not safe, for example after a database migration.
+- **Never just log it.** A red post-deploy check that nobody sees is the same as no check.
+
+[Release strategies](/guides/release-strategies) covers canary releases and rollbacks.
+
+### In the lab
+
+The golden path runs smoke tests as Stage 3 of its quality gate. They are API calls only, so the job needs no browser download. Playwright starts the real server and calls it:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="191-212" />
+
+The smoke tests are their own Playwright project, chosen by folder and file name:
+
+<LabSnippet lab="quality-golden-path" path="playwright.config.ts" lines="19-22" />
+
+The lab runs smoke tests in CI only, against a server it starts itself. It has no deploy, so there is no post-deploy run. This site's own roadmap plans smoke tests against the live site after each deploy.
+
+## What changes with AI
+
+- **The smoke list grows.** Ask an agent to "add a smoke test" for each feature and it will. Each one looks cheap. After a few months the "smoke" tag runs for ten minutes, and it is no longer a fast first check. *(Author's reasoning.)*
+- **A smoke test gets weaker to let a deploy through.** An agent blocked by a red smoke test may skip it, loosen it or add a retry. A smoke test that can't fail protects nothing. Guard smoke tests like any other test: see [No tests removed or skipped](/guides/no-tests-removed).
+- **Someone has to own the list.** A tag can be added to any test in any file. A folder, such as `smoke/`, can have a code owner who must approve every change. In the lab, `smoke/` is in `CODEOWNERS`. *(Author's reasoning.)*
+- **Agents can watch the post-deploy result too.** An agent that deploys must read the smoke result and stop or roll back on red, not report "deployed". *(Author's reasoning.)*
+
+## Pitfalls
+
+- **A smoke suite that is really a regression suite.** If it takes more than a few minutes, it is not a smoke suite any more.
+- **Retries that hide failures.** A retry makes a broken deploy look green on the second try.
+- **Only running it in CI.** The deploy itself can break the site. Run the same tests against the live URL.
+- **Smoke tests that change real data.** After a deploy, run as a test account, and don't create real orders or payments.
+- **No owner.** Without one, the list only grows.
+
+## Remember
+
+- A smoke test asks: is this build ready for deeper testing? [1]
+- Run it on every pull request first, and again against the real environment after each deploy.
+- Keep it to 5 to 10 journeys, with a time limit and no retries.
+- Decide in advance what a failed post-deploy smoke test does: roll back or alert.
+- Give the smoke list an owner, so agents can't grow it or weaken it unseen.
+
+[Write smoke tests](/guides/write-smoke-tests) shows the steps.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Glossary: smoke testing](https://glossary.istqb.org/en_US/term/smoke-testing) | Definition of smoke testing; no "sanity" term in the glossary |
+| 2 | [ISTQB Glossary: regression testing](https://glossary.istqb.org/en_US/term/regression-testing) | Definition of regression testing |
+| 3 | [Playwright docs: Projects](https://playwright.dev/docs/test-projects) | What a project is; a smoke project without retries; staging and production `baseURL` |
+| 4 | [Falé and Gebhardt: Synthetic Monitoring (martinfowler.com)](https://martinfowler.com/bliki/SyntheticMonitoring.html) | Definition of synthetic monitoring |
+| 5 | [Playwright docs: Timeouts](https://playwright.dev/docs/test-timeouts) | No default global timeout |
+| 6 | [GitHub Docs: Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) | Job `timeout-minutes`, default 360 |
+
+Related pages: [Regression testing](/test-types/regression), [Smoke testing](/test-types/smoke), [Quality gate in GitHub Actions](/guides/quality-gate-github-actions), [Flaky tests](/guides/flaky-tests).
+
+<LabLinks labs={frontmatter.labs} />

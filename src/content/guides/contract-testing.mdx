@@ -1,0 +1,150 @@
+---
+title: Contract testing
+description: What a contract test checks between a consumer and a provider, consumer-driven contracts versus schema checks, where they sit in the gate, and who approves a contract change when agents edit both sides.
+section: foundations
+order: 7
+format: concept
+pair: set-up-contract-tests
+gateJobs: []
+tldr: A contract test checks the agreement between the service that calls an API and the service that answers it, without running both together. Consumer-driven tools such as Pact record what the consumer really uses. Schema diffs catch breaking changes to an OpenAPI file. Both are cheaper than integration tests. With agents, the risk is an agent changing both sides, or the contract, to make the check green, so a person from each side approves a contract change.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [contract testing, Pact, OpenAPI, consumer-driven contracts, quality gates]
+labs: []
+status: draft
+---
+
+## Why it matters
+
+A checkout service calls a payments API and reads `status` from the answer. Someone renames `status` to `state` in the payments service. The payments tests pass, because they were updated too. The checkout tests pass, because they use a mock that still returns `status`. Both pull requests are green. Checkout breaks in production.
+
+Each team tested its own side. Nobody tested the agreement between them. That agreement is the **contract**: which requests one side sends, and which answers the other side gives back.
+
+The usual answer is an integration test or an end-to-end test that runs both services together. Those catch the bug, but they are slow, need a shared environment, and fail for many reasons that have nothing to do with the contract. A contract test checks the agreement directly, with each side alone.
+
+## How it works
+
+### Consumer and provider
+
+Pact's docs define contract testing as testing an integration point "by checking each application in isolation" [1]. Two words come up all the time [1]:
+
+- The **consumer** is the side that calls: a web app, another service, or a reader of messages from a queue.
+- The **provider** is the side that answers: the API, or the service that publishes the messages.
+
+The check runs in two halves. The consumer's tests show what the consumer sends and needs. The provider's tests show that the provider really answers that way. Neither half starts the other service.
+
+Martin Fowler describes the older idea behind this: a contract test checks that your test double (a fake of the other service) still behaves like the real one [2]. A mock that drifts away from the real service makes your tests lie. The contract test is what keeps the mock honest.
+
+### Consumer-driven contracts
+
+Ian Robinson's article on Martin Fowler's site compares two kinds of contract [3]:
+
+- A **provider contract** describes everything the provider offers. It is written by the provider.
+- A **consumer-driven contract** is built from what each consumer actually needs. In the article's words, provider contracts "emerge to meet consumer expectations and demands" [3].
+
+The difference matters when you change the API. With a consumer-driven contract, the provider knows which fields each consumer really reads. It can remove a field that nobody uses, and it gets a failing check the moment it changes one that somebody does use.
+
+**Pact** is the common tool for this [1][4]. The steps are [4]:
+
+1. The consumer writes a unit test against a mock provider that Pact runs.
+2. When the test passes, Pact writes the requests and expected answers into a contract file, called a **pact**. It is a JSON document.
+3. The consumer publishes the pact, usually to a **Pact Broker**, a server that stores pacts and test results. PactFlow offers a hosted broker [4].
+4. The provider's build fetches the pact and replays each request against the real provider code, running locally, and checks the answers.
+
+Pact's own advice is to include only what the consumer uses, and to keep the expected answers "as loose as they possibly can be" [5]. Use **matchers**, such as "any string" or "a list of objects like this one", instead of exact values. A pact that pins exact values breaks for reasons that aren't contract changes.
+
+Pact also says what it is not for [6]:
+
+- Public APIs, where you can't name every consumer.
+- Testing the provider's business logic. That is the job of the provider's own tests.
+
+### Provider-driven and schema checks
+
+The other approach starts from the provider. The provider publishes a schema, most often an **OpenAPI** file: a YAML or JSON description of every endpoint, request and response. Two checks then use the schema:
+
+- **Schema validation.** Tests check that the real answers match the schema. Consumers can generate clients or mocks from it.
+- **Breaking-change diffs.** A tool compares the schema in the pull request with the schema on `main`. **oasdiff** is one: a "tool to compare and detect breaking changes in OpenAPI specs" [7]. Its GitHub Action fails the pull request when it finds a change that breaks existing API clients [8], such as a removed response field.
+
+A schema diff is cheap and needs no consumer tests. It is the right check for a public API. Its limit is that it only knows the schema. It can't tell you whether a consumer depends on a field, and it can't tell you whether the code matches the schema. It also flags changes that nobody would notice, because it doesn't know who reads what.
+
+Many teams use both: a schema diff on the provider for every pull request, and Pact for the services they own on both sides.
+
+### Contract tests in the gate
+
+| Test | What runs | When it runs | What it tells you |
+|---|---|---|---|
+| Schema diff | Two versions of a file | Every pull request, in seconds | The provider broke its published schema |
+| Contract test (consumer side) | Consumer code against a Pact mock | Every pull request, with the unit tests | What the consumer needs, written as a pact |
+| Contract test (provider side) | Provider code, running alone, replaying pacts | Every pull request on the provider, and when a pact changes | The provider still gives each consumer what it needs |
+| Integration test | Two or more real services | Later, in a shared environment | The services work together, including config and network |
+| End-to-end test | The whole system through the UI or API | Before release, and in production | A customer can finish a journey |
+
+Contract tests are cheaper because each half runs in one service's normal build. There is no shared environment to book, and no other team's bug can turn your build red. Pact's docs put it as testing "without having to deploy the world first" [1].
+
+They don't replace integration or end-to-end tests. A contract test can't see a wrong URL in the config, an expired certificate or a slow network. It narrows what the slower tests must cover, so you need fewer of them.
+
+### "Can I deploy?"
+
+Passing tests on a branch are not enough. The question before a release is: does this version work with the versions **already running** in the target environment?
+
+The Pact Broker answers it with `can-i-deploy`. It checks whether a version is "compatible with the versions of the other apps that already exist in that environment" [9]. For the answer to be right, each pipeline also runs `record-deployment` after it deploys, so the broker knows which version runs where [9]. Run `can-i-deploy` as the last step before each deployment, and stop the deployment when it fails.
+
+## What changes with AI
+
+An agent changes the payments service and renames `status` to `state`. The provider check fails. The agent now has three ways to make the build green, and only one is safe:
+
+- **Fix the provider** to keep `status`. Right, if nobody asked for the rename.
+- **"Fix" the consumer** too, in the same pull request or a second one, so it reads `state`. Now both sides agree, but every other consumer of the API, which the agent didn't open, still reads `status`.
+- **Change the contract** to match: edit the pact, regenerate the OpenAPI file, or loosen a matcher until it accepts anything. The check passes and proves nothing.
+
+The same thing happens with tests in general. An agent stuck on a red check may change the check instead of the code. See [No tests removed or skipped](/guides/no-tests-removed).
+
+Three rules help:
+
+1. **A contract file is a test.** Pact files, provider state handlers and OpenAPI files get the same protection as tests: a code owner, and no edits that only make a check pass.
+2. **A contract change needs both sides.** The provider team can't approve a change that breaks a consumer alone. The consumer's owner, or its pact, has to agree. With Pact this happens by itself: the provider can't deploy until the consumer publishes a new pact and `can-i-deploy` passes. With a schema diff, make a breaking change fail the check, and let only a person override it.
+3. **Tell the agent.** Write it into the agent's instructions: a failing contract check means "stop and report", not "update the contract".
+
+Agents also help. They can write the first consumer test from a real client, or explain an oasdiff report. Treat what they write like any other test: a person checks it against what the consumer really reads.
+
+## Pitfalls
+
+- **Exact values in the pact.** The contract breaks when the test data changes. Use matchers.
+- **Testing business rules in contract tests.** "A refund over the limit is rejected" belongs in the provider's own tests. The contract checks shape and status codes.
+- **A consumer test that doesn't call your real client code.** If the test calls the mock with `fetch` directly, the pact describes the test, not your app.
+- **Provider states with no handler.** Pact ignores a state like "payment 42 exists" if the provider has no handler for it, and logs only a warning [10].
+- **Contract tests with no `can-i-deploy`.** Green on a branch says nothing about what is running in production.
+- **Using Pact for a public API.** You can't collect pacts from consumers you don't know. Use a schema diff.
+- **Letting the same agent edit the provider, the consumer and the contract in one go.** Split it, and have a person from each side approve.
+
+## Remember
+
+- A contract test checks the agreement between a consumer and a provider, with each side running alone.
+- Consumer-driven contracts (Pact) record what each consumer really uses. Schema diffs (oasdiff) catch breaking changes in an OpenAPI file. They answer different questions.
+- Contract tests are cheaper than integration tests and run on every pull request. They reduce the slow tests you need, but don't remove them.
+- Run `can-i-deploy` before each release, and record each deployment.
+- Treat contract files as tests. A change to the contract is a decision for both sides, made by people.
+
+The [how-to](/guides/set-up-contract-tests) has a Pact example in TypeScript and an OpenAPI breaking-change check in CI.
+
+The golden path lab has no contract tests yet. Its [roadmap](https://github.com/ksycz/quality-golden-path/blob/076aeb4c8312cdb9a77cb32f926ee0dd0aa09b0c/ROADMAP.md#L71) says why: it has one service, and a contract test needs a second service to agree a contract with.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Pact docs: Introduction](https://docs.pact.io/) | Definition; consumer and provider; integration tests are expensive; no need to deploy everything |
+| 2 | [Martin Fowler: Contract Test (2011)](https://martinfowler.com/bliki/ContractTest.html) | Contract tests keep test doubles honest |
+| 3 | [Ian Robinson: Consumer-Driven Contracts, a Service Evolution Pattern (2006)](https://martinfowler.com/articles/consumerDrivenContracts.html) | Provider contracts versus consumer-driven contracts |
+| 4 | [Pact JS: Consumer tests](https://docs.pact.io/implementation_guides/javascript/docs/consumer) | The Pact steps; the pact file; the Pact Broker; PactFlow |
+| 5 | [Pact docs: Consumer tests best practice](https://docs.pact.io/consumer) | Only what the consumer uses; loose matching |
+| 6 | [Pact docs: What is Pact good for?](https://docs.pact.io/getting_started/what_is_pact_good_for) | Not for public APIs or functional testing of the provider |
+| 7 | [oasdiff](https://github.com/oasdiff/oasdiff) | Breaking-change detection for OpenAPI |
+| 8 | [oasdiff GitHub Action](https://github.com/oasdiff/oasdiff-action) | Failing a pull request on breaking changes |
+| 9 | [Pact Broker: Can I Deploy](https://docs.pact.io/pact_broker/can_i_deploy) | `can-i-deploy` and `record-deployment` |
+| 10 | [Pact JS: Provider verification](https://docs.pact.io/implementation_guides/javascript/docs/provider) | Unhandled provider states are ignored with a warning |
+
+Related pages: [No tests removed or skipped](/guides/no-tests-removed), [Shift left and shift right](/guides/shift-left-and-shift-right), [Release strategies](/guides/release-strategies), [Contract tests](/test-types/contract).
+
