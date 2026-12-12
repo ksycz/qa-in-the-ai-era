@@ -122,11 +122,19 @@ The examples are from the owner's labs at the pinned commits.
 
 ### ESLint in `playwright-test-ai-inspector`
 
-The config is a flat config that lints the Playwright tests (`tests/**/*.ts`) with `eslint-plugin-playwright`. Every rule is an error, so the CI job fails. The `expect-expect` rule fails a test with no assertion, and names the helpers that count as assertions:
+The config is a flat config that lints the whole repo with `npm run lint`: ESLint's and typescript-eslint's recommended rules on every source file, the React hooks rules on the app, and `eslint-plugin-playwright` on the tests. Every rule is an error, so the CI job fails. The `expect-expect` rule fails a test with no assertion, and names the helpers that count as assertions:
 
-<LabSnippet lab="playwright-test-ai-inspector" path="eslint.config.mjs" lines="13-19" lang="js" />
+<LabSnippet lab="playwright-test-ai-inspector" path="eslint.config.mjs" lines="63-69" lang="js" />
 
-Compared with the steps above, the lab doesn't do these yet: it has no `linterOptions` block (step 2), so disable comments work and unused ones are only warnings; it lints only the tests, not the rest of the code; it has no `CODEOWNERS` file (step 4); and it doesn't count suppressions (step 5).
+It reports unused disable comments as errors (step 2). Disable comments still work, because some are legitimate:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="eslint.config.mjs" lines="24-28" lang="js" />
+
+Its `.github/CODEOWNERS` names the owner for `eslint.config.mjs`, the workflows and the suppression check (step 4). The branch rules don't require that review, so it isn't enforced yet.
+
+It counts new suppressions in a workflow of its own (step 5). The check runs the base branch's copy of `scripts/check-suppressions.mjs` on the PR's diff, and fails on a new `eslint-disable`, `@ts-ignore` or `@ts-expect-error` comment unless the description has a line `Suppression added: <file> <what and why>, approved by <name>`. It isn't a required check yet, so a red result doesn't block a merge:
+
+<LabSnippet lab="playwright-test-ai-inspector" path=".github/workflows/suppressions.yml" lines="51-63" mark="13" />
 
 ### Biome in `playwright-ai-qa-workflow`
 
