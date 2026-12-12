@@ -98,7 +98,7 @@ Where the line between a fix and a weakened test sits *(author's reasoning, base
 
 The approval has to come from someone other than the agent and the person who ran it. A line of text in the PR description is easy to read and audit, but anyone with write access to the description can type it, including the agent. So the line should only record why. The approval itself is a review GitHub records. Rulesets can require approving reviews, review from code owners, and approval of the most recent push by someone other than the person who pushed it [10]. Code owners are requested automatically when a PR touches files they own [11]. Put the test folders and the runner configs in `CODEOWNERS`, and every PR that touches them asks a code owner for review. *(Author's reasoning.)*
 
-Flaky-test quarantine pulls the other way: a quarantined test is a skip, so it needs the same approval.
+Flaky-test quarantine pulls the other way: a quarantined test is a skip, so it needs the same approval. [Flaky tests](/guides/flaky-tests) covers why agents reach for retries and sleeps, and what to do instead.
 
 ## What changes with AI
 

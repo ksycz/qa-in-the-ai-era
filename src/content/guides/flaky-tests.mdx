@@ -1,0 +1,122 @@
+---
+title: Flaky tests in the AI era
+description: What a flaky test is, its common causes, why agents "fix" one with retries and sleeps, and what to do instead.
+section: ai-assisted
+order: 2
+gateJobs: []
+format: concept
+pair: handle-flaky-tests
+tldr: A flaky test passes and fails on the same code. Agents tend to hide it with a retry or a fixed sleep, and the gate turns green while the cause stays. Find the cause (timing, order, shared state, environment, data), fix it, and make a retry visible instead of silent. Quarantine is a skip, so a person approves it.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [flaky tests, retries, Playwright, quality gates, test integrity]
+labs:
+  - lab: playwright-test-ai-inspector
+    label: playwright.config.ts · no retries locally, two in CI
+    path: playwright.config.ts
+  - lab: playwright-test-ai-inspector
+    label: AGENTS.md · fix a flaky test at its cause
+    path: AGENTS.md
+  - lab: quality-golden-path
+    label: playwright.config.ts · retries 0, a flaky test is a bug to fix
+    path: playwright.config.ts
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+An agent opens a pull request. One end-to-end test failed in CI, then passed when the job ran again. The agent's fix: `retries: 3` in the config and a `waitForTimeout(2000)` before the click. Every check is green.
+
+The test still fails sometimes. Now nobody sees it. And if the failure was a real race condition in the app, a customer will see it instead.
+
+A **flaky test** gives both a passing and a failing result on the same code [1]. It is a problem in two ways. It wastes time, because people investigate failures that are not bugs. And it trains people to ignore red. Google describes developers who dismiss a failure "as flaky only to later realize that it was a legitimate failure" [1].
+
+The numbers are not small. Across Google's corpus, about 1.5% of all test runs were flaky, and almost 16% of their tests had some flakiness [1]. About 84% of the pass-to-fail changes they saw involved a flaky test [1].
+
+## How it works
+
+### What makes a test flaky
+
+A test is flaky when something it depends on is not under its control. Google's testing blog groups the causes by where they live: the tests themselves, the test-running framework, the application and its services, and the operating system and hardware [2]. In practice the common causes are:
+
+| Cause | What happens | Example |
+|---|---|---|
+| **Timing and waits** | The test acts or checks before the app is ready. | A click before the button is enabled; a check before the list has loaded. |
+| **Async code** | The test doesn't wait for an operation to finish, or two operations race. | A redirect and a re-render compete, and either can win. |
+| **Test order and shared state** | One test leaves data, cookies or global state behind, and another depends on it. | A test passes alone and fails after another test in the same worker. |
+| **Environment and network** | The machine, browser, or a service the test calls is slow, busy or down. | A third-party API times out on a busy CI runner. |
+| **Test data** | The test assumes data that changes: the current date, random values, a shared account, an ID someone else used. | A test that fails on the last day of the month. |
+
+Google's list of causes inside the tests themselves includes wrong assumptions about data and system state, the system time, timing, and test order [2]. In the application it names race conditions, among others. In the environment it names network failures and resources used by other tasks [2].
+
+Research backs this up. Luo and colleagues studied 201 commits that likely fixed flaky tests in 51 open-source projects, classified the most common root causes, and described how developers fixed them [3].
+
+### Waiting for a state, not for time
+
+A fixed sleep guesses how long the app needs. On a fast machine it wastes time. On a slow CI runner it is too short. Playwright's docs say it plainly: "Tests that wait for time are inherently flaky" [4].
+
+The alternative is to wait for a state. Playwright runs **actionability checks** before an action (an element is visible, stable, enabled and so on) and auto-waits until they pass [5]. Its web-first assertions, such as `await expect(locator).toBeVisible()`, retry until the condition is true or the timeout ends [4]. A test written this way waits as long as needed, and no longer.
+
+### What a retry does, and what it hides
+
+A **retry** runs a failed test again. Playwright sorts the results into three groups: "passed" on the first run, "flaky" if it failed and then passed on a retry, and "failed" if it failed every time [6].
+
+So a retry doesn't fix anything. It reports a flaky test as a pass, unless you look at the "flaky" count. Playwright has a setting for that: `failOnFlakyTests` exits with an error when any test is marked flaky, and the docs call it "Useful on CI" [7].
+
+Playwright 1.66 added rules that set the number of retries based on the error message [8]. For example, one retry by default and three when the message says the browser crashed. This lets a team retry known infrastructure failures, and not retry a failing assertion. *(Author's reasoning.)*
+
+### What retries cost in gate time
+
+Each retry runs the test again, with its setup. Playwright starts a new worker process after a failure, so `beforeAll` hooks run again [6]. A test that fails every time runs `retries + 1` times before the job reports red.
+
+A rough sum *(author's reasoning)*: an end-to-end test that takes 40 seconds and fails on every attempt, with `retries: 3`, costs 160 seconds of worker time to say "red". If five tests fail like that, the gate is more than ten worker-minutes slower before anyone sees the result. A retry policy is also a gate-time policy.
+
+### Quarantine is an approved skip
+
+**Quarantine** takes a flaky test out of the required gate while someone fixes it. Google used a tool that quarantined a test automatically when its flakiness was too high. Quarantine removed it from the critical path and filed a bug for developers [1].
+
+A quarantined test doesn't block a merge, so it doesn't protect anything. It is a skip. [No tests removed or skipped](/guides/no-tests-removed) explains why removing or skipping a test is a decision a person makes, approved by a code owner. Quarantine needs the same approval, plus an owner and a date to fix or delete the test. *(Author's reasoning.)*
+
+## What changes with AI
+
+- **The agent's goal is a green check.** A retry or a sleep turns the check green fastest. That is the same pressure that leads agents to skip or weaken tests, described in [No tests removed or skipped](/guides/no-tests-removed). *(Author's reasoning.)*
+- **A sleep looks like a fix.** `waitForTimeout(3000)` reads like care. It hides a timing bug and makes the suite slower. *(Author's reasoning.)*
+- **The flake may be a real bug.** A race in the test can be a race in the app. An agent that adds a retry also hides the bug from the people who would fix it. *(Author's reasoning.)*
+- **More generated tests, more chances to flake.** Agents write many end-to-end tests quickly, and each one adds timing and data assumptions. Rules that a machine checks scale better than review alone. *(Author's reasoning.)*
+
+## Pitfalls
+
+- **A global retry with no flaky report.** Green with three retries is not the same as green. Fail on flaky in CI, or report the flaky count where people see it.
+- **Sleeps in place of waits.** Replace each fixed wait with a wait for a state: a URL, a visible element, a response.
+- **"Flaky" as a label for every red.** Check whether the failure is a real bug before you call it flaky [1].
+- **Quarantine with no owner or end date.** It becomes a permanent skip that nobody approved.
+- **Retries on every error.** Retry only errors you know come from the infrastructure, and let a failing assertion fail.
+
+## Remember
+
+- A flaky test passes and fails on the same code. The cause is something the test doesn't control.
+- The common causes are timing and waits, async code, test order and shared state, environment and network, and test data.
+- Wait for a state, never for a fixed time.
+- A retry hides a flaky test unless you report or fail on it.
+- Retries cost gate time: a test that always fails runs `retries + 1` times.
+- Quarantine is a skip. A person approves it, with an owner and a date.
+
+For the steps, read [Handle flaky tests](/guides/handle-flaky-tests).
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Google Testing Blog: Flaky Tests at Google and How We Mitigate Them (2016)](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html) | Definition; 1.5% of runs; almost 16% of tests; 84% of pass-to-fail transitions; dismissing real failures; automatic quarantine |
+| 2 | [Google Testing Blog: Test Flakiness, One of the main challenges of automated testing (2020)](https://testing.googleblog.com/2020/12/test-flakiness-one-of-main-challenges.html) | Causes grouped by component: test, framework, application, environment |
+| 3 | [Luo, Hariri, Eloussi and Marinov: An Empirical Analysis of Flaky Tests (FSE 2014)](https://mir.cs.illinois.edu/lamyaa/publications/fse14.pdf) | 201 commits in 51 open-source projects; root causes classified |
+| 4 | [Playwright docs: Page, waitForTimeout](https://playwright.dev/docs/api/class-page#page-wait-for-timeout) | Tests that wait for time are flaky; use web assertions that wait |
+| 5 | [Playwright docs: Auto-waiting](https://playwright.dev/docs/actionability) | Actionability checks and auto-waiting |
+| 6 | [Playwright docs: Retries](https://playwright.dev/docs/test-retries) | Passed, flaky and failed; new worker after a failure; conditional retries |
+| 7 | [Playwright docs: TestConfig, failOnFlakyTests](https://playwright.dev/docs/api/class-testconfig#test-config-fail-on-flaky-tests) | Exit with an error when a test is flaky |
+| 8 | [Playwright v1.66.0 release notes](https://github.com/microsoft/playwright/releases/tag/v1.66.0) | Retry rules matched on the error message |
+
+<LabLinks labs={frontmatter.labs} />
