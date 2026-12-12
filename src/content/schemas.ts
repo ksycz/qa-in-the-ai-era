@@ -10,6 +10,8 @@ export const AREAS = [
   'performance', 'accessibility', 'security', 'ai-agents', 'evals', 'static-analysis',
 ] as const;
 export const STATUSES = ['published', 'draft'] as const;
+/** A long topic is split in two: a concept article (the why) and a how-to (the steps), each naming the other as its pair. */
+export const GUIDE_FORMATS = ['concept', 'how-to'] as const;
 
 export const labRefSchema = z.object({
   lab: z.string(),
@@ -38,8 +40,11 @@ export const guideSchema = z.object({
   tldr: z.string().min(1),
   /** Job ids of the golden path gate stages this guide explains (quality gate pages only). */
   gateJobs: z.array(z.string()).default([]),
+  format: z.enum(GUIDE_FORMATS).optional(),
+  /** The slug of the other half: a concept page names its how-to, and the how-to names its concept page. */
+  pair: z.string().min(1).optional(),
   ...authored,
-});
+}).refine((g) => !g.pair || g.format, { message: 'a guide with a pair needs a format', path: ['format'] });
 
 export const testTypeSchema = z.object({
   title: z.string().min(1),

@@ -26,6 +26,16 @@ describe('guideSchema', () => {
   it('rejects an unknown section', () => {
     expect(guideSchema.safeParse({ ...guide, section: 'misc' }).success).toBe(false);
   });
+  it('accepts a concept or how-to page with its pair', () => {
+    expect(guideSchema.parse({ ...guide, format: 'how-to', pair: 'mutation-testing' }).format).toBe('how-to');
+    expect(guideSchema.parse(guide).format).toBeUndefined();
+  });
+  it('rejects an unknown format', () => {
+    expect(guideSchema.safeParse({ ...guide, format: 'tutorial' }).success).toBe(false);
+  });
+  it('rejects a pair without a format', () => {
+    expect(guideSchema.safeParse({ ...guide, pair: 'mutation-testing' }).success).toBe(false);
+  });
 });
 
 describe('testTypeSchema', () => {

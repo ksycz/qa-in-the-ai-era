@@ -1,0 +1,14 @@
+---
+import type { CollectionEntry } from 'astro:content';
+// The other half of a split topic: a concept page points to its how-to, and the how-to back to the why.
+interface Props { pair: CollectionEntry<'guides'>; }
+const { pair } = Astro.props;
+const lead = pair.data.format === 'how-to' ? 'Put it into practice' : 'Why it works this way';
+---
+<aside class="pair" aria-label="The other half of this topic">
+  <b>{lead}</b>{" "}<a href={`/guides/${pair.id}`}>{pair.data.title}</a>
+</aside>
+<style>
+  .pair { border: 1px solid var(--line); border-left: 3px solid var(--pass); background: var(--panel); border-radius: 10px; padding: 12px 18px; margin: 0 0 24px; font-size: 0.95rem; }
+  b { color: var(--pass); font: 600 0.75rem var(--font-mono); margin-right: 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+</style>

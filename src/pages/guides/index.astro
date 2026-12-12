@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageTabs from '../../components/nav/PageTabs.astro';
-import { getGuides, SECTION_LABEL } from '../../lib/content';
+import { getGuides, SECTION_LABEL, FORMAT_LABEL } from '../../lib/content';
 import { SECTIONS } from '../../content/schemas';
 
 const guides = await getGuides();
@@ -18,7 +18,7 @@ const groups = SECTIONS.filter((s) => s !== 'quality-gates').map((s) => ({ s, it
       <section id={g.s}>
         <h2>{SECTION_LABEL[g.s]}</h2>
         <ul class="cards">
-          {g.items.map((i) => <li><a href={`/guides/${i.id}`}><b>{i.data.title}</b><span>{i.data.description}</span></a></li>)}
+          {g.items.map((i) => <li><a href={`/guides/${i.id}`}>{i.data.format && <em class="format">{FORMAT_LABEL[i.data.format]}</em>}<b>{i.data.title}</b><span>{i.data.description}</span></a></li>)}
         </ul>
       </section>
     ))}
@@ -30,5 +30,6 @@ const groups = SECTIONS.filter((s) => s !== 'quality-gates').map((s) => ({ s, it
   .cards a { display: block; height: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; color: var(--txt); text-decoration: none; }
   .cards a:hover { border-color: var(--pass-border); }
   .cards b { display: block; font: 800 1.1rem var(--font-head); margin-bottom: 6px; }
+  .cards .format { display: block; font: 600 0.68rem var(--font-mono); font-style: normal; text-transform: uppercase; letter-spacing: 0.06em; color: var(--pass); margin-bottom: 4px; }
   .cards span { color: var(--muted); font-size: 0.9rem; }
 </style>
