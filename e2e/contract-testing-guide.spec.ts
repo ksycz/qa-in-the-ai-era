@@ -17,6 +17,11 @@ test.describe('contract testing guide', () => {
     await expect(article).toContainText('The golden path lab has no contract tests yet');
   });
 
+  test('explains the relation to API tests and links the API testing guide', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: 'Contract tests and API tests', level: 3 })).toBeVisible();
+    await expect(page.locator('article a[href="/guides/api-testing"]').first()).toBeVisible();
+  });
+
   test('links to the how-to', async ({ page }) => {
     await expect(page.locator('article a[href="/guides/set-up-contract-tests"]').first()).toBeVisible();
   });

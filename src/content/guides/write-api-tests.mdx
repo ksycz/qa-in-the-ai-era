@@ -1,0 +1,273 @@
+---
+title: Write API tests
+description: Write API tests with Playwright's request fixture, from a case table built from the requirement, with negative, authorisation and schema checks and your own test data.
+section: foundations
+order: 6.9
+format: how-to
+pair: api-testing
+gateJobs: []
+tldr: List the cases for each endpoint from the requirement, positive, negative and "wrong user". Set up Playwright's request fixture with a base URL and a token per user. Create your own data in each test and delete it afterwards. Check the status, the values that matter and the schema against your OpenAPI file. Run the tests on every pull request against a service started in CI.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [API testing, Playwright, OpenAPI, OWASP]
+labs:
+  - lab: quality-golden-path
+    label: smoke/transfer-api.smoke.ts · a 400 for a broken body, sent as raw bytes
+    path: smoke/transfer-api.smoke.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Before you start
+
+**Who it's for:** QA engineers and developers who test an HTTP API, or who review API tests an agent wrote.
+
+**What you need:**
+
+- Node.js and `@playwright/test`. No browser is needed for API tests.
+- A way to start the API locally or in CI, with test data you control.
+- The requirement for each endpoint: rules, limits, roles and error codes.
+- Ideally, an OpenAPI file for the API.
+- Two test users with different rights, if the API has authentication.
+
+**The why** is in [API testing](/guides/api-testing): what an API test checks, where it sits, and how it differs from a contract test.
+
+The examples use a made-up orders API: `POST /orders`, `GET /orders/{id}` and `DELETE /orders/{id}`, where a customer may only see their own orders.
+
+## Steps
+
+### 1. Write the case table from the requirement
+
+Before any code, list the cases for each endpoint. Take the expected values from the requirement, not from a call to the API. See [Tests from requirements](/guides/tests-from-requirements).
+
+| Case | Request | Expected |
+|---|---|---|
+| Valid order | `POST /orders` as Ana, quantity 1 | `201`, `Location` header, body matches the schema |
+| Quantity at the limit | quantity 100 | `201` |
+| Quantity over the limit | quantity 101 | `400`, error names the field |
+| Missing field | no `productId` | `400` |
+| Wrong type | quantity `"1"` | `400` |
+| No token | no `Authorization` header | `401` |
+| Another customer's order | Ben reads Ana's order | `403` or `404`, no order data in the body |
+| Normal user, admin action | Ana calls `DELETE /admin/orders/{id}` | `403` |
+| Unknown order | `GET /orders/does-not-exist` | `404`, JSON error |
+
+The last four rows come from the OWASP API Security Top 10 (2023): broken authentication, broken object level authorisation (BOLA) and broken function level authorisation [3]. If an agent writes the tests, give it this table, not just the endpoint.
+
+### 2. Configure the request fixture
+
+Set the base URL in the Playwright config. The `request` fixture uses it, and any `extraHTTPHeaders` you set [1]:
+
+```ts
+// playwright.config.ts
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './tests/api',
+  use: { baseURL: process.env.API_URL ?? 'http://localhost:3000' },
+  webServer: { command: 'npm run start', url: 'http://localhost:3000/health' },
+});
+```
+
+For two users, make a fixture that gives each test one API client per user. `request.newContext()` creates a client with its own headers [1], and `dispose()` frees it [2]:
+
+```ts
+// tests/api/fixtures.ts
+import { test as base, request, type APIRequestContext } from '@playwright/test';
+
+type Users = { ana: APIRequestContext; ben: APIRequestContext };
+
+export const test = base.extend<Users>({
+  ana: async ({ baseURL }, use) => {
+    const ctx = await request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${process.env.ANA_TOKEN}` } });
+    await use(ctx);
+    await ctx.dispose();
+  },
+  ben: async ({ baseURL }, use) => {
+    const ctx = await request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${process.env.BEN_TOKEN}` } });
+    await use(ctx);
+    await ctx.dispose();
+  },
+});
+export { expect } from '@playwright/test';
+```
+
+The tokens come from the CI environment, for test users only. Never commit them.
+
+### 3. Create and clean up your own data
+
+Each test creates what it needs and deletes it afterwards. Then the tests can run in any order and in parallel. Playwright's best practices ask for tests that are "completely isolated from another test" [4].
+
+```ts
+// tests/api/orders.spec.ts
+import { test, expect } from './fixtures';
+
+test.describe('orders', () => {
+  let orderId: string;
+
+  test.beforeEach(async ({ ana }) => {
+    const res = await ana.post('/orders', { data: { productId: 'p-1', quantity: 1 } });
+    expect(res.status()).toBe(201);
+    orderId = (await res.json()).id;
+  });
+
+  test.afterEach(async ({ ana }) => {
+    await ana.delete(`/orders/${orderId}`);
+  });
+
+  // tests go here
+});
+```
+
+### 4. Check more than the status
+
+A positive test checks the status, the values that matter for the rule, and the headers:
+
+```ts
+test('a customer reads their own order', async ({ ana }) => {
+  const res = await ana.get(`/orders/${orderId}`);
+  expect(res.status()).toBe(200);
+  expect(res.headers()['content-type']).toMatch(/application\/json/);
+  const order = await res.json();
+  expect(order).toMatchObject({ id: orderId, productId: 'p-1', quantity: 1, status: 'open' });
+});
+```
+
+`toMatchObject` checks the fields you name and ignores new ones. A harmless new field doesn't break the test. Use `toEqual` on the whole body only when every field is part of the rule.
+
+### 5. Write the negative cases
+
+One row per broken input, each with its own expected error. The golden path lab does the same for its transfer API. This smoke test sends raw bytes, because a string would be JSON-encoded into a valid body:
+
+<LabSnippet lab="quality-golden-path" path="smoke/transfer-api.smoke.ts" lines="24-32" />
+
+For the orders API:
+
+```ts
+for (const { name, data } of [
+  { name: 'quantity over the limit', data: { productId: 'p-1', quantity: 101 } },
+  { name: 'missing productId', data: { quantity: 1 } },
+  { name: 'quantity as text', data: { productId: 'p-1', quantity: '1' } },
+]) {
+  test(`rejects ${name} with 400`, async ({ ana }) => {
+    const res = await ana.post('/orders', { data });
+    expect(res.status()).toBe(400);
+    expect((await res.json()).error).toBeTruthy();
+  });
+}
+```
+
+A `400` means the server won't process the request because of "a client error" [5]. A `500` for bad input is a bug, even if the request was rejected.
+
+### 6. Write the authorisation cases
+
+Test that one customer can't read another customer's order. OWASP's advice for BOLA is to "Write tests to evaluate the vulnerability of the authorization mechanism" [6].
+
+```ts
+test('another customer cannot read the order', async ({ ben }) => {
+  const res = await ben.get(`/orders/${orderId}`);
+  expect([403, 404]).toContain(res.status());
+  expect(await res.text()).not.toContain(orderId);
+});
+
+test('no token gets 401', async ({ playwright, baseURL }) => {
+  const anon = await playwright.request.newContext({ baseURL });
+  const res = await anon.get(`/orders/${orderId}`);
+  expect(res.status()).toBe(401);
+  await anon.dispose();
+});
+```
+
+Pick `403` or `404` with the team and write it in the requirement. Then assert the one you chose.
+
+### 7. Validate the body against the OpenAPI schema
+
+In OpenAPI 3.1, schemas are JSON Schema 2020-12 [7], so Ajv can check a response against them. Draft 2020-12 needs its own Ajv class, `Ajv2020` [8]. Load the response schema from your OpenAPI file once, then check every response:
+
+```ts
+// tests/api/schema.ts
+import Ajv2020 from 'ajv/dist/2020';
+import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
+
+const spec = parse(readFileSync('openapi.yaml', 'utf8'));
+const ajv = new Ajv2020({ strict: false });
+for (const [name, schema] of Object.entries(spec.components.schemas)) {
+  ajv.addSchema(schema as object, `#/components/schemas/${name}`);
+}
+
+export function matchesSchema(name: string, body: unknown) {
+  const validate = ajv.getSchema(`#/components/schemas/${name}`)!;
+  return validate(body) ? [] : validate.errors;
+}
+```
+
+```ts
+expect(matchesSchema('Order', order)).toEqual([]);
+```
+
+This simple loader assumes the component schemas only `$ref` each other. For a bigger file, bundle the spec first or use a library made for OpenAPI. An empty list is a pass. A list of errors tells you which field is wrong.
+
+### 8. Run them in the gate
+
+Run API tests on every pull request, after the unit tests, against the service the `webServer` option starts:
+
+```yaml
+# .github/workflows/quality.yml (one job)
+  api:
+    needs: fast
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx playwright test -c playwright.api.config.ts
+        env:
+          ANA_TOKEN: ${{ secrets.TEST_ANA_TOKEN }}
+          BEN_TOKEN: ${{ secrets.TEST_BEN_TOKEN }}
+```
+
+No `npx playwright install` is needed: the `request` fixture doesn't start a browser.
+
+## Check it works, and its limits
+
+**Check the tests can fail.** Break the code on purpose and run the tests:
+
+- Remove the owner check from `GET /orders/{id}`. The "another customer" test must go red.
+- Change the limit from 100 to 101. The "over the limit" test must go red.
+- Rename a field in the response. The schema check must go red.
+
+If a test stays green, it doesn't test what its name says.
+
+**Check the case table is covered.** Every row in step 1 has a test. Every endpoint has at least one negative case, and every endpoint that takes an ID has a "wrong user" case.
+
+**Limits:**
+
+- API tests don't tell you which consumers read which fields. That needs [contract tests](/guides/contract-testing).
+- They don't test what the user sees. Keep a few browser tests for the main journeys.
+- Two users and a role table cover the common authorisation bugs. They are not a security review.
+
+## Pitfalls
+
+- **An agent's test that only checks `response.ok()`.** Ask what the test would catch. If the answer is "a crash", add the values and the schema.
+- **Expected values copied from a live call.** Check each one against the requirement before you merge.
+- **Updating a test because the API "changed".** Find out first whether the change was planned. If not, the test is right and the API is wrong.
+- **Shared test users with shared data.** Two parallel tests that change the same order will fail at random. Create data per test.
+- **Tokens in the repository.** Use CI secrets for test users only.
+- **`toEqual` on a whole response with timestamps or generated IDs.** It fails on every run. Check the fields the rule is about.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Playwright: API testing](https://playwright.dev/docs/api-testing) | The `request` fixture, `baseURL`, `extraHTTPHeaders` and `newContext()` |
+| 2 | [Playwright: APIRequestContext](https://playwright.dev/docs/api/class-apirequestcontext) | `dispose()` |
+| 3 | [OWASP API Security Top 10 (2023)](https://owasp.org/API-Security/editions/2023/en/0x11-t10/) | Broken authentication, BOLA, function level authorisation |
+| 4 | [Playwright: Best practices](https://playwright.dev/docs/best-practices) | Test isolation |
+| 5 | [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) | What `400` means |
+| 6 | [OWASP API1:2023 Broken Object Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) | Write tests for the authorisation mechanism |
+| 7 | [OpenAPI Specification 3.1.0](https://spec.openapis.org/oas/v3.1.0.html) | Schema Object is a superset of JSON Schema 2020-12 |
+| 8 | [Ajv: JSON Schema](https://ajv.js.org/json-schema.html) | Draft 2020-12 needs its own Ajv class |
