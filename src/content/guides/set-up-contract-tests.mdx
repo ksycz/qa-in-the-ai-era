@@ -1,0 +1,237 @@
+---
+title: Set up contract tests
+description: A Pact consumer test and provider check in TypeScript, can-i-deploy before a release, and an OpenAPI breaking-change check in GitHub Actions.
+section: foundations
+order: 7.5
+format: how-to
+pair: contract-testing
+gateJobs: []
+tldr: Write a Pact consumer test that calls your real API client against Pact's mock, verify the pact in the provider's build, publish both results to a broker, and run can-i-deploy before each release. On the provider, add an oasdiff check that fails a pull request with a breaking change to the OpenAPI file. Protect contract files like tests.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [contract testing, Pact, OpenAPI, oasdiff, GitHub Actions]
+labs: []
+status: draft
+---
+
+## Before you start
+
+**Who it's for:** QA engineers and developers with at least two services that talk over HTTP, where your organisation owns both sides. If you publish a public API, skip to step 5: you only need the schema check.
+
+**What you need:**
+
+- Node.js and a test runner such as Vitest or Jest, in the consumer and the provider.
+- The `@pact-foundation/pact` package [1].
+- For steps 3 and 4, a Pact Broker: the open source Docker image, or a hosted one from PactFlow [1].
+- For step 5, an OpenAPI file in the provider's repository, and GitHub Actions.
+
+**The why** is in [Contract testing](/guides/contract-testing): what a contract covers, consumer-driven contracts versus schema checks, and who approves a contract change.
+
+The example is a `checkout` service (the consumer) that reads a payment from a `payments` API (the provider). The golden path lab has no contract tests to show. It has one service, and its roadmap lists contract tests as waiting for a second one.
+
+## Set up the checks
+
+### 1. Write the consumer test
+
+The consumer test describes one request and the answer the consumer needs. It follows the Pact JS example: `addInteraction()`, then `given`, `uponReceiving`, `withRequest`, `willRespondWith` and `executeTest` [1].
+
+```ts
+// checkout/test/payments.pact.test.ts
+import path from 'node:path';
+import { describe, it, expect } from 'vitest';
+import { Pact, Matchers, SpecificationVersion } from '@pact-foundation/pact';
+import { PaymentsClient } from '../src/payments-client';
+
+const { like, regex } = Matchers;
+
+const provider = new Pact({
+  consumer: 'checkout',
+  provider: 'payments',
+  dir: path.resolve(process.cwd(), 'pacts'),
+  spec: SpecificationVersion.SPECIFICATION_VERSION_V4,
+});
+
+describe('payments API', () => {
+  it('returns a payment by id', async () => {
+    await provider
+      .addInteraction()
+      .given('payment p-42 exists')
+      .uponReceiving('a request for payment p-42')
+      .withRequest('GET', '/payments/p-42', (builder) => {
+        builder.headers({ Accept: 'application/json' });
+      })
+      .willRespondWith(200, (builder) => {
+        builder.headers({ 'Content-Type': 'application/json' });
+        builder.jsonBody({
+          id: like('p-42'),
+          amountMinor: like(1250),
+          currency: regex('^[A-Z]{3}$', 'EUR'),
+          status: regex('^(pending|settled|failed)$', 'settled'),
+        });
+      })
+      .executeTest(async (mockserver) => {
+        // Call the real client code, pointed at Pact's mock server.
+        const client = new PaymentsClient(mockserver.url);
+        const payment = await client.getPayment('p-42');
+        expect(payment.status).toBe('settled');
+      });
+  });
+});
+```
+
+Three things make this a good contract test:
+
+- **It calls the real client.** `PaymentsClient` is the code that runs in production. If the test called the mock with `fetch` directly, the pact would describe the test, not the app.
+- **It uses matchers.** `like(1250)` means "any number", and `regex` gives the allowed pattern. Pact's advice is to keep tests as loose as possible [2].
+- **It lists only the fields checkout reads.** If the payment also has a `createdAt` that checkout ignores, leave it out [2].
+
+When the test passes, Pact writes `pacts/checkout-payments.json` [1]. That file is the contract.
+
+### 2. Verify the pact in the provider
+
+The provider's build starts the payments service alone, with its own dependencies stubbed, and replays the pact against it with Pact's `Verifier` [3].
+
+```ts
+// payments/test/pact.verify.test.ts
+import path from 'node:path';
+import { describe, it, beforeAll, afterAll } from 'vitest';
+import { Verifier } from '@pact-foundation/pact';
+import { startServer } from '../src/server';
+import { paymentsRepo } from '../src/payments-repo';
+
+let server: { url: string; close: () => Promise<void> };
+
+beforeAll(async () => { server = await startServer({ port: 0 }); });
+afterAll(async () => { await server.close(); });
+
+describe('payments honours its pacts', () => {
+  it('verifies the checkout pact', async () => {
+    await new Verifier({
+      provider: 'payments',
+      providerBaseUrl: server.url,
+      pactUrls: [path.resolve(__dirname, '../../checkout/pacts/checkout-payments.json')],
+      stateHandlers: {
+        'payment p-42 exists': async () => {
+          paymentsRepo.reset();
+          paymentsRepo.add({ id: 'p-42', amountMinor: 1250, currency: 'EUR', status: 'settled' });
+        },
+      },
+    }).verifyProvider();
+  });
+});
+```
+
+- **`stateHandlers`** set up the data each `given(...)` names. Write one for every state. Pact ignores a state with no handler and only logs a warning [3].
+- **`pactUrls`** reads a local file, which is enough to start. With a broker, use `pactBrokerUrl` and consumer version selectors instead [3].
+
+### 3. Share pacts and results through a broker
+
+A local file path only works when both services sit in one repository. Across repositories, use a broker:
+
+- **Consumer CI** publishes the pact after its tests pass, with `pact-broker publish` from `@pact-foundation/pact-cli`. Give the broker token in the `PACT_BROKER_TOKEN` environment variable, from a CI secret [1].
+- **Provider CI** verifies the pacts from the broker. Set `publishVerificationResult` only in CI, and `providerVersion` to the git commit SHA, as the Pact docs recommend [3].
+
+### 4. Ask "can I deploy?" before each release
+
+Add this as the last step before each deployment [4]:
+
+```bash
+pact-broker can-i-deploy --pacticipant checkout --version "$GIT_SHA" --to-environment production
+```
+
+It passes only if this version of checkout has a successful verification with the version of payments **already in production**. After a deployment, tell the broker what is running where [4]:
+
+```bash
+pact-broker record-deployment --pacticipant checkout --version "$GIT_SHA" --environment production
+```
+
+Run both in the consumer's and the provider's pipeline. Without `record-deployment`, the broker doesn't know what is in production, and `can-i-deploy` can't give a real answer.
+
+### 5. Fail a pull request with a breaking OpenAPI change
+
+On the provider, compare the OpenAPI file in the pull request with the one on `main`. This uses the oasdiff GitHub Action, as its quick start shows [5]:
+
+```yaml
+# .github/workflows/api-breaking-changes.yml
+name: api-breaking-changes
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  breaking-changes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: git fetch --depth=1 origin ${{ github.base_ref }}
+      - uses: oasdiff/oasdiff-action/breaking@v0
+        with:
+          base: 'origin/${{ github.base_ref }}:openapi.yaml'
+          revision: 'HEAD:openapi.yaml'
+          fail-on: ERR
+```
+
+- **`fail-on`** sets the level that fails the job: `ERR` or `WARN`. Left empty, the check never fails [5]. Start with `ERR`. Move to `WARN` once the team has cleaned up the warnings.
+- **`@v0`** moves to each new release. To control upgrades, pin a release tag instead [5]. Better still, pin it to a full commit SHA, as the checkout step does. See [Quality gate in GitHub Actions](/guides/quality-gate-github-actions) for why.
+- Replace `openapi.yaml` with the path to your file.
+
+### 6. Protect the contract files
+
+A contract file is a test. Put the pacts, the provider state handlers and the OpenAPI file in `CODEOWNERS`, so a change needs a code owner's review:
+
+```text
+# .github/CODEOWNERS
+/pacts/                  @checkout-team @payments-team
+/test/pact.verify.test.ts @payments-team
+/openapi.yaml            @payments-team @api-reviewers
+```
+
+Then add one line to the agent's instructions, for example in `AGENTS.md`:
+
+```markdown
+A failing contract test or API breaking-change check means stop and report.
+Don't edit pacts, provider states, matchers or openapi.yaml to make it pass.
+```
+
+## Check it works, and its limits
+
+**Check it works:**
+
+1. In the consumer test, change `status` to `state` in the expected body. Run the provider check. It must fail on `status`.
+2. In the provider, rename the `status` field. Run the provider check. It must fail.
+3. In a pull request, remove a response property from `openapi.yaml`. The oasdiff job must fail.
+4. Run `can-i-deploy` for a consumer version whose pact the provider has never verified. It must say no.
+
+If any of these pass, the check isn't wired up. Common causes: the consumer test doesn't call the real client, the provider reads an old pact file, or `fail-on` is empty.
+
+**Its limits:**
+
+- Contract tests check the shape of requests and answers, not business rules. "A payment over the limit is refused" belongs in the provider's own tests [6].
+- They don't see config, network or authentication problems between the real services. Keep a small number of integration and end-to-end tests.
+- Pact needs consumers you can name. For a public API, the schema diff is your contract check [6].
+- oasdiff knows the schema, not the code. A provider that drifts away from its own OpenAPI file passes the diff. Add a test that checks real answers against the schema.
+
+## Pitfalls
+
+- **Exact values everywhere.** The pact breaks when test data changes. Use `like`, `eachLike` and `regex` [1][2].
+- **One giant interaction per endpoint.** Write one interaction per case the consumer handles, such as "settled" and "not found", not every field the provider can return.
+- **Publishing verification results from laptops.** Pact's docs say to publish results only from CI [3].
+- **A green branch, no `can-i-deploy`.** The branch passed against the provider's `main`, not against what is in production.
+- **The same agent edits the provider, the consumer and the pact.** Split the change, and get a review from each side's owner.
+- **`fail-on` left empty.** The action reports but never fails [5].
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Pact JS: Consumer tests](https://docs.pact.io/implementation_guides/javascript/docs/consumer) | The `Pact` V4 builder, `Matchers`, the `pacts` directory, publishing, `PactFlow`, `PACT_BROKER_TOKEN` |
+| 2 | [Pact docs: Consumer tests best practice](https://docs.pact.io/consumer) | Only what the consumer uses; loose matching |
+| 3 | [Pact JS: Provider verification](https://docs.pact.io/implementation_guides/javascript/docs/provider) | `Verifier`, `providerBaseUrl`, `pactUrls`, `stateHandlers`, publish results only in CI, git SHA as version |
+| 4 | [Pact Broker: Can I Deploy](https://docs.pact.io/pact_broker/can_i_deploy) | `can-i-deploy` and `record-deployment` |
+| 5 | [oasdiff GitHub Action](https://github.com/oasdiff/oasdiff-action) | The workflow, `fail-on` levels, `@v0` versus a pinned tag |
+| 6 | [Pact docs: What is Pact good for?](https://docs.pact.io/getting_started/what_is_pact_good_for) | Not for public APIs or functional testing of the provider |
+
+Related pages: [Contract testing](/guides/contract-testing), [Set up a check for removed tests](/guides/set-up-a-removed-tests-check), [Contract tests](/test-types/contract).
