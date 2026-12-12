@@ -1,0 +1,177 @@
+---
+title: Unit tests in the AI era
+description: What a unit test is, what makes a good one, and the ways agent-written unit tests pass while proving nothing.
+section: ai-assisted
+order: 3
+gateJobs: []
+format: concept
+pair: review-agent-written-unit-tests
+tldr: Agents write unit tests quickly, and the tests usually pass. The risk is tests that copy the code, so a bug becomes the expected value. Take expected values from the requirement, mock only what you must, and let mutation testing check that the tests fail when the code is wrong.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [unit testing, test doubles, mutation testing, test oracle, code review]
+labs:
+  - lab: quality-golden-path
+    label: tests/transfer-limit.test.ts · expected values from the requirement's table
+    path: tests/transfer-limit.test.ts
+  - lab: quality-golden-path
+    label: .claude/skills/writing-tests/SKILL.md · tautological vs from the requirement
+    path: .claude/skills/writing-tests/SKILL.md
+  - lab: quality-golden-path
+    label: stryker.config.mjs · the mutation gate
+    path: stryker.config.mjs
+  - lab: playwright-ai-qa-workflow
+    label: vitest.config.ts · coverage as a check for gaps, not a target
+    path: vitest.config.ts
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+Ask a coding agent to "add tests" and you get many unit tests in seconds. They are green. Coverage goes up. It looks like the code is now safe.
+
+But a test that passes tells you little on its own. It only matters if it would **fail** when the code is wrong. An agent that reads the code and then writes the test often writes down what the code does, not what it should do. If the code has a bug, the test now expects the bug.
+
+Unit tests are the cheapest place to check business rules in full: every limit, every boundary, every error. So they are where a quiet weakness costs the most. For a short card on this test type, see [Unit tests](/test-types/unit).
+
+## How it works
+
+### What a unit is
+
+A **unit test** calls a small piece of code directly and checks the result. There is no fixed size for a unit. Martin Fowler notes that "the team decides what makes sense to be a unit" [1]. It may be one function, one class, or a few closely related classes.
+
+What people agree on is speed. Unit tests are "expected to be significantly faster than other kinds of tests" [1]. Fast tests run on every change, so a failure points at a small, recent edit.
+
+### Two schools: classical and mockist
+
+The code you test usually calls other code, its **collaborators**. There are two schools on what to do with them [2]:
+
+- **Classical** (also called Detroit style). Use real collaborators where you can. Use a stand-in only when the real one is awkward, such as a remote service. Fowler calls these **sociable** tests [1].
+- **Mockist** (also called London style). Replace every collaborator with interesting behaviour by a mock. Fowler calls these **solitary** tests [1].
+
+Fowler warns that mockist tests "are thus more coupled to the implementation of a method" [2]. Google's testing guidance leans classical too: "A real implementation should be preferred over a test double" [3].
+
+### Test doubles
+
+A **test double** is anything that stands in for a real collaborator in a test [3]. Fowler, using Gerard Meszaros's terms, names five kinds [2]:
+
+| Kind | What it does | Example |
+|---|---|---|
+| Dummy | Passed in to fill a parameter, never used | An empty logger the code never calls |
+| Stub | Gives fixed answers to calls | A clock that always says 9:00 |
+| Spy | A stub that also records how it was called | A mailer that stores the emails it was asked to send |
+| Mock | Set up with expected calls, and fails the test if they don't happen | "expect `save` called once with this order" |
+| Fake | A working, simpler implementation | An in-memory database |
+
+A stub or fake helps you check the **result** (state). A mock checks the **calls** (interactions). Google advises "Prefer State Testing Over Interaction Testing" because "Interaction tests tend to be more brittle than state tests" [3]. A **brittle** test fails when the code changes in a harmless way [4].
+
+Tools blur these names. In Vitest and Jest, one helper (`vi.fn()`, `jest.fn()`) can act as a stub, a spy or a mock. Microsoft's guide makes the same point: whether a double is a stub or a mock depends on whether the test asserts against it [5].
+
+### What makes a good unit test
+
+Microsoft's guide lists the properties most sources agree on [5]:
+
+- **Fast.** Milliseconds per test.
+- **Isolated.** No file system, database or network.
+- **Repeatable.** Same result every run. No real clock, random numbers or shared state.
+- **Self-checking.** The test decides pass or fail. Nobody reads output.
+
+Then a few habits on top:
+
+- **One behaviour per test.** Google: "write a test for each behavior" rather than one per method [4].
+- **A name that says the behaviour.** "A test's name should summarize the behavior it is testing" [4]. Then a failure tells you which rule broke.
+- **Arrange, act, assert.** Set up the inputs, call the code once, check the result. Microsoft calls this "a common approach for writing unit tests" [5]. "Given, when, then" is the same idea [4].
+- **No logic in the test.** Loops and `if`s in a test can hide bugs. Use a table of cases instead, one test per row [5].
+- **Test behaviour, not implementation.** Call the public interface and check what a user of the code would see. Then a refactor that keeps the behaviour keeps the tests green [4].
+
+### Pyramid or trophy?
+
+The **test pyramid** says most of your tests should be unit tests, with fewer integration tests and very few end-to-end tests. The **testing trophy** from Kent C. Dodds says the opposite for many web apps: "Write tests. Not too many. Mostly integration" [6].
+
+Fowler points out that the two sides often mean different things by "unit" [7]. A sociable unit test with real collaborators looks a lot like a small integration test. He suggests the ratio matters less than whether tests are fast and reliable, and "only fail for useful reasons" [7]. For QA, a practical reading is: put rules, limits and calculations in unit tests, because there they are fast and exact. Check that the parts work together with fewer, wider tests.
+
+## What changes with AI
+
+### Tests that mirror the code
+
+Every test needs an **oracle**: something that says what the right answer is. When an agent writes a test after reading the code, the easiest oracle is the code itself. It runs the function, sees the output, and writes that output into `expect`.
+
+Researchers have found this pattern. A 2024 study notes that LLM-based test generation "mainly capture the actual program behavior" [8], meaning what the code does, not what it should do. A test like that is **tautological**: it agrees with the code by construction. If the code is wrong, the test is wrong in the same way, and it passes.
+
+The fix is to take the expected value from somewhere the code can't influence: the requirement, its examples table, or a worked example a person checked. See [Tests from requirements](/guides/tests-from-requirements).
+
+### Over-mocking
+
+An agent asked to test a function in isolation often mocks everything it calls. Then it asserts that the mocks were called. The test now checks the code's wiring, not its result. It breaks on every refactor and still passes when the result is wrong. Google calls this out: "Overuse of stubbing leads to tests that are unclear and brittle" [3].
+
+A sign to look for: the test sets up a mock to return a value, then asserts the code returned that same value. Nothing real was checked.
+
+### Assertions that check nothing
+
+Some agent-written tests call the code and assert very little:
+
+- no `expect` at all, so the test only proves the code didn't throw;
+- `toBeDefined()`, `toBeTruthy()` or `not.toThrow()` where a real value was available;
+- an `expect` inside a callback or loop that never runs.
+
+These tests count towards coverage, because coverage only records which lines ran. They catch almost nothing.
+
+### Snapshot dumps
+
+A **snapshot** test saves the whole output to a file and fails when it changes. Agents like them because they need no thinking about expected values. But the first snapshot simply records what the code does now, bug included. Later, a failing snapshot gets updated with `-u` and nobody reads the diff. Vitest's own advice is that snapshots should be "reviewed as part of your code review process" [9]. Keep snapshots small, or use inline snapshots, so a reviewer can actually read them.
+
+### Coverage chasing
+
+Tell an agent "get coverage to 90%" and it will. **Code coverage** measures which lines or branches ran during the tests. It does not measure whether any test would notice a wrong answer. Microsoft: "A high code coverage percentage isn't an indicator of success" [5]. A 2023 study of LLM-generated JavaScript tests reported coverage numbers, a median of 70.2% statements [10], but coverage alone can't tell you how many bugs those tests would catch.
+
+### What helps: mutation testing
+
+**Mutation testing** answers the question coverage can't. A tool makes small changes to the code, called **mutants**, such as `<=` to `<` or `+` to `-`. Then it runs the tests. Stryker's docs: "If your tests fail then the mutant is killed" and "If your tests passed, the mutant survived" [11]. The **mutation score** is the share of mutants killed. A surviving mutant is a bug the tests would miss.
+
+Research uses mutation in the same way to improve LLM tests. MuTAP fed surviving mutants back into the prompt and reached a mutation score of 93.57% on its synthetic buggy code [12]. At Meta, the ACH system generated tests aimed at specific mutants, and engineers "accepted 73% of its tests" [13].
+
+Mutation testing has limits. It is slow on a large codebase, so most teams run it on changed files only [14]. And a test that kills every mutant can still encode the wrong rule, if its expected values came from the code. That is why the two practices go together: expected values from the requirement, and mutation testing to check the tests can fail. See [Mutation testing](/test-types/mutation).
+
+## Pitfalls
+
+- **Treating green as proof.** A new test that has never been red hasn't shown it can catch anything.
+- **Letting the agent "fix" a failing test.** If a test from the requirement fails, the code is probably wrong. Changing the expected value is a decision about the requirement. See [No tests removed or skipped](/guides/no-tests-removed).
+- **A coverage target as the goal.** It rewards tests that run code without checking it.
+- **Mocking what you own.** Mock slow or external things, such as the network, the clock or a payment provider. Use real code or a fake for the rest.
+- **Snapshot updates in the same commit as a code change, with no comment.** The reviewer can't tell an intended change from a bug.
+- **Only the happy path.** Agents tend to test the example in the prompt. Boundaries and errors are where rules break.
+
+## Remember
+
+- A unit test is only useful if it fails when the code is wrong.
+- Take expected values from the requirement, never from running the code.
+- Prefer real collaborators and fakes. Mock only what is slow, external or not deterministic.
+- Check results, not calls. Name each test after the behaviour it proves.
+- Coverage shows what ran. Mutation testing shows what the tests would catch.
+- To review an agent's tests step by step, use [Review agent-written unit tests](/guides/review-agent-written-unit-tests).
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Martin Fowler: UnitTest (bliki)](https://martinfowler.com/bliki/UnitTest.html) | A unit is what the team decides; unit tests are much faster; sociable and solitary |
+| 2 | [Martin Fowler: Mocks Aren't Stubs](https://martinfowler.com/articles/mocksArentStubs.html) | Dummy, fake, stub, spy, mock; classical and mockist; mockist tests coupled to implementation |
+| 3 | [Software Engineering at Google, chapter 13: Test Doubles](https://abseil.io/resources/swe-book/html/ch13.html) | Test double definition; prefer real implementations; fakes; state over interaction; overuse of stubbing |
+| 4 | [Software Engineering at Google, chapter 12: Unit Testing](https://abseil.io/resources/swe-book/html/ch12.html) | Brittle tests; a test per behaviour; names; given, when, then |
+| 5 | [Microsoft Learn: Best practices for writing unit tests](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices) | Fast, isolated, repeatable, self-checking; arrange, act, assert; no logic in tests; coverage isn't success; stub and mock names |
+| 6 | [Kent C. Dodds: The Testing Trophy and Testing Classifications](https://kentcdodds.com/blog/the-testing-trophy-and-testing-classifications) | The trophy; "mostly integration" |
+| 7 | [Martin Fowler: On the Diverse And Fantastical Shapes of Testing (2021)](https://martinfowler.com/articles/2021-test-shapes.html) | Pyramid vs honeycomb and trophy; "unit" means different things; fail only for useful reasons |
+| 8 | [Konstantinou, Degiovanni and Papadakis: Can we find bugs using LLM-generated oracles? (arXiv:2410.21136)](https://arxiv.org/abs/2410.21136) | LLM test generation mainly captures actual behaviour |
+| 9 | [Vitest docs: Snapshot](https://vitest.dev/guide/snapshot) | Review snapshots in code review; `-u`; inline snapshots |
+| 10 | [Schäfer, Nadi, Eghbali and Tip: An Empirical Evaluation of Using Large Language Models for Automated Unit Test Generation (arXiv:2302.06527)](https://arxiv.org/abs/2302.06527) | Median 70.2% statement coverage for LLM-generated tests |
+| 11 | [Stryker docs: Introduction](https://stryker-mutator.io/docs/) | Mutants, killed, survived |
+| 12 | [Dakhel et al.: Effective Test Generation Using Pre-trained LLMs and Mutation Testing (arXiv:2308.16557)](https://arxiv.org/abs/2308.16557) | Surviving mutants in the prompt; 93.57% mutation score |
+| 13 | [Foster et al.: Mutation-Guided LLM-based Test Generation at Meta (arXiv:2501.12862)](https://arxiv.org/abs/2501.12862) | ACH; engineers accepted 73% of its tests |
+| 14 | [StrykerJS docs: Incremental mode](https://stryker-mutator.io/docs/stryker-js/incremental/) | Mutation testing only the changed code; `--mutate` |
+
+Related pages: [Unit tests (test type)](/test-types/unit), [Mutation testing (test type)](/test-types/mutation), [Tests from requirements](/guides/tests-from-requirements), [No tests removed or skipped](/guides/no-tests-removed).
+
+<LabLinks labs={frontmatter.labs} />
