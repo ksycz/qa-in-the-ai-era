@@ -1,13 +1,25 @@
 ---
+// The guides (or test types) in this page's section.
+// Wide screens: an open list in the side panel. Phones: one folded line above the title,
+// so a long section never pushes the title and "On this page" off the first screen.
 interface Props { label: string; items: { title: string; href: string }[]; current: string; }
 const { label, items, current } = Astro.props;
+const links = items.map((i) => ({ ...i, here: i.href === current }));
 ---
-<nav class="section-nav" aria-label="Section">
+<nav class="section-nav wide" aria-label="Section">
   <p class="head">{label}</p>
   <ul>
-    {items.map((i) => <li><a href={i.href} aria-current={i.href === current ? 'page' : undefined}>{i.title}</a></li>)}
+    {links.map((i) => <li><a href={i.href} aria-current={i.here ? 'page' : undefined}>{i.title}</a></li>)}
   </ul>
 </nav>
+<details class="section-fold">
+  <summary>{label}</summary>
+  <nav class="section-nav" aria-label="Section">
+    <ul>
+      {links.map((i) => <li><a href={i.href} aria-current={i.here ? 'page' : undefined}>{i.title}</a></li>)}
+    </ul>
+  </nav>
+</details>
 <style>
   .section-nav { font-size: 0.85rem; }
   .head { font: 600 0.7rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
@@ -16,4 +28,11 @@ const { label, items, current } = Astro.props;
   a { color: var(--muted); text-decoration: none; }
   a:hover { color: var(--txt); }
   a[aria-current='page'] { color: var(--txt); border-left: 2px solid var(--pass); padding-left: 10px; margin-left: -12px; }
+  .section-fold { display: none; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .section-fold summary { cursor: pointer; padding: 10px 14px; font: 600 0.75rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .section-fold .section-nav { padding: 0 14px 12px 26px; }
+  @media (max-width: 860px) {
+    .wide { display: none; }
+    .section-fold { display: block; }
+  }
 </style>
