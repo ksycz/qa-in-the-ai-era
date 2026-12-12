@@ -6,7 +6,8 @@ test('the quality gates tab shows the gate, its check pages and the test types',
   await expect(page.locator('main h2')).toHaveText(['The gate in the golden path', 'Gate checks', 'Ready-made gates', 'Test types']);
 
   const stages = page.getByRole('list', { name: 'Quality gate stages' }).getByRole('listitem');
-  await expect(stages).toHaveCount(6);
+  await expect(stages).toHaveCount(7);
+  await expect(stages.filter({ hasText: 'Stage 0 · New packages' }).getByRole('link', { name: 'New packages' }).first()).toHaveAttribute('href', '/guides/new-packages');
   const evidence = stages.filter({ hasText: 'Stage 2 · Evidence' });
   await expect(evidence.getByRole('link', { name: 'Mutation testing' }).first()).toHaveAttribute('href', '/guides/mutation-testing');
   await expect(stages.filter({ hasText: 'Stage 1 · Fast' }).getByRole('link', { name: 'Fixture type' })).toHaveAttribute('href', '/test-types/fixture-type');

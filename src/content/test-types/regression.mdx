@@ -42,7 +42,7 @@ import LabSnippet from '../../components/code/LabSnippet.astro';
 
 The golden path runs the whole gate on every pull request and on every push to `main`. Nobody has to remember to run the regression suite:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="13-19" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="14-20" />
 
 A suite that shrinks catches less. This check fails a pull request that removes a test by name, drops an assertion, or skips, focuses or expects a test to fail, compared with `main`. A line in the description records why; the approval itself is a code owner's review:
 
