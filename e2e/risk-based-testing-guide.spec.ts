@@ -5,33 +5,14 @@ test.describe('Risk-based testing guide', () => {
     await page.goto('/guides/risk-based-testing');
   });
 
-  test('follows the guide skeleton', async ({ page }) => {
-    await expect(page.locator('article h2')).toContainText([
-      'Why it matters', 'How it works', 'What changes with AI', 'Code', 'Tiers in the gate', 'Pitfalls', 'In the cloud / at scale', 'Remember', 'Sources',
+  test('follows the concept skeleton', async ({ page }) => {
+    await expect(page.locator('article h2')).toHaveText([
+      'Why it matters', 'How it works', 'What changes with AI', 'Pitfalls', 'Remember', 'Sources', 'See it in the lab',
     ]);
   });
 
-  test('shows the risk check from the golden path at a pinned commit', async ({ page }) => {
-    const check = page.locator('.snippet', { hasText: 'const untested = risks.filter' });
-    await expect(check.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/risk-check\.mjs#L18-L33$/,
-    );
-  });
-
-  test('says no script reads the tier at the pinned commit', async ({ page }) => {
-    await expect(page.locator('article')).toContainText('marked "not read by any gate yet"');
-  });
-
-  test('the tier table shows the lab\'s Tier 1 bar and labels Tier 2 and 3 as an example', async ({ page }) => {
-    const table = page.locator('table', { has: page.locator('th', { hasText: 'Tier 1' }) }).filter({ hasText: 'Mutation score on changed code' });
-    const headers = table.locator('thead th');
-    await expect(headers.nth(2)).toContainText('Tier 2');
-    await expect(headers.nth(2)).toContainText('example to adapt');
-    await expect(headers.nth(3)).toContainText('Tier 3');
-    await expect(headers.nth(3)).toContainText('example to adapt');
-    await expect(headers.nth(1)).not.toContainText('example');
-    await expect(table.locator('tr', { hasText: 'Mutation score on changed code' })).toContainText('80%');
-    await expect(table.locator('tr', { hasText: 'Stage 0 · PR checks' })).toContainText('lab: built');
+  test('links to the how-to for the setup', async ({ page }) => {
+    await expect(page.locator('article a[href="/guides/set-up-risk-based-testing"]').first()).toBeVisible();
   });
 
   test('links the related guides', async ({ page }) => {
