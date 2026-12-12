@@ -1,9 +1,9 @@
 ---
 title: "Release and branching strategies, for testers"
-description: How Gitflow, GitHub flow, trunk-based work, version numbers and release types change when, where and what you test, and what the gate guards.
+description: Why Gitflow, GitHub flow, trunk-based work, version numbers and release types change when, where and what you test, and what the gate guards.
 section: foundations
 order: 4
-tldr: The branching model decides where tests run and how long untested code waits. The version scheme decides what a number promises. The release type decides how fast a bad change reaches users and how you take it back. Test the exact commit you will release, and check every version bump against the actual change.
+tldr: The branching model decides where tests run and how long untested code waits. The version scheme decides what a number promises. The release type decides how fast a bad change reaches users and how you take it back. With AI, many small pull requests favour trunk-based work, and an agent's version bump is a claim to check against the diff.
 author: Katarzyna Vaňous
 reviewed: 2026-12-11
 tags: [branching, trunk-based development, gitflow, semantic versioning, release strategy, feature flags, canary release]
@@ -21,8 +21,9 @@ labs:
     label: rulesets/main.json · gate required, PR up to date with main
     path: .github/rulesets/main.json
 status: draft
+format: concept
+pair: release-setups-in-practice
 ---
-import LabSnippet from '../../components/code/LabSnippet.astro';
 import LabLinks from '../../components/LabLinks.astro';
 
 ## Why it matters
@@ -97,7 +98,7 @@ Release branches are optional. A team that releases monthly may cut one a few da
 **What it means for testing.**
 
 - Every merge must be safe to release, so the merge gate carries most of the weight.
-- Unfinished work is in the code, behind flags. You test flag states, not only branches (see Pitfalls).
+- Unfinished work is in the code, behind flags. You test flag states, not only branches (see the pitfalls in [Release setups in practice](/guides/release-setups-in-practice)).
 - Fixes go to trunk with a test first. If there is a release branch, the same CI must guard it too.
 
 ### Versioning
@@ -179,90 +180,10 @@ For a tester, the commit type is a claim about the change. A `fix:` that changes
 These points are the author's reasoning unless a source is named. The same goes for the "What it means for testing" lists, the comparison table, Choosing one and Pitfalls: they apply the sources to testing, and name a source where one says it directly.
 
 - **Many small pull requests favour trunk-based work.** Agents open pull requests fast. Long-lived branches would multiply merge conflicts and regression windows. Short-lived branches and a strong merge gate scale better. See the guides on [pull request size](/guides/pull-request-size) and [setting up a quality gate in GitHub Actions](/guides/quality-gate-github-actions).
-- **Two green pull requests can still break `main` together.** GitHub's documentation says that when branches don't have to be up to date before merging, status checks "may fail after you merge your branch if there are incompatible changes with the base branch". A merge queue tests each pull request against the latest target branch plus the pull requests ahead of it. With many agent pull requests a day, that difference matters more. The golden path lab requires pull requests to be up to date with `main` (see Code).
+- **Two green pull requests can still break `main` together.** GitHub's documentation says that when branches don't have to be up to date before merging, status checks "may fail after you merge your branch if there are incompatible changes with the base branch". A merge queue tests each pull request against the latest target branch plus the pull requests ahead of it. With many agent pull requests a day, that difference matters more. The golden path lab requires pull requests to be up to date with `main` (see [Release setups in practice](/guides/release-setups-in-practice)).
 - **An agent's version bump is a claim, not a fact.** If an agent bumps the version, writes the changelog or picks the commit type, check it against the diff. A removed field labelled `fix:` is a breaking change labelled as a patch. The question to ask is SemVer's own: what is the public API, and did this change break it?
 - **Test the exact commit you release.** Agents push often, and runs get cancelled and replaced. Write down the SHA you tested, and check it is the SHA that goes out. What counts as tested is the subject of the [Definition of tested](/guides/definition-of-tested) guide.
 - **Flags multiply faster.** An agent asked to "hide it behind a flag" will add one. Fowler's site describes teams that treat flags as inventory with a carrying cost: a removal task when a flag is added, or an expiry date. Ask for that when the agent adds the flag.
-
-## Code
-
-Two of the owner's labs, plus this site, show three different release styles. Each snippet is pinned.
-
-### A versioned GitHub Action: releases by tag
-
-`ai-provenance-action` is a GitHub Action other repositories use. It follows SemVer and keeps a changelog. Version `v1.0.0` was published on 2026-11-09. Both `v1.0.0` and the moving major tag `v1` point to commit `ef4ec03`. The pinned lab commit, `47dbf86`, is later. Since `v1.0.0` it has pinned the workflows' third-party actions to full commit SHAs and changed the README. The release steps, the script and the changelog quoted below are the same as in `v1.0.0`.
-
-Pushing a tag such as `v1.2.3` starts the release. A tag with a pre-release part, such as `v1.3.0-rc.1`, becomes a pre-release and does not move `v1`:
-
-<LabSnippet lab="ai-provenance-action" path=".github/workflows/release.yml" lines="1-7" />
-
-Before anything is published, the workflow runs the tests on the tagged commit, checks that the committed build matches the source, and checks that the tag matches `package.json`:
-
-<LabSnippet lab="ai-provenance-action" path=".github/workflows/release.yml" lines="24-33" />
-
-<LabSnippet lab="ai-provenance-action" path="scripts/release.ts" lines="36-42" />
-
-The release notes are not generated from commits. They are the matching section of a hand-written changelog in the Keep a Changelog format:
-
-<LabSnippet lab="ai-provenance-action" path="CHANGELOG.md" lines="1-9" />
-
-Finally, a full release moves the major tag, so users of `@v1` get the update:
-
-<LabSnippet lab="ai-provenance-action" path=".github/workflows/release.yml" lines="50-56" />
-
-What this means for a user of the Action: the README shows the SHA-pinned form first, and offers `@v1` for convenience (README.md lines 50 to 55). Its trade-off is the one that matters for testers: a commit SHA "can never change", while `v1` moves to each new `v1.x` release, so you get fixes but also run code you have not reviewed. A SHA is the version you tested. Built at the pinned commit: the release workflow, the version check and the changelog. Not done yet: no release candidate tag has been published so far.
-
-### A trunk-based service: one gate on `main`
-
-`quality-golden-path` works trunk-based. `AGENTS.md` says to work on a branch, and that `main` accepts changes only through a pull request. The quality workflow runs on every pull request and again on every push to `main`, and a new push cancels the old run:
-
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="13-19" />
-
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="30-33" />
-
-Only one check is required on `main`, the final `gate` job, so a single name covers every stage that applies. The ruleset on `main` also requires a pull request to be up to date with `main` before it merges (strict status checks). The repo keeps a reviewable copy of it, and the live ruleset has the same setting:
-
-<LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="21-27" mark="4" />
-
-So the `gate` that lets a pull request merge ran on that change on top of the latest `main`, not on an older `main`. That closes the "two green pull requests break `main` together" gap, at a cost: every merge to `main` makes the other open pull requests rerun. After the merge, the push to `main` runs the gates again on the commit that is now `main`.
-
-Pull request titles must follow Conventional Commits. The check only keeps the history readable. No changelog or version is built from the titles:
-
-<LabSnippet lab="quality-golden-path" path="scripts/pr-title.mjs" lines="10-13" />
-
-There are no version releases in this lab; `package.json` stays at `0.1.0`. Its one tag, `v1.0-case-study`, marks the state of the repo at a presentation on 3 December 2026, not a release of the service. The service is identified by its commit. Built at the pinned commit: the gate and the protected `main`. Only described, not built: canary releases and production checks on a schedule (README.md line 128, ROADMAP.md line 70).
-
-<LabSnippet lab="quality-golden-path" path="README.md" lines="126-128" />
-
-### This site: every merge to `main` is deployed
-
-This site does continuous deployment. (One nuance: when two merges land close together, a newer CI run on `main` cancels the older one, so only the newer commit goes live.) The `deploy` workflow starts only when the `ci` workflow has finished on `main`:
-
-```yaml title=".github/workflows/deploy.yml (lines 3-8)"
-# Deploys only after the ci workflow has passed on main.
-on:
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
-    branches: [main]
-```
-
-It deploys only if CI succeeded on a push, and it checks out the exact commit CI tested (`head_sha`), not whatever `main` is by then:
-
-```yaml title=".github/workflows/deploy.yml (lines 17-19)"
-jobs:
-  deploy:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
-```
-
-```yaml title=".github/workflows/deploy.yml (lines 36-39)"
-      - if: steps.gate.outputs.ready == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-```
-
-It builds again from that commit, so what goes live is the same *commit* CI passed, not the same build artifact. For a static site built from a lockfile, that is a reasonable trade.
 
 ## Choosing one
 
@@ -276,14 +197,12 @@ You rarely choose alone, but you can ask the right questions:
 
 ## Pitfalls
 
-- **"Which build did you test?"** No one can answer. Record the SHA (and the image digest, if you ship containers) in the test report.
-- **Testing a tag that moves.** A `v1` tag or a `latest` image is not a version. Pin what you test.
-- **Untested flag combinations.** You can't test every combination. The trunk-based development site asks CI to guard the "reasonable expected permutations" of flags. Fowler's site suggests a practical set: the configuration you expect to go live, the fall-back with the new flags off, and, for many teams, all flags on. This only works if "off" always means the old behaviour.
 - **Flags that never leave.** Release toggles should generally go after a week or two. Old flags are untested code paths waiting to be switched on.
 - **Fixes on the release branch only.** Fix on trunk first, then cherry-pick. Otherwise the next release brings the bug back.
 - **A version that lies.** A breaking change shipped as a patch, a `0.x` dependency treated as stable, or a CalVer number read as "safe". Check the change, not the label.
 - **The release window as the test phase.** If all testing waits for the release branch or the train, every defect is found at the worst moment. Move checks to the pull request. See the [risk-based testing](/guides/risk-based-testing) guide for where to spend the effort.
-- **Rollback nobody has tried.** A rollback that fails on a new database schema is not a rollback.
+
+The pitfalls of setting a release up, such as testing a tag that moves or a rollback nobody has tried, are in [Release setups in practice](/guides/release-setups-in-practice).
 
 ## Quality does not end with the release
 
@@ -311,21 +230,20 @@ All fetched and checked on 2026-12-11.
 | 4 | GitHub Docs, [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow) | The GitHub flow steps; checks and branch protection before merge |
 | 5 | Paul Hammant, [Trunk Based Development](https://trunkbaseddevelopment.com/) | One trunk; direct commits or short-lived branches; optional release branches and fix forward |
 | 6 | [Trunk Based Development: Short-Lived Feature Branches](https://trunkbaseddevelopment.com/short-lived-feature-branches/) | A branch lasts a couple of days, with one developer or a pair |
-| 7 | [Trunk Based Development: Feature Flags](https://trunkbaseddevelopment.com/feature-flags/) | CI should guard the reasonable expected flag permutations |
-| 8 | [Trunk Based Development: Branch by Abstraction](https://trunkbaseddevelopment.com/branch-by-abstraction/) | The steps, and no commit should jeopardize going live |
-| 9 | [Trunk Based Development: Branch for Release](https://trunkbaseddevelopment.com/branch-for-release/) | Just-in-time release branches; fix on trunk, then cherry-pick; roll forward |
-| 10 | Martin Fowler, [Patterns for Managing Source Code Branches](https://martinfowler.com/articles/branching-patterns.html) | Gitflow and GitHub flow compared; integration under a day; release trains; release-ready mainline; hotfix branch |
-| 11 | Pete Hodgson, [Feature Toggles (aka Feature Flags)](https://martinfowler.com/articles/feature-toggles.html), on martinfowler.com | Release toggles separate release from deployment; which flag configurations to test; flags as inventory |
-| 12 | Martin Fowler, [BlueGreenDeployment](https://martinfowler.com/bliki/BlueGreenDeployment.html) | Two environments, switch the router, schema first |
-| 13 | Danilo Sato, [CanaryRelease](https://martinfowler.com/bliki/CanaryRelease.html), on martinfowler.com | Roll out to a small subset first; reroute to roll back; the drawbacks |
-| 14 | Martin Fowler, [ContinuousDelivery](https://martinfowler.com/bliki/ContinuousDelivery.html) | Continuous delivery versus continuous deployment |
-| 15 | DORA, [Trunk-based development](https://dora.dev/capabilities/trunk-based-development/) | Branches last hours; the three practices from 2016 and 2017 data |
-| 16 | [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) | Commit types mapped to SemVer; generated changelogs and version bumps |
-| 17 | [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) | Commit log diffs are noise; list deprecations, removals and breaking changes |
-| 18 | Docker Docs, [docker image pull](https://docs.docker.com/reference/cli/docker/image/pull/) | The image digest is the immutable identifier |
-| 19 | GitHub Docs, [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) | Pin actions to a full-length commit SHA; tags can be moved |
-| 20 | GitHub Docs, [Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) | A merge queue tests against the latest target branch and the pull requests ahead |
-| 21 | GitHub Docs, [Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Without the up-to-date rule, checks may fail after the merge |
+| 7 | [Trunk Based Development: Branch by Abstraction](https://trunkbaseddevelopment.com/branch-by-abstraction/) | The steps, and no commit should jeopardize going live |
+| 8 | [Trunk Based Development: Branch for Release](https://trunkbaseddevelopment.com/branch-for-release/) | Just-in-time release branches; fix on trunk, then cherry-pick; roll forward |
+| 9 | Martin Fowler, [Patterns for Managing Source Code Branches](https://martinfowler.com/articles/branching-patterns.html) | Gitflow and GitHub flow compared; integration under a day; release trains; release-ready mainline; hotfix branch |
+| 10 | Pete Hodgson, [Feature Toggles (aka Feature Flags)](https://martinfowler.com/articles/feature-toggles.html), on martinfowler.com | Release toggles separate release from deployment; which flag configurations to test; flags as inventory |
+| 11 | Martin Fowler, [BlueGreenDeployment](https://martinfowler.com/bliki/BlueGreenDeployment.html) | Two environments, switch the router, schema first |
+| 12 | Danilo Sato, [CanaryRelease](https://martinfowler.com/bliki/CanaryRelease.html), on martinfowler.com | Roll out to a small subset first; reroute to roll back; the drawbacks |
+| 13 | Martin Fowler, [ContinuousDelivery](https://martinfowler.com/bliki/ContinuousDelivery.html) | Continuous delivery versus continuous deployment |
+| 14 | DORA, [Trunk-based development](https://dora.dev/capabilities/trunk-based-development/) | Branches last hours; the three practices from 2016 and 2017 data |
+| 15 | [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) | Commit types mapped to SemVer; generated changelogs and version bumps |
+| 16 | [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) | Commit log diffs are noise; list deprecations, removals and breaking changes |
+| 17 | Docker Docs, [docker image pull](https://docs.docker.com/reference/cli/docker/image/pull/) | The image digest is the immutable identifier |
+| 18 | GitHub Docs, [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) | Pin actions to a full-length commit SHA; tags can be moved |
+| 19 | GitHub Docs, [Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) | A merge queue tests against the latest target branch and the pull requests ahead |
+| 20 | GitHub Docs, [Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Without the up-to-date rule, checks may fail after the merge |
 
 The lab examples are synthetic: [ai-provenance-action](https://github.com/ksycz/ai-provenance-action) and [quality-golden-path](https://github.com/ksycz/quality-golden-path).
 
