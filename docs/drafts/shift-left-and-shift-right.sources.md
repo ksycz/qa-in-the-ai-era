@@ -27,6 +27,7 @@ Every source was fetched on **2026-12-12**. Each claim below was checked against
 | https://martinfowler.com/articles/qa-in-production.html (Rouan Wilsenach, 2017) | Tests cover only what you know about; production surprises | "Tests can only help you with scenarios you already know about."; "many production defects are surprises" |
 | same | Relying only on production is an anti-pattern | "relying entirely on issues or testing in production for an understanding of the quality of your system is an Anti Pattern" |
 | https://martinfowler.com/bliki/SyntheticMonitoring.html (Falé and Gebhardt, 2017) | Synthetic monitoring runs a subset of the automated tests against production on a schedule, and alerts | "runs a subset of an application's automated tests against the live production system on a regular basis."; "The results are pushed into the monitoring service, which triggers alerts in case of failures." |
+| same | Clean up at the start of each run (the example journey) | "Go to the homepage, log in and remove all favourites, if any."
 | same | Mark synthetic traffic so analytics can exclude it | "In order to exclude test requests from analytics we add a parameter (such as excluderequests=true ) to the URL." |
 
 ## Shift-right: releases
