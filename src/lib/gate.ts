@@ -58,3 +58,8 @@ export function findStages(stages: GateStage[], jobs: string[], typeId: string):
   }
   return stages.filter((s) => jobs.includes(s.job));
 }
+
+/** Where a test type runs in the gate, and where it fits but the lab doesn't run it yet. Unknown names fail the build. */
+export function typeStages(stages: GateStage[], type: { gateJobs: string[]; gateFit: string[] }, typeId: string): { runs: GateStage[]; fits: GateStage[] } {
+  return { runs: findStages(stages, type.gateJobs, typeId), fits: findStages(stages, type.gateFit, `${typeId} (gateFit)`) };
+}

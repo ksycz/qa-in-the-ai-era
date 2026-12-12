@@ -4,6 +4,7 @@ description: Check the agreement between the service that calls an API and the s
 layer: service
 kind: functional
 gateJobs: []
+gateFit: [fast]
 what: A contract test checks the agreement between a consumer (the side that calls an API or reads a message) and a provider (the side that answers or publishes it), without running both together. Consumer-driven tools such as Pact record what the consumer really uses and replay it against the provider. Schema checks such as oasdiff compare an OpenAPI file with the one on main and fail on breaking changes.
 question: If this service changes, does every service that calls it still get what it needs?
 whenYes:

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { parseGateStages, pyramidPlacement, findStages, GateParseError } from './gate';
+import { parseGateStages, pyramidPlacement, findStages, typeStages, GateParseError } from './gate';
 
 // A copy of quality-golden-path's .github/workflows/quality.yml at the pinned lab commit.
 const workflow = readFileSync('src/lib/gate.fixture.yml', 'utf8');
@@ -64,5 +64,17 @@ describe('findStages', () => {
   it('returns none when the type names none', () => expect(findStages(stages, [], 'perf')).toEqual([]));
   it('fails the build when the type names a stage the workflow does not have', () => {
     expect(() => findStages(stages, ['fast', 'nightly'], 'perf')).toThrow(/perf.*"nightly".*cheap, packages, fast, evidence, smoke, e2e, gate/);
+  });
+});
+
+describe('typeStages', () => {
+  const stages = parseGateStages(workflow);
+  it('splits the stages a type runs in from the stages it fits in but the lab does not run it', () => {
+    const { runs, fits } = typeStages(stages, { gateJobs: [], gateFit: ['smoke'] }, 'integration');
+    expect(runs).toEqual([]);
+    expect(fits.map((s) => s.title)).toEqual(['Stage 2 · Smoke']);
+  });
+  it('fails the build when gateFit names a stage the workflow does not have', () => {
+    expect(() => typeStages(stages, { gateJobs: [], gateFit: ['nightly'] }, 'contract')).toThrow(/contract.*gateFit.*"nightly"/);
   });
 });

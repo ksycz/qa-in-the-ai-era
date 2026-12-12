@@ -1,0 +1,24 @@
+---
+title: Fixture fit
+description: A test type that fits a gate stage the lab doesn't run it in, used only by the end-to-end tests.
+layer: service
+kind: functional
+gateJobs: []
+gateFit: [smoke]
+what: A fixture test type with a stage it fits but doesn't run in.
+question: Does the page say where this type would run?
+whenYes: [Always in tests]
+whenNo: [Never in production]
+tools:
+  primary: { name: Vitest }
+ai:
+  - Agents can write fixtures too.
+  - Check them against the requirement.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+status: published
+---
+
+```ts
+expect(1 + 1).toBe(2);
+```

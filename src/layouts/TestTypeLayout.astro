@@ -27,7 +27,7 @@ const siblings = (await getTestTypes()).filter((t) => t.data.layer === d.layer);
       <Breadcrumb text={`test-types / ${d.kind} / ${d.layer}`} />
       <h1>{d.title}</h1>
       <ArticleToc items={toc} variant="top" />
-      <WhereItRuns typeId={entry.id} layer={d.layer} kind={d.kind} gateJobs={d.gateJobs} />
+      <WhereItRuns typeId={entry.id} layer={d.layer} kind={d.kind} gateJobs={d.gateJobs} gateFit={d.gateFit} />
       <h2 id="what">What it is</h2>
       <p>{d.what}</p>
       <h2 id="question">The question it answers</h2>

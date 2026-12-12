@@ -7,9 +7,11 @@ interface Props {
   current?: string[];
   /** Extra content per stage, e.g. links to the test types that run there. */
   extra?: Record<string, { title: string; href: string }[]>;
+  /** Test types that belong in a stage but the lab doesn't run there yet. */
+  fits?: Record<string, { title: string; href: string }[]>;
   label?: string;
 }
-const { stages, current, extra, label = 'Quality gate stages' } = Astro.props;
+const { stages, current, extra, fits, label = 'Quality gate stages' } = Astro.props;
 ---
 <ol class="stages" aria-label={label}>
   {stages.map((s) => (
@@ -18,6 +20,12 @@ const { stages, current, extra, label = 'Quality gate stages' } = Astro.props;
       {s.checks.length > 0 && <ul class="checks" aria-label="Checks">{s.checks.map((c) => <li>{c}</li>)}</ul>}
       {extra?.[s.job]?.length ? (
         <ul class="types" aria-label="Runs in this stage">{extra[s.job].map((t) => <li><a href={t.href}>{t.title}</a></li>)}</ul>
+      ) : null}
+      {fits?.[s.job]?.length ? (
+        <div class="fits">
+          <p class="fits-label" id={`fits-${s.job}`}>Fits here, not in the lab yet</p>
+          <ul aria-labelledby={`fits-${s.job}`}>{fits[s.job].map((t) => <li><a href={t.href}>{t.title}</a></li>)}</ul>
+        </div>
       ) : null}
     </li>
   ))}
@@ -30,6 +38,11 @@ const { stages, current, extra, label = 'Quality gate stages' } = Astro.props;
   .checks { color: var(--muted); }
   .checks li::marker, .types li::marker { color: var(--line); }
   .types { margin-top: 6px; }
+  .fits { margin-top: 6px; color: var(--muted); font-size: 0.76rem; }
+  .fits-label { margin: 0; font-style: italic; }
+  .fits ul { margin: 0; padding-left: 1.1em; line-height: 1.45; }
+  .fits a { color: var(--muted); }
+  .fits li::marker { color: var(--line); }
   .stages > li[aria-current='step'] { border-color: var(--pass); box-shadow: inset 0 0 0 1px var(--pass); }
   .stages > li[aria-current='step'] b { color: var(--pass); }
   .stages > li[data-final] { border-style: dashed; }

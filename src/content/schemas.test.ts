@@ -60,6 +60,8 @@ describe('testTypeSchema', () => {
     expect(testTypeSchema.safeParse({ ...tt, kind: 'manual' }).success).toBe(false);
     expect(testTypeSchema.safeParse({ ...tt, kind: 'non-functional' }).success).toBe(true);
     expect(testTypeSchema.parse({ ...tt, kind: 'functional' }).gateJobs).toEqual([]);
+    expect(testTypeSchema.parse({ ...tt, kind: 'functional' }).gateFit).toEqual([]);
+    expect(testTypeSchema.parse({ ...tt, kind: 'functional', gateFit: ['fast'] }).gateFit).toEqual(['fast']);
     expect(testTypeSchema.safeParse({ ...tt, kind: 'functional', layer: 'across', gateJobs: ['fast', 'e2e'] }).success).toBe(true);
   });
   it('needs 2 to 4 points on what changes with AI', () => {

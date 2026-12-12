@@ -38,3 +38,10 @@ test('a type that runs in several stages marks each of them', async ({ page }) =
   await expect(where).toContainText('reruns the tests on every layer');
   await expect(page.getByRole('navigation', { name: 'Section' })).not.toContainText('layers layer');
 });
+
+test('a type the lab does not run yet names the stage it fits in', async ({ page }) => {
+  await page.goto('/test-types/fixture-fit');
+  const where = page.getByRole('figure', { name: 'Where it runs' });
+  await expect(where).toContainText('Not in the golden path gate yet. It fits at the level of Stage 2 · Smoke.');
+  await expect(where.locator('[aria-current="step"]')).toHaveCount(0);
+});

@@ -4,6 +4,7 @@ description: Check that your code works across one real boundary, such as a real
 layer: service
 kind: functional
 gateJobs: []
+gateFit: [smoke]
 what: An integration test checks the interactions between components or systems, in ISTQB's words. Teams use the word for very different things, so name the boundary each test crosses. A narrow integration test runs your code against one real dependency, such as Postgres started in a container by Testcontainers, and fakes the services you don't own.
 question: Does my code really work with the database, queue or service it talks to?
 whenYes:
