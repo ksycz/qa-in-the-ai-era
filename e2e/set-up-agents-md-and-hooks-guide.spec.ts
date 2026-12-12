@@ -36,6 +36,7 @@ test.describe('set up AGENTS.md and hooks guide', () => {
 
   test('every source links out', async ({ page }) => {
     const sources = page.locator('h2:has-text("Sources") ~ table a');
-    await expect(sources.first()).toHaveAttribute('href', /^https:\/\//);
+    await expect(sources).toHaveCount(9);
+    await expect(sources.first()).toHaveAttribute('href', 'https://agents.md');
   });
 });

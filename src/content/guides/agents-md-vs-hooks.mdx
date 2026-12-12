@@ -80,7 +80,7 @@ Other tools now have the same idea:
 
 - **It runs with your rights.** Claude Code's docs: "Command hooks execute shell commands with your full user permissions." A hook is code from the repo running on your laptop. Review it like any other code.
 - **It sees only what its matcher covers.** A hook on `Bash` never sees the `Read`, `Edit` or `Write` tools.
-- **It reads text, so it stops honest mistakes, not a determined process.** A command hidden inside a script the agent writes and then runs looks harmless to a guard that reads the command line. CI and review stay the real safety net. *(This is the lab's own finding: see [the guard's tests](/guides/set-up-agents-md-and-hooks#6-testing-a-guard-both-sides-of-every-rule) in the how-to.)*
+- **It reads text, so it stops honest mistakes, not a determined process.** A command hidden inside a script the agent writes and then runs looks harmless to a guard that reads the command line. CI and review stay the real safety net. *(This is the lab's own finding: see [the guard's tests](/guides/set-up-agents-md-and-hooks#6-testing-a-guard-both-sides-of-every-rule-built) in the how-to.)*
 
 ### Permission rules: the hook you don't have to write
 
