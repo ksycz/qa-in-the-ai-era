@@ -68,10 +68,9 @@ A job that depends on another can read `needs.<job_id>.result`. The value is `su
 - The workflow decides pass or fail. Only the ruleset makes it block a merge.
 - Require one summary job, not every stage. Check its `needs` whenever you add a stage.
 - Skipped counts as passing. Make every skip a decision, not an accident.
-- Never put a path filter on a workflow that holds a required check.
 - Decide what runs from the changed files, never from the PR title.
 - A PR runs its own copy of the workflow. Protect the gate files with code owners.
-- PR text is untrusted input: through `env`, never into `run:`.
+- PR text is untrusted input: never into `run:`.
 
 ## Sources
 
