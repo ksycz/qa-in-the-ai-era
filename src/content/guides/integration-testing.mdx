@@ -88,7 +88,7 @@ Every test should start from a known state and leave nothing behind. Options, fr
 - Empty the tables before each test (`TRUNCATE`).
 - Run each test in a transaction and roll it back.
 
-Stop the container after the tests. Testcontainers also runs a helper called Ryuk that removes containers left behind if the process dies [9].
+Stop the container after the tests. Testcontainers also runs a helper called Ryuk that removes containers left behind if the process dies [6].
 
 ### Flakiness causes in integration tests
 
@@ -138,7 +138,6 @@ No lab has an integration test against a real database yet. The golden path serv
 | 3 | [ISTQB Glossary: system integration testing](https://glossary.istqb.org/en_US/term/system-integration-testing) | Definition |
 | 4 | [Martin Fowler: IntegrationTest (bliki)](https://martinfowler.com/bliki/IntegrationTest.html) | Narrow and broad; sociable; test doubles; contract tests; early in the pipeline |
 | 5 | [Testcontainers for Node: Usage](https://node.testcontainers.org/quickstart/usage/) | Start a real dependency from test code |
-| 6 | [Testcontainers for Node: Containers](https://node.testcontainers.org/features/containers/) | Random host ports |
+| 6 | [Testcontainers for Node: Containers](https://node.testcontainers.org/features/containers/) | Random host ports; Ryuk cleanup |
 | 7 | [GitHub Docs: Using Docker service containers](https://docs.github.com/en/actions/tutorials/use-containerized-services/use-docker-service-containers) | Containers need an Ubuntu runner |
 | 8 | [Testcontainers for Node: Global setup](https://node.testcontainers.org/quickstart/global-setup/) | One shared container runs tests sequentially |
-| 9 | [Testcontainers for Node: Configuration](https://node.testcontainers.org/configuration/) | Ryuk |

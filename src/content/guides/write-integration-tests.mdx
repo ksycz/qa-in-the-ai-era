@@ -1,0 +1,210 @@
+---
+title: Write integration tests
+description: Test a TypeScript repository against a real Postgres in Testcontainers with Vitest, keep each test isolated and cleaned up, give the suite a time budget, and run it in GitHub Actions.
+section: foundations
+order: 6.7
+format: how-to
+pair: integration-testing
+gateJobs: []
+tldr: Start a real Postgres with the Testcontainers PostgreSQL module in beforeAll, create the schema, empty the tables before each test, and stop the container in afterAll. Give the hooks and tests a time budget in the Vitest config. Run the suite on an Ubuntu runner in GitHub Actions. Then break the SQL on purpose and check the test fails.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [integration testing, Testcontainers, Vitest, Postgres, GitHub Actions]
+labs: []
+status: draft
+---
+
+## Before you start
+
+**Who it's for:** QA engineers and developers who want to check that their code really works with its database, not with a mock.
+
+**What you need:**
+
+- A TypeScript project with Vitest.
+- Docker (or another container runtime) on your machine. GitHub-hosted Ubuntu runners can run containers in CI [4].
+- A piece of code that talks to the database. Here it is a small repository that saves and reads transfers.
+
+**Why:** read [Integration testing](/guides/integration-testing) first. It explains what to run for real, what to fake, and how this test differs from [unit](/guides/unit-tests), [API](/guides/api-testing) and [contract](/guides/contract-testing) tests.
+
+None of the labs has an integration test against a real database yet, so this example is new code, built from the official Testcontainers docs.
+
+## Write the test
+
+### 1. Install the packages
+
+Install the Testcontainers PostgreSQL module and the `pg` client, as the module docs show [1]:
+
+```bash
+npm install @testcontainers/postgresql --save-dev
+npm install pg
+npm install @types/pg --save-dev
+```
+
+The Testcontainers docs recommend a ready-made module over a generic container when one exists [2].
+
+### 2. The code under test
+
+A repository is the code that reads and writes one kind of record. It takes a `pg` client, so the test can pass in one connected to the test database:
+
+```ts title="src/transfer-repository.ts"
+import type { Client } from 'pg';
+
+export interface Transfer { customer: string; amountCents: number }
+
+export function createTransferRepository(db: Client) {
+  return {
+    async save(t: Transfer): Promise<void> {
+      await db.query('INSERT INTO transfers (customer, amount_cents) VALUES ($1, $2)', [t.customer, t.amountCents]);
+    },
+    async sentToday(customer: string): Promise<number> {
+      const { rows } = await db.query(
+        'SELECT COALESCE(SUM(amount_cents), 0)::int AS total FROM transfers WHERE customer = $1',
+        [customer],
+      );
+      return rows[0].total;
+    },
+  };
+}
+```
+
+### 3. Start Postgres, create the schema, clean up
+
+One container per test file. Empty the table before each test, so no test depends on another. Stop everything at the end:
+
+```ts title="tests/transfer-repository.int.test.ts"
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { Client } from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createTransferRepository } from '../src/transfer-repository';
+
+describe('transfer repository against a real Postgres', () => {
+  let container: StartedPostgreSqlContainer;
+  let db: Client;
+
+  beforeAll(async () => {
+    // Pin the image version you run in production.
+    container = await new PostgreSqlContainer('postgres:17-alpine').start();
+    db = new Client({ connectionString: container.getConnectionUri() });
+    await db.connect();
+    // Use your real migrations here if you have them.
+    await db.query(`CREATE TABLE transfers (
+      id serial PRIMARY KEY,
+      customer text NOT NULL,
+      amount_cents integer NOT NULL CHECK (amount_cents > 0)
+    )`);
+  });
+
+  beforeEach(async () => {
+    await db.query('TRUNCATE transfers RESTART IDENTITY');
+  });
+
+  afterAll(async () => {
+    await db?.end();
+    await container?.stop();
+  });
+
+  it('adds up what one customer sent', async () => {
+    const repo = createTransferRepository(db);
+    await repo.save({ customer: 'ana', amountCents: 300_000 });
+    await repo.save({ customer: 'ana', amountCents: 200_000 });
+    await repo.save({ customer: 'ben', amountCents: 100 });
+
+    expect(await repo.sentToday('ana')).toBe(500_000);
+  });
+
+  it('is zero for a customer with no transfers', async () => {
+    expect(await createTransferRepository(db).sentToday('ana')).toBe(0);
+  });
+
+  it('refuses a transfer of zero, as the table says', async () => {
+    await expect(createTransferRepository(db).save({ customer: 'ana', amountCents: 0 })).rejects.toThrow();
+  });
+});
+```
+
+Notes:
+
+- `getConnectionUri()` gives the address, with the random host port Testcontainers chose [1][3]. Never hard-code port 5432.
+- The second test only passes because `beforeEach` empties the table. That is the isolation working.
+- The last test checks something only a real database can: the `CHECK` constraint.
+- If the process dies, Testcontainers' helper Ryuk removes the container [3].
+
+### 4. Give the suite a time budget
+
+Vitest's default test timeout in Node.js is 5 seconds, and the hook timeout is 10 seconds [5][6]. Starting a container, the first time, includes pulling the image. Keep integration tests in their own project or config with a clear budget, so a slow test fails instead of hanging:
+
+```ts title="vitest.integration.config.ts"
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    include: ['tests/**/*.int.test.ts'],
+    hookTimeout: 60_000, // container start, including the first image pull
+    testTimeout: 10_000, // one test against a running database
+  },
+});
+```
+
+Add a script: `"test:integration": "vitest run --config vitest.integration.config.ts"`. If a test needs more than its budget, find out why before you raise it.
+
+### 5. Run it in GitHub Actions
+
+GitHub-hosted jobs that use containers "must use an Ubuntu runner" [4]. Testcontainers starts the container itself, so you don't need a `services:` block:
+
+```yaml title=".github/workflows/integration.yml"
+name: integration
+on: [pull_request]
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:integration
+```
+
+`timeout-minutes` is a second budget for the whole job. Run this job after your unit tests, and make it a required check.
+
+## Check it works, and its limits
+
+**Break the SQL and watch it fail.**
+
+1. In `save`, change `amount_cents` to `amountCents`. Run `npm run test:integration`. The first test should fail with a Postgres error about the column. A test with a mocked client would still pass.
+2. Undo it. In `sentToday`, remove `WHERE customer = $1` (and the parameter). The first test should fail, because `ben`'s transfer is now counted.
+3. Remove the `TRUNCATE` line. Run the file twice in watch mode, or reorder the tests: the zero test should now fail. Put the line back.
+
+If a broken query still passes, the test is not reaching the real database.
+
+**Limits:**
+
+- This checks your code with Postgres. It does not check other services, the network in production, or a user journey.
+- It is only as real as the image and schema. Pin the Postgres version you run in production, and run your real migrations rather than a hand-written `CREATE TABLE`.
+- It is slower than a unit test. Keep the rules (limits, calculations) in unit tests and use this for the parts that touch the database.
+
+## Pitfalls
+
+- **An agent "fixes" the test by mocking `pg`.** The test goes green and checks nothing about SQL. Protect integration test files with a code owner, and tell agents not to mock the database here.
+- **Sleeps and retries.** Don't add `setTimeout` or a retry loop to wait for the database. Wait for a real condition, such as `start()` finishing, and fix shared state instead of retrying.
+- **One shared database for all test files with no cleanup.** Testcontainers warns a shared container limits you to sequential runs and you must manage its state [7].
+- **Changing the expected value to match the database.** If the total is wrong, check the requirement first.
+- **A fixed port.** Always read the mapped port or the connection URI [3].
+
+For flaky integration tests, see [flaky tests](/guides/flaky-tests).
+
+## Sources
+
+| # | Source | Used for |
+|---|---|---|
+| 1 | [Testcontainers for Node: PostgreSQL module](https://node.testcontainers.org/modules/postgresql/) | Install; connection URI |
+| 2 | [Testcontainers for Node: Usage](https://node.testcontainers.org/quickstart/usage/) | beforeAll and afterAll; prefer modules |
+| 3 | [Testcontainers for Node: Containers](https://node.testcontainers.org/features/containers/) | Random host ports; Ryuk cleanup |
+| 4 | [GitHub Docs: Using Docker service containers](https://docs.github.com/en/actions/tutorials/use-containerized-services/use-docker-service-containers) | Ubuntu runner for containers |
+| 5 | [Vitest: testTimeout](https://vitest.dev/config/testtimeout) | Default test timeout |
+| 6 | [Vitest: hookTimeout](https://vitest.dev/config/hooktimeout) | Default hook timeout |
+| 7 | [Testcontainers for Node: Global setup](https://node.testcontainers.org/quickstart/global-setup/) | Shared container trade-off |
