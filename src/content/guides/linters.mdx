@@ -19,6 +19,7 @@ labs:
     path: biome.json
 status: draft
 ---
+import LabSnippet from '../../components/code/LabSnippet.astro';
 import LabLinks from '../../components/LabLinks.astro';
 
 ## Why it matters
@@ -67,6 +68,16 @@ From the projects' own release notes and docs, fetched on 2026-12-12:
 - **Biome** lints and formats in one tool. v2.5 (June 2026) passed 500 lint rules and added cross-file linting. v2.6 (October 2026) added JavaScript plugins as a developer preview [10].
 - **Ruff** is the Python linter and formatter. Its docs say "Over 900 built-in rules" and 10 to 100 times faster than Flake8 and Black [11].
 - **Knip** finds unused files, exports and dependencies [2].
+
+### In the lab
+
+Two of the owner's labs use a linter as a gate for tests that look fine but check nothing. In `playwright-test-ai-inspector`, ESLint with `eslint-plugin-playwright` fails a test that has no assertion. Helpers whose names start with `expect`, and one shared journey helper, count as assertions:
+
+<LabSnippet lab="playwright-test-ai-inspector" path="eslint.config.mjs" lines="13-19" lang="js" />
+
+In `playwright-ai-qa-workflow`, Biome's Playwright rules are errors: no fixed waits, no `force` option, no waiting for `networkidle`, no `page.pause()`, and no skipped or focused tests:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="biome.json" lines="22-29" lang="json" />
 
 The speed numbers are the projects' own claims from their own benchmarks. Measure on your own code before you rely on them.
 

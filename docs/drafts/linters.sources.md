@@ -49,3 +49,14 @@ Every source was fetched on **2026-12-12**. Each claim was checked against the p
 ## Not used
 
 - https://owasp.org/www-community/Source_Code_Analysis_Tools redirected to community.owasp.org and was not read; the SAST row on the concept page is the author's summary instead.
+
+## Radar entries (data/radar.yaml)
+
+| URL | Claim in the entry | What the source says |
+|---|---|---|
+| https://oxc.rs/blog/2025-06-10-oxlint-stable.html | oxlint stable since 1.0, June 2025 | "The first stable version Oxlint has been released!" (URL dated 2025-06-10) |
+| https://github.com/astral-sh/ruff | Used in major open-source projects such as FastAPI and pandas; still 0.x | "Ruff is actively developed and used in major open-source projects like:" (list includes FastAPI, Pandas); install examples use 0.17.7 |
+| https://docs.pact.io/ | Pact is code-first, consumer-driven, for HTTP and messages | "Pact is a code-first consumer-driven contract testing tool"; "testing HTTP and message integrations using `contract tests`" |
+| https://github.com/oasdiff/oasdiff | oasdiff compares OpenAPI specs and reports breaking changes | "Command-line tool to compare and detect breaking changes in OpenAPI specs." |
+
+Rings are the author's judgement from these sources: Ruff adopt (wide use); oxlint, Biome and Knip trial (stable, with newer features still alpha or preview); Pact adopt (established); oasdiff trial.
