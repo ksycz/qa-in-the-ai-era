@@ -110,6 +110,7 @@ OWASP's NPM Security Cheat Sheet lists several of these (check it exists, check 
 - **The agent installs on the laptop first.** By the time a pull request exists, the install script has already run. Checks in CI protect CI and `main`, not the machine where the agent works.
 - **The reason line can be written by the agent.** A check that requires "named with a reason" proves only that a line exists. The agent can write that line too. A person still has to read it and decide.
 - **Agents can check names too.** The same study found that three of four models it tested could spot their own made-up names with more than 75% accuracy when asked. Asking the agent to verify a package before installing it helps, but it is not a gate.
+
 ## Remember
 
 - Models invent package names, and 43% of made-up names came back in every one of 10 re-runs. Repeated names can be registered in advance.
@@ -119,7 +120,6 @@ OWASP's NPM Security Cheat Sheet lists several of these (check it exists, check 
 - Turn install scripts off in CI and on the laptop. Newer package managers do it by default; check which version you actually run.
 - The agent installs first, on the laptop. A CI check alone comes too late for that machine.
 - Each layer misses something. Together they cover most of it.
-
 
 ## Sources
 

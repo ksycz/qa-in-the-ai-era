@@ -130,6 +130,7 @@ And Renovate waits 3 days before it proposes an npm update, with a test that kee
 <LabSnippet lab="playwright-test-ai-inspector" path="ai/dep-gate/renovate-config.test.mts" lines="23-31" lang="ts" />
 
 **Built at this commit:** all of the above. This lab has no "named with a reason" line; the golden path has no age or download floor. Each does half of the job. Note that this lab's `package.json` uses version ranges (`^`), so the lockfile is what pins its versions.
+
 ## Check it works, and its limits
 
 ### Layers: what each one stops and misses
@@ -148,6 +149,7 @@ And Renovate waits 3 days before it proposes an npm update, with a test that kee
 Both checks read only the dependency sections of `package.json`. They don't see transitive packages, `npx` calls, or anything installed without being saved.
 
 No layer is enough alone. The existence check is cheap and stops the most common case. The age and download floors cover most freshly registered names. A person's decision covers the rest.
+
 ## In the cloud / at scale
 
 - **A private registry or proxy.** Many companies route installs through their own package cache, which keeps a copy of everything used. OpenSSF's Secure Supply Chain Consumption Framework (S2C2F) lists such a cache as a level 1 practice and a deny list for known bad packages as level 3. It also notes that a central registry alone doesn't stop a developer who installs straight from the public one. If you mix private and public packages, use scopes so a private name can't be taken on the public registry (dependency confusion).
@@ -171,6 +173,7 @@ The idea is the same everywhere: check that the name exists, show its history to
 | Any | deps.dev covers npm, PyPI, Maven, Go, Cargo, NuGet and RubyGems | | Renovate `minimumReleaseAge` |
 
 pip's `--require-hashes` mode also pins every package to a known file, the Python version of a strict lockfile. With wheels only, there is no source package to build, so no build code runs during the install. That is a reading of what `--only-binary` does; pip's docs say "do not use source packages", not "no code runs".
+
 ## Sources
 
 All fetched and checked on 2026-12-11.
