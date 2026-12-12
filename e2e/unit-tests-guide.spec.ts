@@ -24,6 +24,10 @@ test.describe('unit tests guide', () => {
     await expect(page.locator('article')).toContainText(/tautological/);
   });
 
+  test('marks the pyramid or trophy stance as the author\'s reasoning', async ({ page }) => {
+    await expect(page.locator('article')).toContainText("fewer, wider tests. (Author's reasoning.)");
+  });
+
   test('links to the how-to and the unit test-type card', async ({ page }) => {
     await expect(page.locator('article a[href="/guides/review-agent-written-unit-tests"]').first()).toBeVisible();
     await expect(page.locator('article a[href="/test-types/unit"]').first()).toBeVisible();

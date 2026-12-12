@@ -17,9 +17,19 @@ labs:
   - lab: quality-golden-path
     label: stryker.config.mjs · the mutation gate
     path: stryker.config.mjs
+  - lab: quality-golden-path
+    label: PR 9 · an agent's single transfer maximum, closed without merging
+    pr: 9
+  - lab: quality-golden-path-pr9
+    label: src/single-transfer-limit.ts · less-than where the rule needs at most
+    path: src/single-transfer-limit.ts
+  - lab: quality-golden-path-pr9
+    label: tests/single-transfer-limit.test.ts · the agent's tests
+    path: tests/single-transfer-limit.test.ts
 status: draft
 ---
 import LabLinks from '../../components/LabLinks.astro';
+import LabSnippet from '../../components/code/LabSnippet.astro';
 
 ## Before you start
 
@@ -82,7 +92,7 @@ Also check that tests weren't removed, skipped or loosened. See [No tests remove
 Mutation testing does steps 1 and 4 for you, at scale. Run it on the files the pull request changed, not the whole codebase. With StrykerJS, `--mutate` limits the run to the files you name, and `--incremental` reuses earlier results so only changed code is tested again [1].
 
 ```sh
-npx stryker run --mutate "src/transfer-limit.ts"
+npx stryker run --mutate "src/single-transfer-limit.ts"
 ```
 
 Then read the report, especially every **surviving** mutant: a change to the code that no test noticed [2].
@@ -95,67 +105,30 @@ Then read the report, especially every **surviving** mutant: a change to the cod
 
 Write each finding against the requirement, not the code. "REQ-3 says one cent over is rejected. No test covers it" is easier to act on than "add more tests". If an agent will make the fixes, the same sentence is a good prompt.
 
-## Worked example
+## Worked example: a real agent-written change
 
-The requirement: *the daily transfer limit is €5,000.00. A transfer that brings the day's total to exactly €5,000.00 is approved. One cent more is rejected.*
+This example is [pull request 9](https://github.com/ksycz/quality-golden-path/pull/9) in the quality-golden-path lab. It was closed without merging, and its branch is kept as a demo. A coding agent added a new rule, REQ-TL-6. The requirement says a single transfer may be at most €2,000.00, and "Exactly 2,000.00 is allowed". Its examples table has two rows: 2,000.00 allowed, and 2,000.01 rejected.
 
-The agent's code has a bug. It uses `<` where the rule needs `<=`:
+The agent wrote the code first. It used `<` where "at most" needs `<=`:
 
-```ts
-export function canSend(sentTodayCents: number, amountCents: number): boolean {
-  return sentTodayCents + amountCents < 500_000;
-}
-```
+<LabSnippet lab="quality-golden-path-pr9" path="src/single-transfer-limit.ts" lines="12-21" mark="2" />
 
-The agent's tests:
+Then it wrote these tests:
 
-```ts
-import { describe, expect, it } from 'vitest';
-import { canSend } from './transfer';
+<LabSnippet lab="quality-golden-path-pr9" path="tests/single-transfer-limit.test.ts" lines="5-13" />
 
-describe('canSend', () => {
-  it('works', () => {
-    expect(canSend(0, 100)).toBeDefined();
-  });
+Both tests pass, and every line of the new file runs. Now the checklist:
 
-  it('handles the limit', () => {
-    const sent = 499_999, amount = 1;
-    expect(canSend(sent, amount)).toBe(sent + amount < 500_000);
-  });
-
-  it('rejects large amounts', () => {
-    expect(canSend(0, 600_000)).toBe(false);
-  });
-});
-```
-
-All three pass. Coverage of `canSend` is 100%. Now the checklist:
-
-1. **Fails if wrong?** No. The bug is live and every test is green.
-2. **Expected value from the requirement?** The second test copies the code's formula, so it expects the bug. The requirement says this case is approved.
+1. **Fails if wrong?** No. With the bug in place, a transfer of exactly €2,000.00 is rejected, and both tests stay green.
+2. **Expected values from the requirement?** The `describe` names the requirement, but neither amount is from its examples table. €100 and €5,000 are far from the limit. The boundary rows, 2,000.00 and 2,000.01, are not tested.
 3. **Mocks?** None. Fine.
-4. **Specific assertions?** The first test checks `toBeDefined()`. A boolean is always defined.
-5. **Mutation run.** Changing `<` to `<=` gives a mutant. The second test now fails, because it expects the old formula. So it "kills" the mutant, but in the wrong direction: it defends the bug.
+4. **Specific assertions?** Each test checks only `allowed`. Nothing checks the `reason` or the `message` the customer sees.
+5. **Mutation run.** The pull request description shows the lab's mutation gate on the changed code: a score of 75.00% against a break threshold of 80%, so the gate fails. Three mutants survived:
+   - `<` to `<=` on line 13. This is the real bug: the tests can't tell the two versions apart.
+   - the `reason` string;
+   - the `message` string.
 
-The fixed tests take every value from the requirement:
-
-```ts
-describe('REQ: daily limit is €5,000.00, reaching it exactly is allowed', () => {
-  it.each`
-    sentToday  | amount   | allowed
-    ${0}       | ${500_000} | ${true}
-    ${0}       | ${500_001} | ${false}
-    ${499_999} | ${1}     | ${true}
-    ${499_999} | ${2}     | ${false}
-  `('sent $sentToday cents, sends $amount → allowed: $allowed', ({ sentToday, amount, allowed }) => {
-    expect(canSend(sentToday, amount)).toBe(allowed);
-  });
-});
-```
-
-Two rows fail against the buggy code, and each failing test name shows the row. After the fix to `<=`, all pass, and the `<` mutant is killed by a test that agrees with the requirement.
-
-This example is based on the [quality-golden-path](https://github.com/ksycz/quality-golden-path) lab, whose test-writing skill shows the same tautological pattern and asks the agent to break the code on purpose to see the test go red.
+So the tests weren't wrong. They were too far from the boundary to notice anything. Coverage was full and could not show that. The surviving mutant pointed at the exact line, and the requirement's examples table gave the missing test: 2,000.00 must be allowed. That test fails on `<`, which is the fix the pull request description describes.
 
 ## Check it works, and its limits
 

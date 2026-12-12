@@ -61,3 +61,8 @@ Every source was fetched on **2026-12-12**. Each claim below was checked against
 | quality-golden-path `.claude/skills/writing-tests/SKILL.md` | Tautological example (`limit - sent - amount`); step 6, break the code to see red |
 | quality-golden-path `stryker.config.mjs` | Mutation gate, threshold from `quality.yml` |
 | playwright-ai-qa-workflow `vitest.config.ts` (b2dfe22) | "Coverage is a check for gaps in the pricing rules, not a target to chase." |
+| playwright-ai-qa-workflow `README.md` (b2dfe22), line 127 and line 198 | CI reports coverage; mutation testing is a later idea | "CI: lint, build, unit tests with coverage"; "Mutation testing of `pricing.ts` with Stryker" … status "Idea". `vitest.config.ts` has no coverage threshold. |
+| quality-golden-path pull request 9 (closed, not merged), https://github.com/ksycz/quality-golden-path/pull/9 | REQ-TL-6 text and examples | "Exactly 2,000.00 is allowed; anything above is rejected with reason `SINGLE_TRANSFER_LIMIT`."; examples 2,000.00 allowed, 2,000.01 rejected |
+| same, description | Mutation gate result and the three survivors | "mutation on changed code: 75.00% (break at 80%) → FAIL"; "[Survived] EqualityOperator  \"<\" → \"<=\""; survivors for `reason` and `message` |
+| same | Tests can't tell the versions apart | "The tests can't tell the two versions apart because they never test the boundary the requirement names." |
+| quality-golden-path-pr9 `src/single-transfer-limit.ts` (0d6bbc3), line 13; `tests/single-transfer-limit.test.ts` lines 5-13 | The `<` and the agent's two tests (€100, €5,000; `allowed` only) | Read at the pinned commit |
