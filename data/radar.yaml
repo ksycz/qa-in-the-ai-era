@@ -114,7 +114,7 @@
   ring: trial
   area: ai-agents
   what: Copilot reviews a pull request, points out issues and suggests fixes you can apply.
-  why: A cheap extra reviewer on every pull request. By default its reviews don't count toward required approvals, so a person still approves.
+  why: An extra reviewer on every pull request. By default its reviews don't count toward required approvals, so a person still approves.
   pages: [guides/skills-and-tools-for-qa-with-ai]
 - id: superpowers
   name: Superpowers
