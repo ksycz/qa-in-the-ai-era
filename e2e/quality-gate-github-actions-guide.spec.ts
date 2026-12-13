@@ -32,10 +32,10 @@ test.describe('quality gate in GitHub Actions guide', () => {
   });
 
   test('the traps table lists every trap', async ({ page }) => {
-    const rows = page.locator('h2:has-text("Common traps") + table tbody tr');
+    const rows = page.locator('h2:has-text("Common traps") + .table-scroll table tbody tr');
     await expect(rows).toHaveCount(14);
     await expect(rows.first()).toContainText('paths-ignore');
-    await expect(page.locator('h2:has-text("Common traps") + table tr', { hasText: 'Script injection' }))
+    await expect(page.locator('h2:has-text("Common traps") + .table-scroll table tr', { hasText: 'Script injection' }))
       .toContainText('${{ github.event.pull_request.title }}');
   });
 
@@ -44,7 +44,7 @@ test.describe('quality gate in GitHub Actions guide', () => {
   });
 
   test('every source links out', async ({ page }) => {
-    const sources = page.locator('h2:has-text("Sources") ~ table a');
+    const sources = page.locator('h2:has-text("Sources") ~ .table-scroll table a');
     await expect(sources).toHaveCount(16);
     await expect(sources.first()).toHaveAttribute('href', 'https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax');
   });

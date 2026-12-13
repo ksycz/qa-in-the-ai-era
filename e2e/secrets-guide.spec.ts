@@ -20,12 +20,12 @@ test.describe('Secrets and customer data guide', () => {
   });
 
   test('keeps secrets and customer data apart: only a secret can be rotated', async ({ page }) => {
-    const table = page.locator('h3:has-text("Two kinds of data") ~ table').first();
+    const table = page.locator('h3:has-text("Two kinds of data") ~ .table-scroll table').first();
     await expect(table.locator('tr', { hasText: 'Can you undo it?' })).toContainText('you cannot rotate a customer');
   });
 
   test('every source links out', async ({ page }) => {
-    const sources = page.locator('h2:has-text("Sources") ~ table a');
+    const sources = page.locator('h2:has-text("Sources") ~ .table-scroll table a');
     await expect(sources).toHaveCount(15);
     await expect(sources.first()).toHaveAttribute('href', /cheatsheetseries\.owasp\.org/);
   });

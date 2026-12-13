@@ -24,14 +24,14 @@ test.describe('set up a new packages check guide', () => {
   });
 
   test('the layers table says what is built and what is only planned', async ({ page }) => {
-    const table = page.locator('h3:has-text("Layers") ~ table').first();
+    const table = page.locator('h3:has-text("Layers") ~ .table-scroll table').first();
     await expect(table.locator('tbody tr')).toHaveCount(8);
     await expect(table.locator('tr', { hasText: 'Ask a person before a new package' })).toContainText('Planned');
     await expect(table.locator('tr', { hasText: 'Age and download floors' })).toContainText('Built (inspector)');
   });
 
   test('every source links out', async ({ page }) => {
-    const sources = page.locator('h2:has-text("Sources") ~ table a');
+    const sources = page.locator('h2:has-text("Sources") ~ .table-scroll table a');
     await expect(sources).toHaveCount(20);
   });
 });
