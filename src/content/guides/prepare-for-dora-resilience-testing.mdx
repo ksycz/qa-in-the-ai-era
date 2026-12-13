@@ -45,6 +45,8 @@ Ask your compliance function three questions, and write down the answers:
 
 Don't guess any of these. The answers decide which systems need tests at least yearly (Article 24(6)).
 
+If you work at a supplier, these articles bind your customer, the financial entity, not you directly. The testing programme, the yearly tests, change management and TLPT are the financial entity's duties. What reaches a supplier comes through its contract. Article 30 lists what that contract must contain. For services that support critical or important functions, it must include requirements for the supplier "to implement and test business contingency plans", and a duty to take part in the customer's TLPT (Article 30(3)). Ask your customer which of these terms your contract has.
+
 ### 2. List the systems and their risks
 
 For each system in scope, write its main risks: what could go wrong, and how likely it is. DORA asks for a "risk-based approach" (Article 24(3)). A risk list you already keep can be the start.
@@ -65,7 +67,7 @@ Make a table, one row per test type from Article 25(1). For each row, write what
 |---|---|---|
 | Vulnerability assessments and scans | A secrets scan in Stage 0 | No dependency vulnerability scan in the gate |
 | Open source analyses | The new-packages check: a new package must exist on npm and be named in the PR | Licence and known-vulnerability checks are not there |
-| Source code reviews | The team ruleset asks for one approval and a code owner's review; CODEOWNERS covers tests and gate config | The live demo repo runs with 0 required approvals, because one account can't approve its own PR |
+| Source code reviews | The team ruleset asks for one approval and a code owner's review; CODEOWNERS covers tests and gate config | The live demo repo runs with 0 required approvals and no required code-owner review, because one account can't approve its own PR |
 | End-to-end testing | Stage 3: Playwright in Chromium, a customer's day for each Tier 1 risk | |
 | Performance testing | None found | Gap |
 | Scenario-based tests | None. The e2e tests follow one user's journey, not an outage or attack scenario | Gap |
@@ -77,7 +79,7 @@ The end-to-end stage, from the lab's workflow:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="284-287" />
 
-Unit, property-based and mutation tests are not on DORA's list by name. They still count towards the programme as evidence that the code does what the requirement says. Say so in your table rather than leaving them out.
+Unit, property-based and mutation tests are not on DORA's list by name. The list is open ("such as"), so you can offer them as evidence that the code does what the requirement says. Whether they count is for your compliance function to decide. List them in your table rather than leaving them out.
 
 ### 4. Check that changes are tested and approved on record
 
@@ -89,9 +91,9 @@ Article 9(4)(e) asks that every change is "recorded, tested, assessed, approved,
 4. the merge can't happen while the gate is red;
 5. something checks the change after release, such as smoke tests or monitoring (verified).
 
-In the lab, one `gate` job must pass before a PR can merge, and CODEOWNERS names who approves changes to the gate and the tests. The ruleset file in the repo is the team version: one approval, a code owner's review, and the gate as a required check. The live demo runs with no required approval, because it has a single account:
+In the lab, one `gate` job must pass before a PR can merge, and CODEOWNERS names who approves changes to the gate and the tests. The ruleset file in the repo is the team version: one approval, a code owner's review, and the gate as a required check. The live demo runs with no required approval and no required code-owner review, because it has a single account:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="329-335" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="327-334" />
 
 <LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-7" lang="txt" />
 
@@ -146,7 +148,7 @@ All fetched and checked on 2026-12-13.
 
 | # | Source | What it supports |
 |---|---|---|
-| 1 | [Regulation (EU) 2022/2554 on digital operational resilience for the financial sector (DORA), EUR-Lex](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) | Scope (Art. 2), change management (Art. 9(4)(e)), continuity and recovery tests (Art. 11(6)), testing programme (Art. 24), the list of tests (Art. 25), TLPT (Art. 26) |
+| 1 | [Regulation (EU) 2022/2554 on digital operational resilience for the financial sector (DORA), EUR-Lex](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) | Scope (Art. 2), change management (Art. 9(4)(e)), continuity and recovery tests (Art. 11(6)), testing programme (Art. 24), the list of tests (Art. 25), TLPT (Art. 26), the supplier contract (Art. 30) |
 
 Related pages: [DORA for testers](/guides/dora-for-testers), [Tests from requirements](/guides/tests-from-requirements), [Write end-to-end tests](/guides/write-end-to-end-tests).
 
