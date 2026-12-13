@@ -8,7 +8,7 @@ format: how-to
 pair: qa-in-fintech
 tldr: For each payment feature, test amounts at every limit in cents, send every write twice with the same idempotency key, check the ledger invariant as a property, model the payment states, fake the clock at the edges of the day, check the provider contract, and scan for real card numbers and IBANs.
 author: Katarzyna Vaňous
-reviewed: 2026-12-12
+reviewed: 2026-12-13
 tags: [fintech, payments, checklist, idempotency, test data]
 labs:
   - lab: quality-golden-path
@@ -69,7 +69,7 @@ The lab's REQ-TL-10 runs the same customer id cases on both endpoints:
 - A request that fails input checks doesn't keep its key.
 - A double click in the UI sends one request, or two with the same key.
 - Webhooks and queue messages delivered twice are processed once.
-- You know how long keys are kept, and what happens after. Stripe removes keys after at least 24 hours; Adyen keeps them 7 to 14 days.
+- You know how long keys are kept, and what happens after. In API v1, Stripe removes keys after at least 24 hours; Adyen keeps them 7 to 14 days.
 
 ### 4. Ledger invariant and reconciliation
 
@@ -79,7 +79,7 @@ The lab's REQ-TL-10 runs the same customer id cases on both endpoints:
 
 ### 5. Concurrency
 
-- Send two or more requests in parallel that together go over a limit. At most one may pass.
+- Send two or more requests in parallel that together go over a limit. The approved total must never be more than the limit. For example, with €100 left, send three requests of €40 at once: two may pass, and the third must be rejected.
 - Run it against the real database, not an in-memory fake, and check the invariant afterwards.
 
 ### 6. Payment states
@@ -111,7 +111,7 @@ The lab checks the states of an idempotency key with a model-based property:
 - No copies of production data.
 - A [payment data scan](/guides/set-up-a-payment-data-scan) runs in CI and fails on real-looking card numbers and IBANs.
 
-The lab's scan checks the Luhn checksum, so ordinary long numbers aren't flagged:
+The lab's scan checks the Luhn checksum, so most ordinary long numbers aren't flagged (about one in ten random digit strings still passes Luhn):
 
 <LabSnippet lab="quality-golden-path" path="scripts/payment-data.mjs" lines="5-16" />
 

@@ -129,7 +129,7 @@ When the stage gets slow, split it with `--shard=1/4` to `--shard=4/4` in a CI m
 ## Check it works, and its limits
 
 - **Break it on purpose.** Change the expected text in one test, or rename the button in the app. The stage goes red, and the trace shows the step that failed.
-- **Run it twice in parallel.** `npx playwright test --repeat-each=5 --workers=4`. If a test fails only sometimes, it shares data or waits badly. Fix it before you merge. *(Author's reasoning.)*
+- **Run each test several times in parallel.** `npx playwright test --repeat-each=5 --workers=4`. If a test fails only sometimes, it shares data or waits badly. Fix it before you merge. *(Author's reasoning.)*
 - **Check the order.** Stop the app's server in a branch. Smoke should fail, and the end-to-end stage should not start.
 - **Limits.** An end-to-end test proves one path works today. It does not prove the rules at every boundary, and it does not test a third-party service you replaced with a stub. Those need unit, API and [contract tests](/guides/contract-testing).
 
