@@ -27,21 +27,21 @@ test.describe('quality gate in GitHub Actions guide', () => {
     const gate = page.locator('.snippet', { hasText: 'name: "gate · can this PR merge?"' });
     await expect(gate).toContainText('if: always()');
     await expect(gate.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.github\/workflows\/quality\.yml#L327-L334$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.github\/workflows\/quality\.yml#L338-L345$/,
     );
   });
 
   test('names the pinned commit and quotes the gate job lines at that pin', async ({ page }) => {
     const pin = '81851dc4e61a95174f230d5517b90559c89323b1';
     await expect(page.locator('article')).toContainText(`pinned at commit ${pin.slice(0, 7)}`);
-    await expect(page.locator('article')).toContainText('(lines 338-351)');
-    await expect(page.locator('article')).toContainText('(lines 328-329)');
+    await expect(page.locator('article')).toContainText('(lines 351-364)');
+    await expect(page.locator('article')).toContainText('(lines 339-340)');
   });
 
   test('keeps mutation evidence pass or fail, apart from failure reports', async ({ page }) => {
     const evidence = page.locator('.snippet', { hasText: 'mutation-evidence-' });
     await expect(evidence).toContainText('retention-days: 90');
-    await expect(evidence.getByRole('link', { name: /View in repo/ })).toHaveAttribute('href', /quality\.yml#L245-L255$/);
+    await expect(evidence.getByRole('link', { name: /View in repo/ })).toHaveAttribute('href', /quality\.yml#L256-L266$/);
   });
 
   test('the traps table lists every trap', async ({ page }) => {
@@ -60,5 +60,12 @@ test.describe('quality gate in GitHub Actions guide', () => {
     const sources = page.locator('h2:has-text("Sources") ~ .table-scroll table a');
     await expect(sources).toHaveCount(16);
     await expect(sources.first()).toHaveAttribute('href', 'https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax');
+  });
+  test('every lab job has a timeout, and the waiver approver must be a code owner', async ({ page }) => {
+    const article = page.locator('article');
+    await expect(article).toContainText('every job in quality.yml sets timeout-minutes, from 2 minutes for gate to 15 for Evidence');
+    await expect(article).not.toContainText('Partly built in the lab');
+    await expect(article).toContainText('(lines 164-171)');
+    await expect(article).toContainText(/must be a code owner, listed in the base branch.s CODEOWNERS, and must have approved the PR/);
   });
 });

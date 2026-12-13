@@ -21,7 +21,7 @@ test.describe('prepare for DORA resilience testing guide', () => {
     const gate = page.locator('.snippet', { hasText: 'name: "gate · can this PR merge?"' });
     await expect(gate).toContainText('gate:');
     await expect(gate.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.github\/workflows\/quality\.yml#L327-L334$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.github\/workflows\/quality\.yml#L338-L345$/,
     );
   });
 

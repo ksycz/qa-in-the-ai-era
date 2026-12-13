@@ -49,4 +49,8 @@ test.describe('read and write a GitHub Actions workflow guide (draft)', () => {
       expect(href).toMatch(/^https:\/\/docs\.github\.com\/en\//);
     }
   });
+
+  test('explains the job timeout the lab snippet now shows', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('timeout-minutes: 5 makes GitHub cancel the job after 5 minutes; the default is 360');
+  });
 });

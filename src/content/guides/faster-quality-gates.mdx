@@ -69,11 +69,11 @@ Independent jobs already run side by side. A matrix runs one job many times with
 
 **The trap: required checks and path filters.** If a workflow is skipped by a path filter, GitHub says its checks "will remain in a 'Pending' state", and a pull request that requires them is blocked. The fix is one required job that always runs and reads the results of the others. In the golden path that is the `gate` job: it runs with `if: always()`, counts a skipped job as passed and a failed or cancelled one as failed.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="327-333" lang="yaml" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="338-344" lang="yaml" />
 
 ### Set time limits
 
-A hung job can run for hours. `timeout-minutes` is "the maximum number of minutes to let a job run before GitHub automatically cancels it", and the default is 360. Set it per job, a few times the normal duration. Inside the job, Playwright's `--global-timeout` caps the whole test run.
+A hung job can run for hours. `timeout-minutes` is "the maximum number of minutes to let a job run before GitHub automatically cancels it", and the default is 360. Set it per job, a few times the normal duration. The golden path sets one on every job, from 2 to 15 minutes, with the measured time in a comment next to it. Inside the job, Playwright's `--global-timeout` caps the whole test run.
 
 ## What changes with AI
 

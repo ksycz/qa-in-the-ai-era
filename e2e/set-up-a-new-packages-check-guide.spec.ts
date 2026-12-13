@@ -34,4 +34,14 @@ test.describe('set up a new packages check guide', () => {
     const sources = page.locator('h2:has-text("Sources") ~ .table-scroll table a');
     await expect(sources).toHaveCount(21);
   });
+
+  test('shows the golden path Renovate config: a 3-day wait and no automerge', async ({ page }) => {
+    const golden = (lines: string) => page.locator(`a.view[href^="https://github.com/ksycz/quality-golden-path/blob/"][href$="/renovate.json#L${lines}"]`);
+    await expect(golden('10-L16')).toHaveCount(1);
+    await expect(page.locator('.snippet', { has: golden('10-L16') })).toContainText('"minimumReleaseAge": "3 days"');
+    await expect(page.locator('.snippet', { has: golden('34-L40') })).toContainText('"automerge": false');
+    const table = page.locator('h3:has-text("Layers") ~ .table-scroll table').first();
+    await expect(table.locator('tr', { hasText: 'Waiting period for new versions' })).toContainText('Built (both labs, 3 days)');
+    await expect(page.locator('article')).not.toContainText('Renovate is on the lab');
+  });
 });

@@ -33,4 +33,7 @@ test.describe('set up linters for agent code guide', () => {
       'href', /^https:\/\/github\.com\/ksycz\/playwright-test-ai-inspector\/blob\/[0-9a-f]{40}\/\.github\/workflows\/suppressions\.yml#L51-L63$/,
     );
   });
+  test('the suppression waiver needs a code owner from the base branch CODEOWNERS', async ({ page }) => {
+    await expect(page.locator('article')).toContainText(/<name> must be a code owner, a user listed in the base branch.s \.github\/CODEOWNERS/);
+  });
 });

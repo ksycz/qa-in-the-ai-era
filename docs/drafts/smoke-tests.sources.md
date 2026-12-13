@@ -33,9 +33,11 @@ Every source was fetched on **2026-12-12**. Each claim below was checked against
 
 Marked on the page: sanity used loosely; why a post-deploy run catches what CI can't; few, fast, stable, shallow; roll back or alert; tags versus a code-owned folder; agents growing or weakening the smoke list; `needs: [smoke]` ordering.
 
-## Lab (quality-golden-path at 36552189)
+## Lab (quality-golden-path at 36552189, re-checked at 73a2a9ac on 2026-12-13)
 
-- `.github/workflows/quality.yml` lines 257-282: the `smoke` job, Stage 2, `needs: [changes, packages, fast]`, `timeout-minutes: 5`, `npm run smoke`.
+`playwright.config.ts`, `smoke/` and `.github/CODEOWNERS` are the same at both commits. Only `quality.yml` moved.
+
+- `.github/workflows/quality.yml` lines 268-293 (at 73a2a9ac): the `smoke` job, Stage 2, `needs: [changes, packages, fast]`, `timeout-minutes: 5`, `npm run smoke`; its comment now says "10-23 s in CI".
 - `playwright.config.ts` lines 19-22: `smoke` project by `testDir: 'smoke'`, `testMatch: '*.smoke.ts'`.
 - `smoke/transfer-api.smoke.ts`: three API tests.
 - `.github/CODEOWNERS` line 9: `/smoke/` has a code owner.

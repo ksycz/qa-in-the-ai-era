@@ -111,15 +111,15 @@ Auditors rarely read everything. They pick a few changes and follow each one fro
 
 **The CI run.** The evidence job runs mutation testing on the changed code. Mutation testing makes small changes to the code and checks that a test fails for each one:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="222-226" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="231-235" />
 
 Pass or fail, the job keeps the score and the surviving mutants as an artifact for 90 days. The comment says that anything needed for longer, such as for an audit, must be exported first:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="245-255" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="256-266" />
 
 The `gate` job is the single required check. It passes only when every gate that applies passed:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="327-332" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="338-343" />
 
 **The approval.** `CODEOWNERS` asks for a code owner's review when tests change:
 
@@ -135,11 +135,11 @@ The live demo is run by one person, and GitHub doesn't let an author approve the
 
 <LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="30-31" />
 
-In CI, the check reads the `Test removed:` line, then asks GitHub whether the named login has an approving review on the pull request. If not, the check fails. The check for `Suppression added:` works the same way:
+In CI, the check reads the `Test removed:` line. The named login must be a code owner: a user listed in `.github/CODEOWNERS`, read from the base branch, so the pull request can't add a name to it. Then the check asks GitHub whether that login has an approving review on the pull request. If either answer is no, or the base branch has no `CODEOWNERS` file, the check fails. The check for `Suppression added:` works the same way:
 
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="321-326" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="322-328" lang="js" />
 
-So the text line is tied to a review that the platform records. Three limits. The workflow doesn't run when a review is submitted, so someone re-runs the check after the approval. On a laptop, the name isn't checked. And the check accepts an approving review from any login: making it a code owner's review is left to the ruleset.
+So the text line is tied to a review that the platform records. Three limits. The workflow doesn't run when a review is submitted, so someone re-runs the check after the approval. On a laptop, neither the code owners nor the reviews are checked. And only people listed by login count: a team entry such as `@org/team` never matches, because the job's token can't read a team's members.
 
 **AI provenance.** If the change was AI-assisted, `ai-provenance-action` can add a record. Its README says what it reads and keeps:
 

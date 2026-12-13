@@ -64,14 +64,15 @@ Every source was fetched on **2026-12-12**. Each claim below was checked against
 
 ## Lab (quality-golden-path at 81851dc, the pin in data/labs.yaml)
 
-Re-checked on 2026-12-13. The files below are identical at 81851dc and at cf64fa3 (PR 65, payment reference), so the line numbers hold at both.
+Re-checked on 2026-12-13. The files below are identical at 81851dc and at cf64fa3 (PR 65, payment reference), so the line numbers hold at both. At 73a2a9a (after lab PRs 66-68) every job in quality.yml gained `timeout-minutes` and the e2e timing comment changed; the quality.yml rows below give the lines and wording at 73a2a9a.
 
 | File | Claim in the draft | What it says |
 |---|---|---|
 | .github/workflows/quality.yml lines 33-41 | Concurrency group by ref on PRs, by run id on main, cancel in progress | "# Agents push often: on a PR, a new push cancels the PR's older run." / `group: quality-${{ github.ref == 'refs/heads/main' && github.run_id \|\| github.ref }}` / `cancel-in-progress: true` |
-| same, lines 199-200 | npm cache through setup-node | `with: { node-version-file: .nvmrc, cache: npm }` |
-| same, lines 294-298 | e2e timing and timeout; most time is the browser install; tests take 3-6 s | "18-29 s installing / Chromium and its system libraries, 3-6 s for the tests"; `timeout-minutes: 10` |
-| same, lines 327-333 | Single required `gate` job, `if: always()` | "Skipped jobs count as passed; failed or cancelled ones don't." |
+| same, lines 208-209 | npm cache through setup-node | `with: { node-version-file: .nvmrc, cache: npm }` |
+| same, lines 305-309 | e2e timing and timeout; most time is the browser install; tests take 2-6 s | "14-33 s installing / Chromium and its system libraries, 2-6 s for the tests"; `timeout-minutes: 10` |
+| same, `timeout-minutes` on lines 49, 68, 174, 204, 239, 279, 309 and 347 | Every job has a time limit, 2 to 15 minutes, with its measured time in a comment | `timeout-minutes: 5` (changes, PR checks, new packages, smoke), `10` (fast, end to end), `15` (evidence), `2` (gate); for example "3-13 s in CI (36 runs, 2026-12-12 to 13): a checkout and one script" |
+| same, lines 338-344 | Single required `gate` job, `if: always()` | "Skipped jobs count as passed; failed or cancelled ones don't." |
 | package.json | smoke `--global-timeout=60000` | `"smoke": "playwright test --project=smoke --global-timeout=60000"` |
 | scripts/changes.mjs line 4 | Classifies by files, not title | "It looks at the files, never at the PR title" |
 | scripts/mutation-changed.mjs lines 15-22 | Mutates only changed source files | `execFileSync('npx', ['stryker', 'run', '--mutate', changed.join(',')], ...)` |

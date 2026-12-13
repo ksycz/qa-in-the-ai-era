@@ -25,4 +25,7 @@ test.describe('faster quality gates guide', () => {
     await expect(page.locator('article a[href="/guides/speed-up-a-quality-gate"]').first()).toBeVisible();
     await expect(page.locator('article a[href="/guides/no-tests-removed"]').first()).toBeVisible();
   });
+  test('says the lab sets a timeout on every job', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('The golden path sets one on every job, from 2 to 15 minutes');
+  });
 });

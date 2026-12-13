@@ -91,7 +91,7 @@ A failed smoke test after a deploy means users may already see the break. Decide
 
 The golden path runs smoke tests as Stage 2 of its quality gate, after the fast checks. The end-to-end stage waits for it, so a service that doesn't start stops the run before the slow browser tests. The smoke tests are API calls only, so the job needs no browser download. The job has a 5-minute time limit, and the tests have a global timeout of their own. Playwright starts the real server and calls it:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="257-282" mark="12" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="268-293" mark="12" />
 
 The smoke tests are their own Playwright project, chosen by folder and file name:
 

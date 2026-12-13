@@ -106,7 +106,7 @@ echo "New suppressions in this PR: $added"
 [ "$added" -eq 0 ] || { echo "::error::New lint suppressions: remove them or change the rule"; exit 1; }
 ```
 
-When the count isn't zero, the job fails. A review doesn't turn it green: nothing in the script reads reviews, so it fails for as long as the suppression is in the diff. The team removes the suppression or changes the rule. For an approved exception, add a waiver line that CI checks against an approving review, as the [golden path's suppression guard](#suppression-guard-in-quality-golden-path) does. *(Author's design, following [No tests removed or skipped](/guides/no-tests-removed).)*
+When the count isn't zero, the job fails. A review doesn't turn it green: nothing in the script reads reviews, so it fails for as long as the suppression is in the diff. The team removes the suppression or changes the rule. For an approved exception, add a waiver line that CI checks against a code owner's approving review, as the [golden path's suppression guard](#suppression-guard-in-quality-golden-path) does. *(Author's design, following [No tests removed or skipped](/guides/no-tests-removed).)*
 
 ### 6. Add the other cheap checks
 
@@ -148,11 +148,11 @@ Biome already needs a reason on every `biome-ignore` comment. The lab's `.github
 
 The golden path does step 5 as a Stage 0 check, `npm run check:suppressions`. It reads the comments in the changed code files and fails on a new one that starts with a suppression directive:
 
-<LabSnippet lab="quality-golden-path" path="scripts/suppression-guard.mjs" lines="20-23" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/suppression-guard.mjs" lines="21-24" lang="js" />
 
-A pull request can still add one, if its description has the line `Suppression added: <what>: <why>, approved by <name>`. That line records why. In CI, `<name>` must be a GitHub login with an approving review on the PR. The approval is a code owner's review on GitHub, and the live demo's ruleset doesn't require that review yet. In CI the step runs the base branch's copy of the guard, so a pull request can't change the guard to pass itself:
+A pull request can still add one, if its description has the line `Suppression added: <what>: <why>, approved by <name>`. That line records why. In CI, `<name>` must be a code owner, a user listed in the base branch's `.github/CODEOWNERS`, with an approving review on the PR; on a laptop, neither is checked. The approval is a code owner's review on GitHub, and the live demo's ruleset doesn't require that review yet. In CI the step runs the base branch's copy of the guard, so a pull request can't change the guard to pass itself:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="132-152" mark="10,16" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="137-157" mark="10,16" />
 
 ## Check it works, and its limits
 

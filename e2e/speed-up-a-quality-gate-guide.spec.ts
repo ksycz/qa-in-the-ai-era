@@ -31,4 +31,7 @@ test.describe('speed up a quality gate guide', () => {
   test('links to its concept page', async ({ page }) => {
     await expect(page.locator('article a[href="/guides/faster-quality-gates"]').first()).toBeVisible();
   });
+  test('quotes the lab e2e test time at the current pin', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('the end-to-end tests themselves take 2-6 s');
+  });
 });

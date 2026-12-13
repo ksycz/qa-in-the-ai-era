@@ -18,4 +18,7 @@ test.describe('no tests removed or skipped guide', () => {
   test('links to the how-to for setting up the check', async ({ page }) => {
     await expect(page.locator('article a[href="/guides/set-up-a-removed-tests-check"]').first()).toBeVisible();
   });
+  test('says the lab counts only a code owner from the base branch, in CI', async ({ page }) => {
+    await expect(page.locator('article')).toContainText(/must be a code owner, a user listed in the base branch.s \.github\/CODEOWNERS, with an approving review/);
+  });
 });
