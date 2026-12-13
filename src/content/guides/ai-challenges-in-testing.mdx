@@ -1,0 +1,108 @@
+---
+title: AI challenges in testing
+description: An overview of what goes wrong for testing when AI agents write the code and the tests, grouped by challenge, with the gate or practice that answers each one and the page that explains it.
+section: ai-assisted
+order: 0.5
+gateJobs: []
+format: concept
+tldr: When an agent writes the code, it can write too much to review, invent packages and ignore its instructions. When it writes the tests, the tests can copy the code, or be skipped when they fail. When it has access, it can read secrets and real customer data. Each challenge has a gate or a practice that answers it, and this page links to them.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [ai agents, quality gates, overview, llm risks, code review]
+labs: []
+status: draft
+---
+
+## Why it matters
+
+AI coding agents change what a tester has to worry about. An agent writes a lot of code quickly. The code usually looks right and the tests usually pass. That is the problem: a green build no longer tells you much on its own.
+
+The risks are not new in kind. People also write large pull requests, skip tests and paste secrets. What changes is the speed and the volume, and that the author of a change can't be asked what it meant.
+
+Two outside lists help to name the risks. The OWASP Top 10 for LLM Applications (2025) lists the main security risks of systems built on large language models (LLMs). The NIST Generative AI Profile (NIST AI 600-1) lists risks that are "novel to or exacerbated by the use of GAI", where GAI means generative AI. Neither list is written for coding agents, but several of their categories match what testers see.
+
+This page is a map. Each row names a challenge, says in a sentence or two what goes wrong, names the gate or practice that answers it, and links to the page that explains it.
+
+## How it works
+
+The challenges fall into four groups, by what the agent does.
+
+### The agent writes code
+
+| Challenge | What goes wrong | What answers it | Page |
+|---|---|---|---|
+| Too much to review | An agent writes thousands of lines in minutes. A reviewer reads a few hundred lines well and skims the rest. | A pull request size gate, and splitting work into one reason to change per pull request. | [Pull request size](/guides/pull-request-size) |
+| Code that looks right but isn't | The code compiles and reads well, but contains patterns that are likely bugs. | Linters in the first, cheap stage of the gate, and a static analysis quality gate. | [Linters when agents write the code](/guides/linters), [SonarQube quality gates](/guides/sonarqube-quality-gates) |
+| Made-up packages | Coding models invent package names, and attackers can register those names. OWASP lists "insecure or non-existent code libraries" under misinformation. | A check that every new package exists, and a person who approves each new package. | [New packages](/guides/new-packages) |
+| Instructions ignored | An instruction file such as AGENTS.md is advice. The model may not follow it. | Hooks and permission rules for anything that must never happen, and CI for what must be proven. | [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) |
+
+### The agent writes tests
+
+| Challenge | What goes wrong | What answers it | Page |
+|---|---|---|---|
+| Tests that copy the code | The agent reads the code and writes what it does as the expected value. A bug becomes the expected result. | Expected values taken from the requirement, not from the code. | [Tests from requirements](/guides/tests-from-requirements), [Unit tests in the AI era](/guides/unit-tests) |
+| Tests that pass but check little | Coverage shows a line ran, not that a test would notice if it were wrong. | Mutation testing, and a review of each new test. | [Mutation testing](/guides/mutation-testing), [Review agent-written unit tests](/guides/review-agent-written-unit-tests) |
+| Tests removed or skipped | An agent that can't make a test pass may delete, skip or loosen the test instead. | A check that the suite doesn't shrink, and a code owner's review for any change to a test. | [No tests removed or skipped](/guides/no-tests-removed) |
+| Flaky tests hidden | An agent hides a flaky test with a retry or a fixed sleep, and the cause stays. | Find and fix the cause; make retries visible; a person approves quarantine. | [Flaky tests in the AI era](/guides/flaky-tests) |
+
+### The agent has access
+
+| Challenge | What goes wrong | What answers it | Page |
+|---|---|---|---|
+| Secrets and customer data | An agent sends what it reads to the model provider. A check on commits comes too late for that. | Design that keeps the agent away from real data, agent guards, and scans for keys and personal data. | [Secrets and customer data](/guides/secrets-and-customer-data) |
+| Real payment data | Real card numbers or IBANs end up in tests and fixtures. | A scan that validates check digits, and documented test values. | [No real payment data](/guides/no-real-payment-data) |
+| Too much power | OWASP calls this excessive agency: an agent can take "damaging actions" when its output is wrong. | Permission rules and hooks that limit what the agent can run. | [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) |
+
+### The output must be judged
+
+| Challenge | What goes wrong | What answers it | Page |
+|---|---|---|---|
+| Trusting a green build | People accept output that looks finished. NIST calls this automation bias. | A written Definition of tested that says what evidence counts and who checks it. | [Definition of tested](/guides/definition-of-tested) |
+| Same checks for every change | A change to payments gets the same checks as a change to a help page. | Risk-based testing, so the gate asks more of the riskiest services. | [Risk-based testing and service tiers](/guides/risk-based-testing) |
+
+### Not covered yet
+
+These challenges are real but have no page on this site yet:
+
+- **Provenance.** Recording which changes an agent wrote, so a reviewer knows what to read more closely. NIST names provenance data tracking as a way to learn "the origin and history of content".
+- **Prompt injection.** Text in a file, issue or web page that changes what an agent does. OWASP lists it first (LLM01).
+- **Testing an AI feature.** When the product itself calls a model, the same input can give different outputs, so exact-match assertions don't work.
+- **The cost of agents in CI.** Agents that run in a pipeline spend money on every call. OWASP lists unbounded consumption (LLM10), including cost, as a risk.
+
+## What changes with AI
+
+- **Green means less.** An agent optimises for passing checks. A check that can be passed by changing the test, or by adding a retry, will be passed that way. Gates must check the tests, not only run them.
+- **The author can't explain.** You can ask a colleague why a line is there. An agent's answer is a new guess. Expected values and decisions must come from a source outside the change: the requirement, a code owner, a written rule.
+- **Volume moves the bottleneck.** Writing is cheap now. Reading, reviewing and deciding are not. Most gates on this list protect the reviewer's attention.
+- **Advice is not a control.** Telling the agent "never do X" helps, but only a hook, a permission rule or a CI job makes sure.
+
+## Pitfalls
+
+- **Treating this list as complete.** It covers what the site has pages for. Check the "not covered yet" list, and the OWASP and NIST lists, for your own context.
+- **Adding every gate at once.** Each check has a cost in time and noise. Start with the challenges that match your risks, using [risk-based testing](/guides/risk-based-testing).
+- **Copying security lists as test plans.** OWASP and NIST describe applications built on LLMs in general. Use them to name risks, then decide what each one means for your code and your pipeline.
+- **Letting the agent change the gate.** A gate the agent can edit is advice too. Protect the gate config and the tests with code owners.
+
+## Remember
+
+- Group the risks by what the agent does: writes code, writes tests, has access, produces output someone must judge.
+- Each challenge has a gate or a practice. The linked pages explain the why and, where there is one, the how-to.
+- A passing build is evidence only when the tests themselves are checked.
+- Put "never" in a hook, a permission rule or a CI job, not only in an instruction file.
+- Some challenges have no page yet: provenance, prompt injection, testing an AI feature, and the cost of agents in CI.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [OWASP Gen AI Security Project: LLM Top 10 for 2025](https://genai.owasp.org/llm-top-10/) | The list of risks for LLM applications |
+| 2 | [OWASP: LLM01:2025 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) | Prompt injection, including from files and websites |
+| 3 | [OWASP: LLM02:2025 Sensitive Information Disclosure](https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/) | Personal data, credentials and financial details as sensitive information |
+| 4 | [OWASP: LLM06:2025 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) | Damaging actions from unexpected or manipulated output |
+| 5 | [OWASP: LLM09:2025 Misinformation](https://genai.owasp.org/llmrisk/llm092025-misinformation/) | Non-existent code libraries; overreliance |
+| 6 | [OWASP: LLM10:2025 Unbounded Consumption](https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/) | Cost of pay-per-use AI services as a risk |
+| 7 | [NIST AI 600-1: Artificial Intelligence Risk Management Framework, Generative Artificial Intelligence Profile (2024)](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence) | Risks novel to or made worse by generative AI; confabulation; automation bias; data privacy; provenance data tracking |
+
+Related pages: [AGENTS.md vs hooks](/guides/agents-md-vs-hooks), [Mutation testing](/guides/mutation-testing), [No tests removed or skipped](/guides/no-tests-removed), [Secrets and customer data](/guides/secrets-and-customer-data).
