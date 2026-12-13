@@ -22,6 +22,6 @@ test.describe('SLIs, SLOs and error budgets guide', () => {
   });
 
   test('a burn rate of 1,000 spends a 30-day budget in 43 minutes', async ({ page }) => {
-    await expect(page.locator('article table').filter({ hasText: 'Burn rate' })).toContainText('43 minutes');
+    await expect(page.locator('article table').filter({ hasText: 'Budget gone in' })).toContainText('43 minutes');
   });
 });
