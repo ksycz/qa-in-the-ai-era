@@ -36,4 +36,13 @@ test.describe('AI challenges in testing overview', () => {
     await expect(list).toContainText('Prompt injection');
     await expect(list.locator('a')).toHaveCount(0);
   });
+
+  test('cites the OWASP 2026 LLM and agentic lists, not the 2025 items', async ({ page }) => {
+    const sources = page.locator('article table').last();
+    await expect(sources.locator('a[href="https://genai.owasp.org/top-10-for-llm-applications-2026/"]')).toHaveCount(1);
+    await expect(sources.locator('a[href="https://genai.owasp.org/top-10-for-agentic-applications-2026/"]')).toHaveCount(1);
+    await expect(page.locator('article a[href*="genai.owasp.org/llmrisk/"]')).toHaveCount(0);
+    await expect(page.locator('article')).toContainText('(ASI09)');
+    await expect(page.locator('article')).not.toContainText(':2025');
+  });
 });
