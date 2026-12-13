@@ -6,7 +6,7 @@ order: 11
 gateJobs: []
 format: concept
 pair: prepare-for-dora-resilience-testing
-tldr: DORA is an EU regulation that has applied to banks, payment firms, insurers and many other financial firms since 17 January 2025. It asks for a risk-based testing programme, tests at least yearly on systems behind critical functions, controlled and tested changes, and, for the largest firms, threat-led penetration testing. Much of a tester's daily work already fits. Your compliance function decides what applies to your team.
+tldr: DORA is an EU regulation that has applied to banks, payment firms, insurers and many other financial firms since 17 January 2025. It asks for a risk-based testing programme, tests at least yearly on systems behind critical functions, controlled and tested changes, and, for the firms their supervisor picks, threat-led penetration testing. Much of a tester's daily work already fits. Your compliance function decides what applies to your team.
 author: Katarzyna Vaňous
 reviewed: 2026-12-12
 tags: [DORA, regulation, fintech, resilience testing, penetration testing, change management]
@@ -42,7 +42,9 @@ Article 2 lists the firms in scope [1]. Among them: credit institutions (banks),
 
 The list also includes **ICT third-party service providers**: firms that provide digital services to financial entities. ICT means information and communication technology. So a tester at a software or cloud supplier to a bank can be affected too, usually through the contract with that bank.
 
-Many duties are lighter for **microenterprises**, very small firms. The testing programme articles, for example, apply to financial entities "other than microenterprises" [1].
+Many duties are lighter for **microenterprises**, very small firms. Article 24's testing programme, for example, applies to financial entities "other than microenterprises" [1]. Microenterprises still run the Article 25 tests, but they combine "a risk-based approach with a strategic planning of ICT testing" (Article 25(3)) [1].
+
+Some small or exempted firms follow a **simplified ICT risk framework** instead of Articles 5 to 15. Article 16(1) lists them: for example, small and non-interconnected investment firms, and exempted payment and electronic money institutions [1]. They are also outside TLPT (Article 26(1)) [1]. Your compliance function confirms which regime your firm is in.
 
 ## How it works
 
@@ -82,7 +84,7 @@ Article 25(1) lists tests the programme should provide for, "such as" [1]:
 
 **TLPT** is a red team test: testers act like real attackers against the firm's **live production systems** [1]. The regulation defines it as a test that "mimics the tactics, techniques and procedures of real-life threat actors" (Article 3(17)) [1].
 
-Only some firms do it. The competent authorities (the national supervisors) pick them, based on their impact on the financial sector, financial stability and ICT risk profile (Article 26(8)) [1]. Those firms do TLPT "at least every 3 years" (Article 26(1)) [1]. Each test covers several or all critical or important functions, on live production systems (Article 26(2)) [1].
+Only some firms do it. The competent authorities (the national supervisors) pick them, based on their impact on the financial sector, financial stability and ICT risk profile (Article 26(8)) [1]. Those firms do TLPT "at least every 3 years", unless the supervisor sets a different frequency (Article 26(1)) [1]. Each test covers several or all critical or important functions, on live production systems (Article 26(2)) [1].
 
 A team that writes feature tests will rarely run TLPT itself. It may host one, fix what it finds, and retest.
 
@@ -92,7 +94,7 @@ Article 9(4)(e) asks for controlled ICT change management. Its goal is that "all
 
 ### Business continuity and recovery tests
 
-Article 11(6) asks firms to test their business continuity plans and their ICT response and recovery plans "at least yearly", and after substantive changes to systems behind critical or important functions [1]. This is disaster recovery testing: can the service be restored from backup, can it fail over, does the team know what to do?
+Article 11(6) asks firms to test their business continuity plans and their ICT response and recovery plans "at least yearly" for systems supporting all functions. They test them again after substantive changes to systems behind critical or important functions [1]. This is disaster recovery testing: can the service be restored from backup, can it fail over, does the team know what to do?
 
 ### Incident reporting
 
@@ -121,7 +123,7 @@ DORA doesn't mention AI coding agents. Its duties apply to a change whoever wrot
 - DORA is an EU regulation. It has applied to most financial firms, and reaches their ICT suppliers, since 17 January 2025.
 - It asks for a risk-based testing programme, with tests at least yearly on systems behind critical or important functions.
 - Article 25 names end-to-end, performance and scenario-based tests, among others, as examples.
-- TLPT is a red team test on live production, at least every 3 years, only for firms the supervisor picks.
+- TLPT is a red team test on live production, at least every 3 years unless the supervisor sets a different frequency, only for firms the supervisor picks.
 - Every change should be recorded, tested, assessed, approved, implemented and verified.
 - This page is not legal advice. Your compliance function confirms what applies.
 
