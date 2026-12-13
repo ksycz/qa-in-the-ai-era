@@ -18,6 +18,7 @@ Every source was fetched on **2026-12-13**. Each claim below was checked against
 | https://sre.google/sre-book/embracing-risk/ | Past a point, more reliability is worse | "past a certain point, however, increasing reliability is worse for a service (and its users) rather than better!" |
 | same | Each nine is an order of magnitude (how-to pitfalls) | "Each additional nine corresponds to an order of magnitude improvement toward 100% availability." |
 | same | Decisions not driven by politics, fear or hope | "Nor should such decisions be driven by politics, fear, or hope." |
+| same | Error budget as a control loop for release speed (AI point: the brake) | "Many products use this control loop to manage release velocity: as long as the system's SLOs are met, releases can continue."; "releases are temporarily halted while additional resources are invested in system testing" |
 | same | Error budget as an objective metric | "The error budget provides a clear, objective metric that determines how unreliable the service is allowed to be within a single quarter." |
 
 ## Google SRE workbook
@@ -57,6 +58,12 @@ Every source was fetched on **2026-12-13**. Each claim below was checked against
 |---|---|---|
 | https://cloud.google.com/blog/products/devops-sre/announcing-the-2024-dora-report | 7.2% estimated drop in delivery stability as AI adoption rose (2024) | "As AI adoption increased, it was accompanied by an estimated decrease in delivery throughput by 1.5%, and an estimated reduction in delivery stability by 7.2%." |
 
+| https://sre.google/workbook/canarying-releases/ | SLOs and error budgets measure the impact of releases (AI point: release gate signal) | "you can use the concept of SLOs and error budgets to measure the impact of releases on your reliability" |
+| same | Canary verdict feeds the release process | "An evaluation process to evaluate if the canaried change is \"good\" or \"bad.\""; "Integration of the canary evaluations into the release process." (curly quotes in the original) |
+| https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/reliability | Quality metrics for AI features (AI point: quality SLIs) | "The rate of irrelevant or harmful responses."; "The rate of successful task completion by the agent." |
+| same | Example SLO for harmful output | "Rate of harmful output must be below 0.1%." |
+| same | SLOs for AI and ML services from the users' perspective | "defining SLOs that quantify acceptable levels of reliability and performance for your AI and ML services from the users' perspective" |
+
 ## Computed, not quoted
 
 - 99.9% over 30 days as full-outage minutes: 30 × 24 × 60 × 0.001 = 43.2 minutes. 99.99%: 4.32 minutes. Four weeks (28 days) at 99.9%: 40.32 minutes.
@@ -64,8 +71,9 @@ Every source was fetched on **2026-12-13**. Each claim below was checked against
 
 ## Marked as the author's reasoning on the page
 
-- Agents make changes cheaper and faster, so the budget becomes the brake.
-- The remaining budget as a release gate signal.
-- Quality SLIs for AI features.
+- Agents make changes cheaper and faster, so the budget is the brake that is left (the control loop itself is sourced to the SRE book).
+- Applying the release gate signal to agent-written changes (the release-impact use of SLOs is sourced to the workbook's Canarying Releases chapter).
+- How to measure the AI quality SLI (sampled answers checked automatically or by a person). The metric itself is sourced to Google Cloud's AI and ML reliability guidance.
+- The budget-left thresholds in the how-to (marked on the page as an example, not a standard).
 - How testers use SLOs (test what the SLI measures, test the SLI, budget sets test depth).
 - "Valid events" as the name for the counted events (the workbook says "total number of events").

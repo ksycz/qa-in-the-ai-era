@@ -180,6 +180,8 @@ A checklist for the tester before a release *(author's suggestion, built on the 
 | Less than 20% | Only low-risk changes. Ask for extra review and exploratory testing on anything that touches the failing journey. |
 | Spent | Follow the policy: only P0 and security fixes. Test that each fix really moves the SLI. |
 
+The thresholds in this table are an example, not a standard. No SRE source sets them. Agree your own with the team, write them into the error budget policy, and adjust them after a few releases.
+
 Also watch how fast the budget goes. Burn rate is how fast the service spends the budget compared with the SLO [6]. At 1% errors on a 99.9% SLO, the budget lasts 3 days, not 30 [6]. A release that doubles the error rate is a reason to roll back even if budget is left.
 
 ### 10. Make the budget visible where releases happen

@@ -138,9 +138,9 @@ These uses are the author's reasoning, built on the sources above.
 
 - **Changes are the main cause of outages.** The example policy notes that changes are roughly "70% of our outages" at Google [5]. Coding agents make changes cheap and fast. More changes means more chances to burn the budget. *(Author's reasoning.)*
 - **Faster delivery has not meant more stable delivery.** The 2024 DevOps Research and Assessment report (Google's DORA research, not the EU regulation) estimated a 7.2% drop in delivery stability as AI adoption rose [7]. *(The report is from 2024. Later reports may differ.)*
-- **The budget becomes the brake.** When people wrote every change, the speed of writing code limited the speed of change. With agents, that limit is gone. The error budget is a limit that does not depend on how fast code is written. *(Author's reasoning.)*
-- **An SLO is a release gate signal.** A deploy pipeline can read the remaining budget and block feature releases when it is spent, as the example policy does by hand [5]. An agent can't argue with a number it doesn't control. *(Author's reasoning.)*
-- **AI features need quality SLIs.** A chat answer can return 200 OK in 300 ms and still be wrong. For an AI feature, add a correctness-style SLI: the share of sampled answers that pass an automated check or a human review. The SRE book's point that all systems "should care about correctness" [1] applies here. *(Author's reasoning. How to grade answers reliably is a separate topic.)*
+- **The budget becomes the brake.** The SRE book describes the error budget as a control loop for release speed: releases continue while the SLO is met, and are "temporarily halted" when the budget is spent [2]. That brake never depended on how fast people write code. When agents remove that limit, the budget is the brake that is left. *(The agent part is the author's reasoning.)*
+- **An SLO is a release gate signal.** The SRE workbook says to use SLOs and error budgets "to measure the impact of releases" [8]. Its canary process feeds a good or bad verdict into the release process [8]. A deploy pipeline can do the same with the remaining budget, and block feature releases when it is spent, as the example policy does by hand [5]. *(Applying this to agent-written changes is the author's reasoning.)*
+- **AI features need quality SLIs.** A chat answer can return 200 OK in 300 ms and still be wrong. Google Cloud's reliability guidance for AI and ML lists "the rate of irrelevant or harmful responses" as a reliability metric, and gives "Rate of harmful output must be below 0.1%" as an example SLO [9]. It also lists the rate of successful task completion by an agent [9]. Measure such an SLI as the share of sampled answers that pass an automated check or a human review. *(How to grade answers reliably is a separate topic.)*
 
 ## Pitfalls
 
@@ -170,11 +170,13 @@ All fetched and checked on 2026-12-13.
 | # | Source | What it supports |
 |---|---|---|
 | 1 | [Google SRE book, chapter 4: Service Level Objectives](https://sre.google/sre-book/service-level-objectives/) | Definitions of SLI, SLO and SLA; kinds of SLI; correctness; percentiles; the SLO vs SLA test; choosing targets |
-| 2 | [Google SRE book, chapter 3: Embracing Risk](https://sre.google/sre-book/embracing-risk/) | 100% is not the goal; decisions not driven by politics, fear or hope; the error budget as an objective metric |
+| 2 | [Google SRE book, chapter 3: Embracing Risk](https://sre.google/sre-book/embracing-risk/) | 100% is not the goal; decisions not driven by politics, fear or hope; the error budget as an objective metric; the control loop for release speed |
 | 3 | [Google SRE workbook, chapter 2: Implementing SLOs](https://sre.google/workbook/implementing-slos/) | Good events divided by total events; pipeline SLIs; rolling windows; four-week window; error budget is 100% minus the SLO; the 3,000,000 request example; error budget policy as a commitment |
 | 4 | [Google SRE workbook, Appendix A: Example SLO Document](https://sre.google/workbook/slo-document/) | 5xx as failures; 97% example and 30,000 errors; targets from four weeks of data |
 | 5 | [Google SRE workbook, Appendix B: Example Error Budget Policy](https://sre.google/workbook/error-budget-policy/) | The example policy; 1,000,000 requests and 1,000 errors; 70% of outages from changes; not a punishment; miscategorized errors |
 | 6 | [Google SRE workbook, chapter 5: Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/) | Burn rate definition; burn rate table; 2%, 5% and 10% alert starting points |
 | 7 | [Google Cloud blog: Announcing the 2024 DORA report](https://cloud.google.com/blog/products/devops-sre/announcing-the-2024-dora-report) | 7.2% estimated drop in delivery stability with AI adoption |
+| 8 | [Google SRE workbook, chapter 16: Canarying Releases](https://sre.google/workbook/canarying-releases/) | SLOs and error budgets measure the impact of releases; canary evaluations feed the release process |
+| 9 | [Google Cloud Architecture Framework: AI and ML perspective, Reliability](https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/reliability) | Irrelevant or harmful responses and agent task completion as reliability metrics; a harmful-output SLO example |
 
 Related pages: [Shift-left and shift-right](/guides/shift-left-and-shift-right), [Release and branching strategies](/guides/release-strategies), [Risk-based testing](/guides/risk-based-testing), [Smoke tests](/guides/smoke-tests).
