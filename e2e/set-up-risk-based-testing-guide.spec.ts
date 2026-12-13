@@ -23,6 +23,12 @@ test.describe('Set up risk-based testing guide', () => {
     );
   });
 
+  test('shows all six risks from risks.yml', async ({ page }) => {
+    const risks = page.locator('.snippet', { hasText: 'RISK-TL-DUPLICATE' });
+    await expect(risks.getByRole('link', { name: /View in repo/ })).toHaveAttribute('href', /\/risks\.yml#L1-L34$/);
+    await expect(page.locator('article')).toContainText('lists six risks');
+  });
+
   test('says no script reads the tier at the pinned commit', async ({ page }) => {
     await expect(page.locator('article')).toContainText('marked "not read by any gate yet"');
   });
