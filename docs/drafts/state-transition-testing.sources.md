@@ -4,7 +4,7 @@ Every source was fetched on **2026-12-13**. Each quote below was checked word fo
 
 ## ISTQB Certified Tester Foundation Level Syllabus v4.0.1
 
-URL: https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf (v4.0.1, dated 2024-09-15, 78 pages). Fetched with curl; SHA-1 `d50705ae37e216f5ba6f5205721338954bbfe2fb`, the same file the boundary value sources used. Section 4.2.4 starts on p. 41; the coverage criteria are on p. 42.
+URL: https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf (v4.0.1, dated 2024-09-15, 78 pages). Fetched with curl; SHA-1 `d50705ae37e216f5ba6f5205721338954bbfe2fb`, the same file the boundary value sources used, so the text conversion made for those sources (`bva-src/istqb.txt` in the scratch folder) was reused for the quote check. Section 4.2.4 starts on p. 41; the coverage criteria are on p. 42.
 
 | Section | Claim in the draft | What the source says |
 |---|---|---|
@@ -46,12 +46,12 @@ URL: https://v4.fast-check.dev/docs/advanced/model-based-testing/ (the page says
 | `run` applies the command to system and model | "run(m: Model, r: RealSystem): void : execute the command on the system and update the model accordingly." |
 | `fc.commands` builds the sequences | "to ingest your previously defined commands into fast-check as an arbitrary, you can use the commands arbitrary." |
 | Failing sequences shrink | "Unlike the array arbitrary, it can efficiently shrink failing scenarios." |
-| `fc.modelRun` runs them | "modelRun — Apply to any synchronous system" |
-| `scheduledModelRun` for race conditions | "scheduledModelRun — Can work with asynchronous commands in a scheduled way for a better detection of race conditions" |
+| `fc.modelRun` runs them | "Apply to any synchronous system" (the line for `modelRun`) |
+| `scheduledModelRun` for race conditions | "Can work with asynchronous commands in a scheduled way for a better detection of race conditions" (the line for `scheduledModelRun`) |
 | A model simpler than the system | "The model should not be a carbon copy of the system but a simplified representation of it." |
 | Don't compare the code to itself | "It's crucial to avoid testing the code by comparing it to itself." |
 
-The model-based sketch in the how-to was run against a copy of quality-golden-path at `cac8b1a5fdaaf6f20944b9e493f7b1dbacb50486`, with fast-check from the lab's own dependencies: it passed, and it failed when `sendTransferOnce` was changed to decide a different body again.
+The model-based sketch in the how-to was run, exactly as printed on the page, against a copy of quality-golden-path at `cac8b1a5fdaaf6f20944b9e493f7b1dbacb50486`, with fast-check from the lab's own dependencies: it passed, and it failed when `sendTransferOnce` was changed to decide a different body again.
 
 ## Dropped
 

@@ -109,8 +109,8 @@ The event is "a request with this key arrives". Guards on the event decide what 
 
 | State \ Event | request, same body as the kept one | request, different body |
 |---|---|---|
-| unused | decided / decide and send, 200 | decided / decide and send, 200 |
-| decided | decided / the first answer again, no limit used | decided / 422, nothing sent |
+| unused | decided / decide, send if approved, 200 | decided / decide, send if approved, 200 |
+| decided | decided / the first answer again, no limit used | **invalid** / 422, nothing sent |
 
 In the `unused` row nothing is kept yet, so any valid request is decided. "Same body" means the same customer and the same amount in cents. A request that fails its input checks gets 400 and does not reach a decision, so an `unused` key stays `unused`.
 
@@ -141,7 +141,7 @@ The requirement leaves "how long a key is kept" out of scope, so there is no tra
 - **States that are really data.** "Balance is 10.00" is not a state. Use states for situations where the same event gives a different answer. Use boundary values for numbers.
 - **Several invalid transitions in one test.** The first rejection hides the next one [1].
 - **Final states without tests.** A refunded or voided payment should reject every event. Those rows are easy to skip because they are boring.
-- **Checking the status, not the action.** A test that a 422 came back should also check that nothing was sent. The lab's tests check the limit left after each rejected request.
+- **Checking the status, not the action.** A test that a 422 came back should also check that nothing was sent. The lab's tests in `tests/transfer-api.test.ts` check the limit left after each 422.
 
 ## Remember
 

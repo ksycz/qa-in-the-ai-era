@@ -73,7 +73,7 @@ Rows are states. Columns are events, split by guard. Write a target state and an
 | unused | decided / decide, send if approved, 200 | decided / decide, send if approved, 200 |
 | decided | decided / the first answer, no limit used | **invalid** / 422, nothing sent |
 
-The guard "reached a decision" adds one more transition: in the `unused` row, a request that fails its input checks gets 400 and the key stays `unused`. Add a column for it, and fill its `decided` cell from the requirement too.
+The guard "reached a decision" adds one more transition: in the `unused` row, a request that fails its input checks gets 400 and the key stays `unused`. Add a column for it, and mark any cell the requirement does not answer with "?".
 
 Three rules for the table:
 
