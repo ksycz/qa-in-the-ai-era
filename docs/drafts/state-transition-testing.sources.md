@@ -51,7 +51,7 @@ URL: https://v4.fast-check.dev/docs/advanced/model-based-testing/ (the page says
 | A model simpler than the system | "The model should not be a carbon copy of the system but a simplified representation of it." |
 | Don't compare the code to itself | "It's crucial to avoid testing the code by comparing it to itself." |
 
-The model-based sketch in the how-to was run, exactly as printed on the page, against a copy of quality-golden-path at `cac8b1a5fdaaf6f20944b9e493f7b1dbacb50486`, with fast-check from the lab's own dependencies: it passed, and it failed when `sendTransferOnce` was changed to decide a different body again.
+The lab now has its own model-based property (`tests/send-transfer.test.ts` lines 211-274 at `d7390c67de3fb9c4dd8fa84bcc9ab4f130a82bdc`), so the how-to shows it in place of its earlier sketch. In a copy of the lab at that commit, changing line 40 of `src/send-transfer.ts` to `if (seen && seen.request === request) return seen.answer;` made 10 tests fail in `tests/send-transfer.test.ts` and `tests/transfer-api.test.ts`, the model-based property among them, with the counterexample `[send(k1, 400001, with cents),send(k1, 100, with cents)]`.
 
 ## Dropped
 
@@ -63,4 +63,4 @@ The model-based sketch in the how-to was run, exactly as printed on the page, ag
 - Writing "invalid" in each invalid cell instead of leaving it empty is the drafts' own practice. The syllabus shows invalid transitions as empty cells.
 - "1-switch" (pairs of transitions) is mentioned by name only, as something beyond the Foundation syllabus.
 - What agents tend to do (test the happy path, fill cells by guessing, open a forbidden transition when fixing a test, copy the code into the model) is the drafts' own observation, not a cited finding.
-- The mutation check (6 failing tests, a two-command counterexample) was observed in a local run, not taken from a source.
+- The mutation check (10 failing tests, a two-command counterexample) was observed in a local run, not taken from a source.

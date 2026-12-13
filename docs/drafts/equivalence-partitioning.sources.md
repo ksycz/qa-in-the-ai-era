@@ -43,4 +43,4 @@ Also stated as practice: partitions hiding inside a valid range (amounts with an
 
 ## Lab examples
 
-quality-golden-path at the pinned commit cac8b1a5fdaaf6f20944b9e493f7b1dbacb50486: `requirements/daily-transfer-limit.md` (lines 20-26), `requirements/transfer-maximum.md` (line 14), `requirements/customer-id.md` (lines 10-25), `tests/euros.test.ts` (lines 5-19), `tests/transfer-limit.test.ts` (lines 50-61), `tests/transfer-api.test.ts` (lines 94-106), `src/transfer-limit.ts` (lines 60-64), `src/transfer-api.ts` (line 63).
+quality-golden-path at the pinned commit d7390c67de3fb9c4dd8fa84bcc9ab4f130a82bdc: `requirements/daily-transfer-limit.md` (lines 20-26), `requirements/transfer-maximum.md` (line 14), `requirements/customer-id.md` (lines 10-26), `tests/euros.test.ts` (lines 5-19), `requirements/daily-transfer-limit.md` (lines 30-40), `tests/transfer-limit.test.ts` (lines 53-64), `tests/transfer-api.test.ts` (lines 94-106 and 125-159), `src/transfer-limit.ts` (lines 60-64), `src/transfer-api.ts` (line 63).
