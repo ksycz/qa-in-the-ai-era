@@ -1,0 +1,41 @@
+---
+title: Property-based
+description: States a rule that must hold for any input and checks it against many generated inputs.
+layer: unit
+what: Instead of one input you picked, a property-based test states a rule from the requirement, such as "what is left of the limit is never negative", and a library generates many inputs to check it. When an input breaks the rule, the library shrinks it to the smallest failing case and prints a seed to replay it.
+question: Does this rule hold for every input, including the ones nobody thought of?
+whenYes:
+  - Rules about money, limits and amounts that must hold for any value
+  - Code with a clear invariant, a round trip (format and parse) or a simpler reference version
+  - Code an agent wrote, with the property taken from the requirement
+whenNo:
+  - Code with no rule beyond its examples, such as wiring or simple mapping
+  - Slow tests that touch a network, database or browser (keep properties to fast functions)
+tools:
+  primary: { name: fast-check, radar: fast-check }
+  alternatives:
+    - { name: "@fast-check/vitest" }
+    - { name: Hypothesis (Python) }
+    - { name: jqwik (Java) }
+kind: functional
+gateJobs: [fast]
+ai:
+  - Agents write example tests that mirror their own code. A property taken from the requirement checks the code against the rule instead.
+  - An agent may weaken a generator to make a test pass, with a filter, a narrower range, fewer runs or shrinking turned off. Review generator changes like test changes.
+  - A property that computes its answer with the code's own formula is a tautology. Check it with mutation testing.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [property-based testing, fast-check]
+labs:
+  - lab: quality-golden-path
+    label: tests/transfer-limit.property.test.ts · rules that hold for any amounts
+    path: tests/transfer-limit.property.test.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+Each property names the requirement it comes from. This one is REQ-TL-4: what is left today is never negative, whatever the amounts.
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="69-77" />
+
+Read the [property-based tests guide](/guides/property-based-tests) for the why, and [Write property-based tests](/guides/write-property-based-tests) for the steps.
