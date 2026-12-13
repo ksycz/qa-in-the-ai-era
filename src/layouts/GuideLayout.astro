@@ -18,9 +18,11 @@ const current = `/guides/${entry.id}`;
 // Spec 5.7: a guide places <LabLinks labs={frontmatter.labs} /> at the end of its code part.
 // Guides that don't place it get the lab links at the end, so they are never lost.
 const pair = await getPair(entry);
+// Sections with their own main menu tab: their guides mark that tab, not Guides.
+const SECTION_TAB: Partial<Record<typeof d.section, string>> = { 'quality-gates': '/quality-gates', audits: '/audits' };
 const placesLabLinks = /<LabLinks\b/.test(entry.body ?? '');
 ---
-<BaseLayout title={d.title} description={d.description} tab={d.section === 'quality-gates' ? '/quality-gates' : undefined}>
+<BaseLayout title={d.title} description={d.description} tab={SECTION_TAB[d.section]}>
   <div class="container page">
     <aside class="side">
       <SectionNav label={SECTION_LABEL[d.section]} current={current} items={siblings.map((g) => ({ title: g.data.title, href: `/guides/${g.id}` }))} />
