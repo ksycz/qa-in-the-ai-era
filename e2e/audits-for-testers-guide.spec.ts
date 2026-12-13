@@ -13,7 +13,7 @@ test.describe('audits for testers guide', () => {
 
   test('defines a nonconformity and warns against evidence made after the fact', async ({ page }) => {
     await expect(page.locator('article')).toContainText('non-fulfillment of a requirement');
-    await expect(page.locator('article')).toContainText(/Never let an agent write "evidence" after the fact/);
+    await expect(page.locator('article')).toContainText(/Never let an agent write .evidence. after the fact/);
   });
 
   test('links to the how-to', async ({ page }) => {
