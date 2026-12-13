@@ -104,25 +104,13 @@ C4 and C5 are also edges of the length range. For the full set of edge values (0
 
 Turn the table into a table-driven test. Put the partition ID and a short name in each row, and use them in the test name. When a row fails, the report tells you which partition broke.
 
-```ts
-// REQ-TL-10: one row per partition, one reason to fail per row.
-it.each`
-  id      | partition                     | customer          | status
-  ${'C1'} | ${'lowercase letters'}        | ${'ana'}          | ${200}
-  ${'C2'} | ${'digit and dash'}           | ${'ana-2'}        | ${200}
-  ${'C3'} | ${'no customer id'}           | ${undefined}      | ${400}
-  ${'C4'} | ${'empty'}                    | ${''}             | ${400}
-  ${'C5'} | ${'41 characters'}            | ${'a'.repeat(41)} | ${400}
-  ${'C6'} | ${'a capital letter'}         | ${'Ana'}          | ${400}
-  ${'C7'} | ${'a space'}                  | ${'a b'}          | ${400}
-`('REQ-TL-10 $id ($partition) → $status', ({ customer, status }) => {
-  const query = customer === undefined ? undefined : { customer };
-  const res = handler({ method: 'GET', path: '/transfers/today', body: '', query });
-  expect(res.status).toBe(status);
-});
-```
+The lab's test for REQ-TL-10 is a table like this. Both endpoints take the customer id, so `describe.each` runs the same rows against `POST /transfers` and `GET /transfers/today`:
 
-Keep valid and invalid rows apart if the checks differ. Here they share one check, the status, so one table is fine. If invalid rows also check the error message, put them in their own table.
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="125-159" />
+
+Every partition has a row: C1 is `a` and 40 × `a`, C2 is `ana-2`, and C3 to C7 are the five rejected rows. The lab names each row by its case, such as "rejects an id with a capital letter with 400", not by partition ID. That works too, as long as you can map each row back to a partition. With IDs in the name, the map is the test report.
+
+Keep valid and invalid rows apart if the checks differ. The lab does: its rejected rows check the status and the error message, and its accepted rows check only the status.
 
 The lab's amount test does this for REQ-TL-3. Each row is one invalid partition, named in the test, with the same valid total sent today:
 
@@ -168,7 +156,7 @@ Limits:
 - **Several bad values in one row.** An empty id and a zero amount together: one rejection hides the other check.
 - **Partitions read from the code.** A table that matches the `if` statements one to one may only show what the code does. Trace each row to the requirement. See [Tests from requirements](/guides/tests-from-requirements).
 - **Rows without names.** `it.each([[0], [-1], [NaN]])` with the name "rejects invalid amounts" tells you nothing when it fails. Name the partition.
-- **Partitions spread across tests.** If the empty id is tested on one endpoint and the space on another, check both endpoints share the check before you count it as covered.
+- **Partitions spread across tests.** If the empty id is tested on one endpoint and the space on another, check both endpoints share the check before you count it as covered. Better, run one table against both, as the lab does for REQ-TL-10.
 
 ## Sources
 

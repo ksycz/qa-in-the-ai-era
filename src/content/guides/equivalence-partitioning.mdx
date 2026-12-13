@@ -74,7 +74,9 @@ From that rule and REQ-TL-1, REQ-TL-2 and REQ-TL-7 (a maximum of 10,000.00 EUR f
 | A6 | Invalid: fraction of a cent | 10.5 cents | `INVALID_AMOUNT` |
 | A7 | Invalid: not a number | `NaN` | `INVALID_AMOUNT` |
 
-A4 to A7 all give the same error. Are they one partition or four? The requirement lists them separately, and the code can fail on each in its own way: a check for `<= 0` catches zero and negative but not `NaN`. Keep them apart.
+A4 to A7 all give the same error. Are they one partition or four? The requirement lists them separately, and the code can fail on each in its own way: a check for `<= 0` catches zero and negative but not `NaN`. Keep them apart. The requirement's examples table has one row for each of them, from 0.00 to "not a number":
+
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="30-40" mark="8-11" />
 
 ### Output partitions
 
@@ -111,6 +113,10 @@ When a test sends two invalid values at once, the code rejects the first one it 
 So in each test, make every input valid except one. The lab's API test says this in a comment:
 
 <LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="94-106" />
+
+The same partitions can apply to more than one place. In the lab, both `POST /transfers` and `GET /transfers/today` take the customer id, so one table of partitions runs against both endpoints. The valid rows include `ana-2`, for "a digit or a dash":
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="125-159" />
 
 ### How it connects to other techniques
 

@@ -11,8 +11,9 @@ test.describe('write equivalence partition tests guide', () => {
     ]);
   });
 
-  test('names a partition ID in every row and checks by deleting a branch', async ({ page }) => {
-    await expect(page.locator('article')).toContainText("REQ-TL-10 $id ($partition)");
+  test('maps every partition to a row and checks by deleting a branch', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('C2 is ana-2');
+    await expect(page.locator('article')).toContainText("describe.each(endpoints)");
     await expect(page.locator('article h3', { hasText: 'delete a branch and see which row fails' })).toBeVisible();
   });
 

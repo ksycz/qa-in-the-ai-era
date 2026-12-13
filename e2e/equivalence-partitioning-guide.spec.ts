@@ -14,6 +14,7 @@ test.describe('equivalence partitioning guide', () => {
   test('explains Each Choice coverage and defect masking', async ({ page }) => {
     await expect(page.locator('article h3', { hasText: 'Each Choice coverage' })).toBeVisible();
     await expect(page.locator('article')).toContainText('one defect prevents the detection of another');
+    await expect(page.locator('article')).toContainText('one table of partitions runs against both endpoints');
   });
 
   test('links to the how-to and to boundary value testing', async ({ page }) => {
