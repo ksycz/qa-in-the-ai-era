@@ -32,6 +32,6 @@ test.describe('set up a new packages check guide', () => {
 
   test('every source links out', async ({ page }) => {
     const sources = page.locator('h2:has-text("Sources") ~ .table-scroll table a');
-    await expect(sources).toHaveCount(20);
+    await expect(sources).toHaveCount(21);
   });
 });
