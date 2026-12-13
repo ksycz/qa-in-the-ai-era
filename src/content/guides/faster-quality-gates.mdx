@@ -1,0 +1,115 @@
+---
+title: Faster quality gates
+description: How to make CI pipelines and quality gates finish sooner without making them weaker, and why it matters more when AI agents push many small commits.
+section: quality-gates
+order: 8
+format: concept
+pair: speed-up-a-quality-gate
+gateJobs: []
+tldr: Measure first and find the critical path. Cancel superseded runs, cache dependencies, run cheap checks first, run independent jobs in parallel, and run only what a change affects. Never buy speed by skipping tests, lowering thresholds or adding retries, and keep the full suite on main.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [quality gates, CI, GitHub Actions, performance, caching]
+labs:
+  - lab: quality-golden-path
+    label: .github/workflows/quality.yml · concurrency, cache, docs-only gates, the single gate job, timeouts
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: scripts/changes.mjs · which gates a change needs
+    path: scripts/changes.mjs
+  - lab: quality-golden-path
+    label: scripts/mutation-changed.mjs · mutation testing on changed files only
+    path: scripts/mutation-changed.mjs
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Why it matters
+
+A quality gate is a set of checks that must pass before a change can merge. If the gate is slow, people wait, switch tasks and batch more changes into each pull request. Large pull requests are harder to review. A slow gate also tempts the team to "speed it up" by switching checks off.
+
+The goal of this page is the opposite: a gate that finishes sooner and still checks the same things. Most of the time goes to a few places: installing dependencies, waiting for jobs that wait for other jobs, and running work the change can't affect. Each of those has a fix that keeps the gate as strict as before.
+
+For how the gate itself is built, read [How quality gates work in GitHub Actions](/guides/how-quality-gates-work-in-github-actions) and [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions). This page goes deeper on speed only.
+
+## How it works
+
+### Measure first
+
+Don't guess where the time goes. Look at the job durations of a few recent successful runs, in the Actions UI or with `gh run view <id> --json jobs`. Then find the **critical path**: the longest chain of jobs linked by `needs`. In GitHub Actions, jobs "run in parallel by default", and `needs` names jobs that "must complete successfully before this job will run". So the run can't finish sooner than its critical path. Making a job that is not on that path faster saves almost nothing.
+
+### Cancel superseded runs
+
+When a new commit lands on a branch, the run for the old commit is wasted work. A `concurrency` group with `cancel-in-progress: true` stops it. GitHub's docs say this cancels "any currently running job or workflow in the same concurrency group". The group key decides what counts as "the same". A key built from the branch or pull request means a new push cancels only the older run of that same branch.
+
+Be careful with `main`. Runs on `main` often deploy, or produce evidence that the merged code passed. Cancelling them can leave a commit on `main` with no result. Give `main` a key that is unique per run, for example the run id, so those runs never cancel each other. The golden path does this, and the how-to shows the expression.
+
+### Cache dependencies
+
+Installing packages is often the biggest fixed cost. `actions/setup-node` can cache the package manager's download cache with one input, `cache: npm`. It caches the npm cache folder, and "does not cache `node_modules`", so `npm ci` still does a clean install from the lock file. For other folders, `actions/cache` takes a `key` (an exact match) and `restore-keys` (prefixes to fall back to on a miss).
+
+Cache scope matters. A run can restore caches from its own branch and the default branch, and a pull request also from its base branch. So branches don't share caches with each other. GitHub also says "Don't store sensitive information in a cache."
+
+Playwright browsers are a special case. The Playwright docs say caching browser binaries is not recommended, since restoring them takes about as long as downloading them. You still have to install the system libraries the browser needs.
+
+### Fail fast
+
+Put the cheapest checks first, and let them start at once with no `needs`. A check of the pull request title, size or secrets costs seconds, so the author learns about a problem within seconds, while the expensive jobs are still running. Link jobs with `needs` only when one really depends on another, for example end-to-end tests that need a passing build. Every extra `needs` adds its job's time to the critical path.
+
+### Run work in parallel
+
+Independent jobs already run side by side. A matrix runs one job many times with different values. For a large test suite, sharding splits the tests across machines. Playwright takes `--shard=x/y`, and also runs tests in parallel inside one machine with worker processes. Vitest has `--shard` too, and both tools can merge the shard reports with a blob reporter. Sharding pays off only when the tests are long. Each shard repeats the install, so a short suite gets slower, not faster.
+
+### Run only what a change affects
+
+- **Path filters.** `on.pull_request.paths` runs a workflow only if a changed file matches. That's simple, but see the trap below.
+- **A selector job.** A first job reads the changed files and tells later jobs whether to run. The golden path does this: a docs-only change skips the heavy gates.
+- **Related tests.** Vitest's `--changed` runs tests "affected by the changed files", and `vitest related` runs tests that cover given source files.
+- **Mutation testing on changed code.** Mutation testing changes the code in small ways ("mutants") and checks that a test fails. It is slow. Stryker's `mutate` option chooses which files to mutate, so a pull request can mutate only the files it changed. Stryker's incremental mode goes further and reuses results for code that hasn't changed.
+
+**The trap: required checks and path filters.** If a workflow is skipped by a path filter, GitHub says its checks "will remain in a 'Pending' state", and a pull request that requires them is blocked. The fix is one required job that always runs and reads the results of the others. In the golden path that is the `gate` job: it runs with `if: always()`, counts a skipped job as passed and a failed or cancelled one as failed.
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="327-333" lang="yaml" />
+
+### Set time limits
+
+A hung job can run for hours. `timeout-minutes` is "the maximum number of minutes to let a job run before GitHub automatically cancels it", and the default is 360. Set it per job, a few times the normal duration. Inside the job, Playwright's `--global-timeout` caps the whole test run.
+
+## What changes with AI
+
+- **Agents push more often.** An agent may push many small commits in a few minutes. Without cancellation, each one starts a full run, and the queue grows. With it, only the newest commit runs. In the golden path the comment above the concurrency block says it directly: "Agents push often: on a PR, a new push cancels the PR's older run."
+- **"Make CI faster" can mean "make CI weaker".** An agent asked to speed up the pipeline may delete slow tests, add `skip`, lower the mutation threshold or remove a job. All of those make CI faster. The golden path catches the first ones with its tests-kept check and its no-checks-switched-off check, both in Stage 0. See [No tests removed or skipped](/guides/no-tests-removed). Changes to the workflow itself still need a person to review them.
+- **Agents can measure.** An agent can read `gh run view --json jobs` and find the slowest job on the critical path. Ask it for the numbers before you ask it for a change.
+
+## Pitfalls
+
+- **Skipping tests or lowering the threshold to save time.** That makes the gate weaker, not faster. Make the tests faster, or run them in parallel.
+- **Adding retries to hide slowness.** A retry that turns a timeout into a pass hides a real problem, and doubles the time when it fires.
+- **Caching test results across commits.** A cached "pass" from an older commit says nothing about this one. Cache inputs such as packages, never results.
+- **Running only changed tests everywhere.** Selecting tests is a guess about what a change affects. Keep the full suite on `main` and on a schedule, such as nightly, so a wrong guess is caught soon.
+- **Cancelling runs on `main`.** It can leave merged commits with no deploy and no evidence.
+- **Making a filtered job required.** A skipped required check blocks the pull request. Require one job that always runs.
+- **Sharding a small suite.** Each shard pays the setup cost again.
+
+## Remember
+
+- Measure, then shorten the critical path.
+- Cancel old runs on branches, never on `main`.
+- Cache packages, not results, and know the cache scope.
+- Cheap checks first; `needs` only where a job truly depends on another.
+- Run only what a change affects on pull requests, and everything on `main` and nightly.
+- Faster must never mean fewer checks.
+
+## Sources
+
+- GitHub Docs: [Control the concurrency of workflows and jobs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+- GitHub Docs: [Workflow syntax for GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) (`needs`, `timeout-minutes`, `paths`)
+- GitHub Docs: [Running variations of jobs in a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations) (matrix)
+- GitHub Docs: [Dependency caching reference](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
+- [actions/setup-node](https://github.com/actions/setup-node) and [actions/cache](https://github.com/actions/cache)
+- Playwright: [Sharding](https://playwright.dev/docs/test-sharding), [Parallelism](https://playwright.dev/docs/test-parallel), [Timeouts](https://playwright.dev/docs/test-timeouts), [Continuous Integration](https://playwright.dev/docs/ci)
+- Vitest: [CLI](https://vitest.dev/guide/cli), [Improving performance](https://vitest.dev/guide/improving-performance)
+- Stryker: [Incremental](https://stryker-mutator.io/docs/stryker-js/incremental/), [Configuration](https://stryker-mutator.io/docs/stryker-js/configuration/)
+- npm: [npm ci](https://docs.npmjs.com/cli/commands/npm-ci)
+
+Related pages: [Speed up a quality gate](/guides/speed-up-a-quality-gate), [How quality gates work in GitHub Actions](/guides/how-quality-gates-work-in-github-actions), [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions), [No tests removed or skipped](/guides/no-tests-removed), [Mutation testing](/guides/mutation-testing).
