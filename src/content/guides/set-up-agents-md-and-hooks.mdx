@@ -49,7 +49,7 @@ A rule can live in two places: a line in AGENTS.md that explains *why*, plus a c
 
 ### 2. Keep AGENTS.md short and current
 
-- **One screen of what applies to every task.** Commands, layout, the oracle, the few lines of judgment. Move "how to do X" into a skill.
+- **One screen of what applies to every task.** Commands, layout, the oracle, the few lines of judgment. Move "how to do X" into a skill. [Write a QA skill](/guides/write-a-qa-skill) shows how.
 - **Each line passes a test:** would the agent get this wrong without it? If not, delete it. Claude Code's best-practices page says that after `/init` writes a first draft, "the work is mostly removing lines".
 - **When the agent keeps breaking a line,** the file is too long or the line is a rule that can't have exceptions. Claude Code's best-practices page says the second kind "belongs in a hook".
 - **Name the check next to the rule.** "`npm run check:tests` fails a PR that removes a test" tells the agent and the reviewer where the truth lives, and makes the line go out of date loudly if the check is renamed.

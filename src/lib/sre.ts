@@ -10,7 +10,7 @@ export const SRE_AREAS: SreArea[] = [
     title: 'Reliability targets',
     text: 'Say how reliable the service must be, in numbers a tester can check.',
     topics: [
-      { title: 'SLIs, SLOs and error budgets', text: 'What to measure, the target, and how much failure is allowed.' },
+      { title: 'SLIs, SLOs and error budgets', text: 'What to measure, the target, and how much failure is allowed.', href: '/guides/slis-slos-and-error-budgets' },
       { title: 'Burn-rate alerts', text: 'Alert when the budget is being used up too fast, not on every error.' },
     ],
   },

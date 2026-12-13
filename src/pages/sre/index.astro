@@ -8,7 +8,7 @@ import PageTabs from '../../components/nav/PageTabs.astro';
   <div class="container page">
     <h1>SRE for QA</h1>
     <p class="muted lede">The gate proves a change before it merges. Production confirms it. This part of the site is the reliability side of quality, written for testers, not for SRE specialists.</p>
-    <p class="notice">The lab for this area is being built. Topics below are planned and get their pages as the code behind them runs. See the <a href="/roadmap">roadmap</a>.</p>
+    <p class="notice">The lab for this area is being built. Topics marked planned get their pages as the code behind them runs. See the <a href="/roadmap">roadmap</a>.</p>
     <PageTabs items={SRE_AREAS.map((a) => ({ id: slugify(a.title), label: a.title }))} />
     {SRE_AREAS.map((area) => (
       <section id={slugify(area.title)}>
