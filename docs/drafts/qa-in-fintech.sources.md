@@ -1,6 +1,6 @@
 # Sources for "QA in fintech" and "Test a payment flow"
 
-Every source was fetched on **2026-12-12** (the brief's date; the fetches actually ran on 2026-12-13). Each claim below was checked against the fetched page text. Quotes are short and exact (curly apostrophes on the source pages are written straight here).
+Every source was fetched on **2026-12-13**. Each claim below was checked against the fetched page text. Quotes are short and exact (curly apostrophes on the source pages are written straight here).
 
 ## Amounts
 
