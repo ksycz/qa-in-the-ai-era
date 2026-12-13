@@ -62,7 +62,7 @@ Two more findings matter for checks:
 
 ### Slopsquatting
 
-The repeats are what make an attack possible. If a model suggests the same made-up name again and again, an attacker can find it by asking the model, then register it with malware inside. OWASP's Top 10 for LLM Applications describes this scenario under *LLM09:2025 Misinformation*.
+The repeats are what make an attack possible. If a model suggests the same made-up name again and again, an attacker can find it by asking the model, then register it with malware inside. OWASP's Top 10 for LLM Applications describes this scenario under *LLM07:2026 Misinformation*.
 
 The word plays on *typosquatting*, where an attacker registers a name similar to a popular package to catch people's typos. Andrew Nesbitt popularized the term in April 2025, calling it "the AI brother of typosquatting", and credited Seth Larson, the Python Software Foundation's Developer-in-Residence, for the name.
 
@@ -133,7 +133,7 @@ All fetched and checked on 2026-12-11.
 | [Andrew Nesbitt, Mastodon post, 8 April 2025](https://mastodon.social/@andrewnez/114302875075999244) | "Slopsquatting", "the AI brother of typosquatting", credit to Seth Larson for the name |
 | [Socket: Slopsquatting](https://socket.dev/blog/slopsquatting-how-ai-hallucinations-are-fueling-a-new-class-of-supply-chain-attacks) | Term coined by Seth Larson and popularized by Andrew Nesbitt |
 | [Lasso Security: Diving Deeper into AI Package Hallucinations](https://www.lasso.security/blog/ai-package-hallucinations) | March 2024; empty package under a suggested Python name; more than 30,000 authentic downloads in three months |
-| [OWASP: LLM09:2025 Misinformation](https://genai.owasp.org/llmrisk/llm092025-misinformation/) | Attackers find commonly made-up package names and publish malicious packages under them |
+| [OWASP: LLM07:2026 Misinformation](https://genai.owasp.org/llm2026/llm072026-misinformation/) | A coding assistant suggests a made-up package name that an attacker has already registered |
 | [OWASP: NPM Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html) | Install scripts can run any command; advice against slopsquatting; `--ignore-scripts` and `ignore-scripts=true` |
 | [MITRE ATT&CK: T1195.001](https://attack.mitre.org/techniques/T1195/001/) | Typosquatting: names similar to popular packages |
 | [OpenSSF: Concise Guide for Evaluating Open Source Software](https://best.openssf.org/Concise-Guide-for-Evaluating-Open-Source-Software) | Similar-name check; more than one maintainer; recent activity; deps.dev |

@@ -55,7 +55,7 @@ In the lab, `risks.yml` ties each risk to a requirement and gives it a likelihoo
 
 A check in the pipeline fails if a risk has no test that names it:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="189-192" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="208-211" />
 
 ### 3. Map existing tests to Article 25
 
@@ -75,7 +75,7 @@ Make a table, one row per test type from Article 25(1). For each row, write what
 
 The end-to-end stage, from the lab's workflow:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="254-257" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="284-287" />
 
 Unit, property-based and mutation tests are not on DORA's list by name. They still count towards the programme as evidence that the code does what the requirement says. Say so in your table rather than leaving them out.
 
@@ -91,7 +91,7 @@ Article 9(4)(e) asks that every change is "recorded, tested, assessed, approved,
 
 In the lab, one `gate` job must pass before a PR can merge, and CODEOWNERS names who approves changes to the gate and the tests. The ruleset file in the repo is the team version: one approval, a code owner's review, and the gate as a required check. The live demo runs with no required approval, because it has a single account:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="299-305" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="329-335" />
 
 <LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-7" lang="txt" />
 
