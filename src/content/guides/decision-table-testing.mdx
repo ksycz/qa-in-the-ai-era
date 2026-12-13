@@ -37,7 +37,7 @@ import LabSnippet from '../../components/code/LabSnippet.astro';
 
 A transfer can be rejected for three reasons: the amount is not valid, it is over the maximum for one transfer, or it is over what is left of today's limit. Each rule is easy to test alone. The bugs hide in the **combinations**. What should happen to a 12,000.00 EUR transfer when only 1,000.00 is left today? Both the maximum and the daily limit say "no", but with different reasons, and the customer sees a different message.
 
-**Decision table testing** is a test technique for rules like this. The ISTQB Foundation Level syllabus says decision tables are for requirements that describe how "combinations of conditions result in different outcomes" [1]. The table makes you list every combination. So you find the ones nobody thought about, and the ones the requirement doesn't answer. The syllabus names this as the main strength: the technique helps "to find any gaps or contradictions in the requirements" [1].
+**Decision table testing** is a test technique for rules like this. The ISTQB Foundation Level syllabus says decision tables are for requirements that describe how "combinations of conditions result in different outcomes" [1]. The table makes you list every combination. So you find the ones nobody thought about, and the ones the requirement doesn't answer. The syllabus says the technique also helps "to find any gaps or contradictions in the requirements" [1].
 
 ## How it works
 
@@ -97,9 +97,9 @@ The syllabus describes two ways to make a table smaller [1]:
 - **Simplify:** delete the columns with infeasible combinations.
 - **Minimize:** merge columns where some conditions don't affect the outcome into one column with "–". People also call this a **collapsed** table.
 
-The collapsed transfer table has four rules:
+The collapsed transfer table has four rules. Each column keeps the numbers of the full-table columns it came from:
 
-| | R1 | R2 | R3 | R4 |
+| | R5–R8 | R3–R4 | R2 | R1 |
 |---|---|---|---|---|
 | C1 Amount valid? | F | T | T | T |
 | C2 Over 10,000.00? | – | T | F | F |
@@ -112,7 +112,7 @@ It is shorter and still correct. Read from left to right, it even shows the orde
 
 Some requirements have rules that overlap. An amount can be over the maximum and over the daily limit at the same time. A requirement must then say which rule wins. REQ-TL-7 does this with an order of checks: invalid amount first, then the maximum, then the daily limit.
 
-A collapsed table can hide that order. Look at collapsed R2: "valid, over the maximum, – for the daily limit". The "–" says the daily limit doesn't matter. That is true only because the maximum is checked first. Someone who reads the column alone, or sorts the columns, can't see why. If you collapse in a different order, you get a different but equally short table, for example one that puts `LIMIT_EXCEEDED` first with "–" for the maximum. Both look valid. Only one matches the requirement.
+A collapsed table can hide that order. Look at the collapsed column R3–R4: "valid, over the maximum, – for the daily limit". The "–" says the daily limit doesn't matter. That is true only because the maximum is checked first. Someone who reads the column alone, or sorts the columns, can't see why. If you collapse in a different order, you get a different but equally short table, for example one that puts `LIMIT_EXCEEDED` first with "–" for the maximum. Both look valid. Only one matches the requirement.
 
 That is why you write the full table first. In the full table every overlap is its own column (R4, R6, R7, R8), and each needs an answer. Then collapse, and keep a note of which rule wins.
 
@@ -138,12 +138,12 @@ Small tables work too. REQ-TL-9 says a `POST /transfers` with the same `Idempote
 
 <LabSnippet lab="quality-golden-path" path="requirements/idempotent-transfers.md" lines="10-12" />
 
-With two conditions, "key seen before?" and "same body?", the table has four columns. "Not seen, different body" is N/A: a new key has no first body to compare with. So three feasible rules remain: decide the transfer, return the first answer, or reject with 422. The key length check (1 to 100 characters, else 400) is one more condition that comes before the others.
+With two conditions, "key seen before?" and "same body?", the table has four columns. When the key is new, "same body?" is N/A: there is no first body to compare with. So the two "not seen" columns are one rule, and three rules remain: decide the transfer, return the first answer, or reject with 422. The key length check (1 to 100 characters, else 400) is one more condition that comes before the others.
 
 ### Relation to other techniques
 
 - **Equivalence partitioning** gives the values for each condition. "Amount valid?" is two partitions. See [Equivalence partitioning](/guides/equivalence-partitioning).
-- **Boundary value analysis** picks the values inside each column. R2 and R4 are only as good as the amounts you choose for "over 10,000.00": test 10,000.01, not 50,000. See [Boundary value testing](/guides/boundary-value-testing).
+- **Boundary value analysis** picks the values inside each column. R3 and R4 are only as good as the amounts you choose for "over 10,000.00": test 10,000.01, not 50,000. See [Boundary value testing](/guides/boundary-value-testing).
 - **State transition testing** is the better fit when the outcome depends on what happened before, not only on the current inputs. See [State transition testing](/guides/state-transition-testing).
 
 ## What changes with AI

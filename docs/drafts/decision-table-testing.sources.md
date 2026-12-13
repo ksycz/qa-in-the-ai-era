@@ -40,6 +40,7 @@ The syllabus says "irrelevant", "infeasible", "simplified" and "minimized". It d
 - The syllabus says nothing about overlapping rules or a priority order between them. The section on the order of checks, and how a collapsed table can hide it, is stated as practice from the lab example, not from a fetched source. No official source (for example decision table hit policies in the OMG DMN standard) was fetched and checked in the time available, so none is cited.
 - The AI habits (inventing actions for silent combinations, marking too much as N/A, collapsing and losing the order, taking actions from the code) are stated as practice, with links to the site's own pages. "Ask, don't guess" is quoted from the lab's `AGENTS.md`, line 9.
 - The advice to split tables past four or five conditions is practice, not from the syllabus.
+- "Swapping whole statements is not a standard mutation" (how-to, step 6) is stated from experience with the mutation tools the site covers, not from a fetched source.
 
 ## Lab examples
 
@@ -50,3 +51,7 @@ Checked by running the lab's tests (`npx vitest run tests/transfer-limit.test.ts
 - invalid-amount check and maximum check swapped: 2 tests fail ("rejects an amount that is infinity"; "gives INVALID_AMOUNT, not AMOUNT_TOO_LARGE, for a fractional amount over the maximum").
 - a daily-limit rejection moved before the maximum check: 2 tests fail ("gives AMOUNT_TOO_LARGE, not LIMIT_EXCEEDED, when the amount is also over the daily limit"; "rejects a whole amount too large to count exactly as too large").
 - a daily-limit rejection moved before the invalid-amount check: 3 tests fail (the infinity row and the two above). "gives INVALID_AMOUNT, not LIMIT_EXCEEDED, for an invalid amount when nothing is left today" passes with this swap.
+
+The eight-row `it.each` test in the how-to (step 5) was run in the lab clone at the pin as a temporary file, then deleted. It passes on the lab's code. With the swaps above it fails: maximum before invalid, R7 and R8; daily limit before maximum, R4; daily limit before invalid, R4, R6 and R8. A four-row test of the collapsed table (amount 0 with room left; 10,000.01 with a 20,000.00 limit; 5,000.01; 5,000.00) passed with all three swaps.
+
+A mutant that breaks only full-table R6 (return `LIMIT_EXCEEDED` before the invalid check when the amount is at most the maximum and over what is left) passed the whole lab Vitest suite: 18 files, 600 tests.
