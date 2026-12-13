@@ -1,0 +1,184 @@
+---
+title: Write equivalence partition tests
+description: List the inputs and outputs from a requirement, write a partitions table with an ID per partition, pick one value each, turn the table into named test rows, and check them by deleting a branch.
+section: techniques
+order: 20.5
+format: how-to
+pair: equivalence-partitioning
+gateJobs: []
+tldr: From the requirement, list every input and output. Write a partitions table, valid and invalid, with an ID for each partition. Pick one value per partition. Write an it.each table where every row names its partition ID and has only one invalid input. Then delete a check in the code and see which row fails.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [equivalence partitioning, test design, vitest, table-driven tests]
+labs:
+  - lab: quality-golden-path
+    label: requirements/customer-id.md · REQ-TL-10 and its examples
+    path: requirements/customer-id.md
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · REQ-TL-3, the invalid amounts
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: tests/transfer-limit.test.ts · one named row per invalid amount
+    path: tests/transfer-limit.test.ts
+  - lab: quality-golden-path
+    label: src/transfer-limit.ts · the amount check to break on purpose
+    path: src/transfer-limit.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This is for a QA engineer, or a developer who reviews an agent's tests, who wants tests that cover every kind of input a requirement describes. You need:
+
+- a written requirement, or someone who can answer questions about it;
+- a test runner with table-driven tests, such as Vitest's `test.each` (`it.each` is the same function);
+- the code under test, so you can break it on purpose in the last step.
+
+For why one value per partition is enough, and when it isn't, read [Equivalence partitioning](/guides/equivalence-partitioning).
+
+## Write the tests
+
+### 1. List the inputs and outputs from the requirement
+
+Read the requirement, not the code. Write down:
+
+- **every input**: fields in a request, function arguments, configuration, the current date if it matters;
+- **every output**: each result, status code and error message the requirement names.
+
+The lab's customer id rule, REQ-TL-10, has one input and two outputs:
+
+<LabSnippet lab="quality-golden-path" path="requirements/customer-id.md" lines="10-25" />
+
+- Input: the customer id in the request.
+- Outputs: accepted, or status 400 with the error `customer must be 1 to 40 lowercase letters, digits or dashes`.
+
+If the requirement doesn't say what happens to some input, ask before you write a test. That gap is a finding.
+
+### 2. Write the partitions table
+
+For each input, split its values into partitions: groups the requirement says should be handled the same way. Give each one a short ID. Include the invalid partitions, and split them by reason, not by error code. Two reasons that give the same error are still two partitions.
+
+For REQ-TL-10:
+
+| ID | Partition | Valid? | Source in the requirement |
+|---|---|---|---|
+| C1 | lowercase letters only, 1 to 40 characters | valid | "a lowercase letter `a` to `z`" |
+| C2 | with a digit or a dash, 1 to 40 characters | valid | "a digit or a dash" |
+| C3 | no customer id | invalid | "or none" |
+| C4 | empty | invalid | "1 to 40 characters" |
+| C5 | longer than 40 characters | invalid | "1 to 40 characters" |
+| C6 | a capital letter | invalid | "lowercase" |
+| C7 | another character, such as a space | invalid | "any other id" |
+
+C1 and C2 are both valid, so why split them? Because the code might check letters and forget digits. If the requirement lists kinds of characters, each kind is worth a value.
+
+Then check the table:
+
+- Every partition traces to words in the requirement.
+- No two partitions overlap. A value in C6 has only one problem, a capital letter.
+- Every output appears at least once.
+
+An agent can draft this table well if you give it the requirement and ask for the "Source in the requirement" column. Review it yourself. Look hardest for invalid partitions it missed, and for partitions it took from the code.
+
+### 3. Pick one value per partition
+
+Pick a value that is clearly inside the partition, with **only one reason to be invalid**. Everything else about it should be valid.
+
+| ID | Value | Expected |
+|---|---|---|
+| C1 | `ana` | accepted |
+| C2 | `ana-2` | accepted |
+| C3 | none | 400 |
+| C4 | `''` | 400 |
+| C5 | 41 × `a` | 400 |
+| C6 | `Ana` | 400 |
+| C7 | `a b` | 400 |
+
+Don't use 41 × `A` for C5: it is too long and has capitals, so it would be rejected even if the length check were missing. That is defect masking, one error hiding another.
+
+C4 and C5 are also edges of the length range. For the full set of edge values (0, 1, 40 and 41 characters), see [Write boundary value tests](/guides/write-boundary-value-tests).
+
+### 4. Write an `it.each` table, one row per partition
+
+Turn the table into a table-driven test. Put the partition ID and a short name in each row, and use them in the test name. When a row fails, the report tells you which partition broke.
+
+```ts
+// REQ-TL-10: one row per partition, one reason to fail per row.
+it.each`
+  id      | partition                     | customer          | status
+  ${'C1'} | ${'lowercase letters'}        | ${'ana'}          | ${200}
+  ${'C2'} | ${'digit and dash'}           | ${'ana-2'}        | ${200}
+  ${'C3'} | ${'no customer id'}           | ${undefined}      | ${400}
+  ${'C4'} | ${'empty'}                    | ${''}             | ${400}
+  ${'C5'} | ${'41 characters'}            | ${'a'.repeat(41)} | ${400}
+  ${'C6'} | ${'a capital letter'}         | ${'Ana'}          | ${400}
+  ${'C7'} | ${'a space'}                  | ${'a b'}          | ${400}
+`('REQ-TL-10 $id ($partition) → $status', ({ customer, status }) => {
+  const query = customer === undefined ? undefined : { customer };
+  const res = handler({ method: 'GET', path: '/transfers/today', body: '', query });
+  expect(res.status).toBe(status);
+});
+```
+
+Keep valid and invalid rows apart if the checks differ. Here they share one check, the status, so one table is fine. If invalid rows also check the error message, put them in their own table.
+
+The lab's amount test does this for REQ-TL-3. Each row is one invalid partition, named in the test, with the same valid total sent today:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="50-61" />
+
+If the result depends on combinations of partitions, such as amount and customer status together, one row per partition is not enough. Use a [decision table](/guides/write-decision-table-tests) for the combinations. For state-dependent rules, see [Write state transition tests](/guides/write-state-transition-tests).
+
+### 5. Check it: delete a branch and see which row fails
+
+A test table can look complete and still miss a check. In the lab, the amount check is one line:
+
+<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="60-64" />
+
+Prove each row does its job:
+
+1. Run the tests. All rows pass.
+2. In the code, delete or weaken one check. For example, delete `!Number.isInteger(amountCents) ||` from the condition.
+3. Run the tests again. Note which rows fail. They should be the rows for the partitions that check guarded: here, the fraction of a cent row. Depending on how the code continues, other rows such as "not a number" may fail too. Write down what you see.
+4. If **no** row fails, you have a partition with no test, or a row with more than one reason to fail.
+5. Undo the change. Repeat for each check you can find.
+
+Doing this by hand for each branch is a small version of [mutation testing](/guides/mutation-testing), which makes such changes automatically.
+
+## Check it works, and its limits
+
+You are done when:
+
+- every partition in your table has a row, and every row names its partition;
+- every output the requirement names is produced by at least one row;
+- each invalid row has exactly one invalid input;
+- deleting each check in the code makes at least one row fail.
+
+Limits:
+
+- **EP tests one value per partition.** It won't find a limit that is off by one. Add [boundary values](/guides/write-boundary-value-tests).
+- **EP doesn't test combinations.** Each Choice coverage tests each partition once, not every pair. Use [decision tables](/guides/write-decision-table-tests) when inputs interact.
+- **Your partitions can be wrong.** If the code treats part of a partition differently, one value may miss it. A [property-based test](/guides/write-property-based-tests) with one generator per partition tries many values.
+- **The table is only as good as the requirement.** Gaps in the requirement are gaps in the table. Ask about them.
+
+## Pitfalls
+
+- **Only valid rows.** Agents often write five valid rows and one invalid one. Count the invalid partitions in your table and the invalid rows in the test.
+- **Several bad values in one row.** An empty id and a zero amount together: one rejection hides the other check.
+- **Partitions read from the code.** A table that matches the `if` statements one to one may only show what the code does. Trace each row to the requirement. See [Tests from requirements](/guides/tests-from-requirements).
+- **Rows without names.** `it.each([[0], [-1], [NaN]])` with the name "rejects invalid amounts" tells you nothing when it fails. Name the partition.
+- **Partitions spread across tests.** If the empty id is tested on one endpoint and the space on another, check both endpoints share the check before you count it as covered.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level Syllabus v4.0.1 (2024), sections 4.2.1 and 4.2.4](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | One test per partition; valid and invalid partitions; Each Choice coverage; defect masking |
+| 2 | [Vitest: test.each](https://vitest.dev/api/test) | Same test with different variables, values in the test name |
+
+Related pages: [Equivalence partitioning](/guides/equivalence-partitioning), [Write boundary value tests](/guides/write-boundary-value-tests), [Write decision table tests](/guides/write-decision-table-tests), [Write state transition tests](/guides/write-state-transition-tests), [Write property-based tests](/guides/write-property-based-tests), [Tests from requirements](/guides/tests-from-requirements).
+
+<LabLinks labs={frontmatter.labs} />
