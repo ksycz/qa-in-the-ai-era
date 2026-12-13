@@ -12,7 +12,7 @@ reviewed: 2026-12-12
 tags: [integration testing, Testcontainers, test doubles, quality gates]
 labs:
   - lab: quality-golden-path
-    label: smoke/transfer-api.smoke.ts · the only tests that call the HTTP API directly
+    label: smoke/transfer-api.smoke.ts · the only tests that call the API over real HTTP without a browser
     path: smoke/transfer-api.smoke.ts
 status: published
 ---
@@ -118,7 +118,7 @@ These points are the author's reasoning from reviewing agent-written tests.
 
 ### What the labs show
 
-No lab has an integration test against a real database yet. The golden path service keeps its daily totals in memory. Its smoke tests are the only tests that call the HTTP API directly. Playwright starts the real server and the tests call it. The end-to-end tests reach the same server through a browser. Neither is a narrow integration test against a database:
+No lab has an integration test against a real database yet. The golden path service keeps its daily totals in memory. Neither its smoke tests nor its end-to-end tests are narrow integration tests against a database. The end-to-end tests reach the real server through a browser. The smoke tests are the only tests that call the API over real HTTP without a browser. Playwright starts the real server and the tests call it:
 
 <LabSnippet lab="quality-golden-path" path="smoke/transfer-api.smoke.ts" lines="6-10" />
 
