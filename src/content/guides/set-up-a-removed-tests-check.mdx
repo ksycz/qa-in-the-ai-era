@@ -80,27 +80,27 @@ What the check does and why it exists. The mutation gate mutates only changed so
 
 Comments, strings and regex literals are blanked out before anything is counted, so a test that is commented out doesn't count:
 
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="45-48" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="48-51" lang="js" />
 
 What it counts as an assertion, a test call and a skip. Vitest and Playwright forms, as chain members, as options, and from inside a test:
 
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="28-42" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="31-45" lang="js" />
 
 The base is the commit where the branch left `main`, so other people's merges don't count. "Now" is the files on disk, so uncommitted and new files count too:
 
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="256-261" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="259-264" lang="js" />
 
 Only files the runners load count. The check reads `include` and `exclude` from `vitest.config.ts`, and `testDir`, `testMatch` and `testIgnore` from `playwright.config.ts`. A config it can't read, or one that was deleted, fails closed: its tests show as gone:
 
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="263-279" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="266-282" lang="js" />
 
 Removed tests are found by full title, so the check fails even when the totals net out. A test that moved files keeps its title:
 
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="288-296" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="291-299" lang="js" />
 
 The comparisons:
 
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="298-305" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="301-308" lang="js" />
 
 The approval. With the line in the description, the check passes with a warning (exit code 79) that quotes it. Without it, CI fails. On a laptop, before there is a description, it only warns. Every message says that a code owner's review is the approval and the line records why:
 
@@ -112,7 +112,7 @@ The tests and the configs that decide which tests run are in `CODEOWNERS`, so a 
 
 The step in CI, in the PR checks job. It runs the base branch's copy of the guard, so a PR that changes the guard is judged by the old one. Exit code 79 is a warning and the job still passes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="106-115" mark="7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="120-129" mark="7" />
 
 The workflow re-runs when the PR description is edited, so adding the line clears the failure:
 
@@ -124,11 +124,11 @@ The check has its own tests, run against a throwaway git repo. One table covers 
 
 A real test swapped for an empty one with the same counts still fails, and the message names the test:
 
-<LabSnippet lab="quality-golden-path" path="tests/test-guard.test.ts" lines="173-184" lang="ts" />
+<LabSnippet lab="quality-golden-path" path="tests/test-guard.test.ts" lines="216-227" lang="ts" />
 
 And a test checks that `CODEOWNERS` keeps listing the test paths:
 
-<LabSnippet lab="quality-golden-path" path="tests/test-guard.test.ts" lines="252-259" lang="ts" />
+<LabSnippet lab="quality-golden-path" path="tests/test-guard.test.ts" lines="295-302" lang="ts" />
 
 The checklist line in the PR template:
 

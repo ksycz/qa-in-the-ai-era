@@ -148,7 +148,7 @@ Biome already needs a reason on every `biome-ignore` comment. The lab's `.github
 
 The golden path does step 5 as a Stage 0 check, `npm run check:suppressions`. It reads the comments in the changed code files and fails on a new one that starts with a suppression directive:
 
-<LabSnippet lab="quality-golden-path" path="scripts/suppression-guard.mjs" lines="18-21" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/suppression-guard.mjs" lines="20-23" lang="js" />
 
 A pull request can still add one, if its description has the line `Suppression added: <what>: <why>, approved by <name>`. That line records why. The approval is a code owner's review on GitHub, and the live demo's ruleset doesn't require that review yet. In CI the step runs the base branch's copy of the guard, so a pull request can't change the guard to pass itself:
 

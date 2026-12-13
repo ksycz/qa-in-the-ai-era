@@ -87,13 +87,13 @@ Stryker reads `mutation_score_min` from `quality.yml` and uses it as the break t
 
 In CI that is the `evidence` job, labelled with the tier. It has no stage number: it runs after Stage 1, beside Stages 2 and 3, and neither waits for it:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="203-218" mark="15" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="222-237" mark="15" />
 
 ### 4. Every risk has a test naming it (built)
 
 Stage 1 (`fast`) runs `npm run check:risks`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="191-192" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="210-211" />
 
 The script reads each risk, its requirement and its likelihood from `risks.yml`. It fails unless a `describe` title in the unit tests names both IDs, and it fails a risk whose likelihood is not low, medium or high:
 
@@ -125,7 +125,7 @@ It runs by hand (`npm run risk-coverage`) and is not a gate. The README says so 
 
 Stage 3 drives the transfer page in a real browser, with tests named after each risk. It starts once the smoke tests pass:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="254-258" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="284-288" />
 
 <LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="22-22" />
 
