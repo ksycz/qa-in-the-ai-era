@@ -23,6 +23,9 @@ a:hover { color: #a9dbff; }
 code, kbd, pre { font-family: var(--font-mono); }
 :not(pre) > code { background: var(--panel-2); border: 1px solid var(--line); padding: 0.1em 0.35em; border-radius: 5px; font-size: 0.88em; }
 table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+/* Guide tables sit in a box that scrolls sideways on a narrow screen, so the page itself never does. */
+.table-scroll { overflow-x: auto; margin: 0 0 1.1em; }
+.table-scroll > table { margin-bottom: 0; }
 /* Long paths and commands in a cell wrap instead of widening the page on a phone. */
 th, td { overflow-wrap: anywhere; }
 th, td { border-bottom: 1px solid var(--line); padding: 0.6em 0.8em; text-align: left; vertical-align: top; }

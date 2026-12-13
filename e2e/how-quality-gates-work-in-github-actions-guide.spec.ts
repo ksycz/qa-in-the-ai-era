@@ -18,13 +18,13 @@ test.describe('how quality gates work in GitHub Actions guide', () => {
   });
 
   test('the results table covers every stage result', async ({ page }) => {
-    const rows = page.locator('h3:has-text("How results count") + p + table tbody tr');
+    const rows = page.locator('h3:has-text("How results count") + p + .table-scroll table tbody tr');
     await expect(rows).toHaveCount(5);
     await expect(rows.last()).toContainText('and blocks merging');
   });
 
   test('every source links out', async ({ page }) => {
-    const sources = page.locator('h2:has-text("Sources") ~ table a');
+    const sources = page.locator('h2:has-text("Sources") ~ .table-scroll table a');
     await expect(sources).toHaveCount(7);
     await expect(sources.first()).toHaveAttribute('href', 'https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax');
   });
