@@ -18,7 +18,7 @@ Every source was fetched on **2026-12-11**. Each claim below was checked against
 | https://mastodon.social/@andrewnez/114302875075999244 (read via https://fosstodon.org/api/v1/statuses/114302875123810927, created 2025-04-08T14:44:20Z) | Nesbitt popularized "slopsquatting" in April 2025 and credited Seth Larson for the name | "Slopsquatting – when an LLM hallucinates a non-existent package name, and a bad actor registers it maliciously." / "Credit to @sethmlarson for the name" |
 | https://socket.dev/blog/slopsquatting-how-ai-hallucinations-are-fueling-a-new-class-of-supply-chain-attacks | Second source for the attribution | "coined by PSF Developer-in-Residence Seth Larson and popularized in a …" |
 | https://www.lasso.security/blog/ai-package-hallucinations | 2024: an empty package under a repeatedly suggested made-up Python name got more than 30,000 real downloads in three months | "I have decided to upload an empty package by the same name"; "In three months the fake and empty package got more than 30k authentic downloads!" |
-| https://genai.owasp.org/llmrisk/llm092025-misinformation/ | OWASP LLM09:2025 describes the slopsquatting scenario | "The model suggests insecure or non-existent code libraries"; "Attackers experiment with popular coding assistants to find commonly hallucinated package names." |
+| https://genai.owasp.org/llm2026/llm072026-misinformation/ (fetched 2026-12-13; the 2026 list, https://genai.owasp.org/top-10-for-llm-applications-2026/, names it "LLM07:2026 Misinformation") | OWASP LLM07:2026 describes the slopsquatting scenario | "references non-existent (hallucinated) packages"; "A coding assistant recommends a plausible but non-existent package, which an attacker has pre-registered under the hallucinated name" |
 | https://attack.mitre.org/techniques/T1195/001/ | Definition of typosquatting | "Adversaries may also employ \"typosquatting\" or name-confusion by choosing names similar to existing popular libraries or packages" |
 
 ## Checking a package
@@ -95,7 +95,8 @@ The owner's notes (`learning-payments-project-content.md`, "slopsquatting-secret
 - **BleepingComputer** article on slopsquatting: returned 403, could not verify.
 - **The Register** and **BankInfoSecurity** download numbers for the 2024 experiment (15,000+ and 35,000+): seen only in search snippets and they disagree. Used Lasso's own "more than 30k" instead.
 - **Seth Larson's own first use of the word**: not found on his blog; his Mastodon posts can't be searched without logging in. The draft says Nesbitt credited him, which is verified.
-- **OWASP LLM03:2025 Supply Chain**: doesn't mention made-up packages, so not cited.
+- **OWASP LLM03:2025 Supply Chain**: doesn't mention made-up packages, so not cited. In the 2026 list the Misinformation page says "the registration of hallucinated package names as a supply-chain vector is covered by LLM04:2026 Supply Chain"; not cited here, as the Misinformation scenario already supports the claim.
+- **OWASP LLM09:2025 Misinformation**: replaced by LLM07:2026 Misinformation (2026-12-13).
 - **OpenSSF npm Best Practices Guide on install scripts**: the guide has no `ignore-scripts` guidance; cited only for scopes and private registries.
 - **The company named in the Lasso write-up**: left out on purpose (the site never names a real company as a user).
 - **Vendor tools for package scoring (Socket, Snyk)**: not described, since their product docs weren't fetched. The draft says "commercial tools" generically.
