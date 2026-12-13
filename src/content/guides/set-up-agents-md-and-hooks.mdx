@@ -69,7 +69,7 @@ Its guardrails are written for an agent, and each one names the check that enfor
 
 <LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="33-40" />
 
-Claude Code reads it through a two-line `CLAUDE.md`, the import the Claude Code docs recommend:
+Claude Code reads it through a short `CLAUDE.md` that imports it and adds one Claude-specific line. The import is needed because the repo has a `CLAUDE.md`: with one present, Claude Code doesn't read `AGENTS.md` on its own:
 
 <LabSnippet lab="quality-golden-path" path="CLAUDE.md" lines="1-5" />
 
@@ -117,7 +117,7 @@ The golden path does the same. Its AGENTS.md tells the agent to ask when a requi
 
 <LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="9-10" />
 
-Its settings deny the `Edit` and `Write` tools in `requirements/`, and the command guard in step 5 blocks shell commands that change it:
+Its settings deny edits in `requirements/`. The `Edit(requirements/**)` rule is what protects the folder: Claude Code applies `Edit` rules to every built-in tool that edits files, `Write` included. The `Write(requirements/**)` line beside it does nothing on its own, because Claude Code doesn't match `Write(path)` rules. The command guard in step 5 blocks shell commands that change it:
 
 <LabSnippet lab="quality-golden-path" path=".claude/settings.json" lines="1-7" />
 
@@ -233,6 +233,7 @@ All fetched and checked on 2026-12-11.
 | [Claude Code: Memory (CLAUDE.md)](https://code.claude.com/docs/en/memory) | Locations, load timing, "not enforced configuration", under 200 lines, AGENTS.md import |
 | [Claude Code: Hooks reference](https://code.claude.com/docs/en/hooks) | Event list, `ask`/`allow` decisions, matcher, `CLAUDE_PROJECT_DIR`, "full user permissions" |
 | [Claude Code: Hooks guide](https://code.claude.com/docs/en/hooks-guide) | Deterministic control; exit code meanings |
+| [Claude Code: Permissions](https://code.claude.com/docs/en/permissions) | `Edit` rules cover every built-in editing tool; `Write(path)` rules don't match |
 | [Claude Code: Settings](https://code.claude.com/docs/en/settings) | Project settings committed and shared; scopes; deny example for `.env` |
 | [Claude Code: Best practices](https://code.claude.com/docs/en/best-practices) | Every line costs attention; rules without exceptions belong in a hook; prune by removing lines |
 | [GitHub: About hooks (Copilot)](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-hooks) | `.github/hooks/*.json`; `preToolUse` can deny; hooks run code |
