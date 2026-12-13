@@ -6,6 +6,7 @@ const tabs = (page: Page) => page.getByRole('navigation', { name: 'On this page'
 const PAGES: { path: string; links: (string | RegExp)[] }[] = [
   { path: '/quality-gates', links: ['The gate', 'Gate checks', 'Ready-made gates', 'Test types'] },
   { path: '/sre', links: ['Reliability targets', 'Metrics', 'Checks in production', 'Observability', /Incidents/, /Tooling/] },
+  { path: '/audits', links: ['Being audited', 'Standards', 'Regulation', 'Evidence', 'Worked example'] },
   { path: '/test-types', links: ['Functional', 'Non-functional'] },
   { path: '/radar', links: ['Adopt', 'Trial', 'Assess'] },
 ];

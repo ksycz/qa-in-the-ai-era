@@ -14,6 +14,7 @@ export const NAV: readonly NavItem[] = [
   { label: 'Quality gates', href: '/quality-gates', match: ['/quality-gates', '/test-types'] },
   { label: 'Guides', href: '/guides' },
   { label: 'SRE for QA', href: '/sre' },
+  { label: 'Audits', href: '/audits' },
   { label: 'Tools radar', href: '/radar' },
 ];
 
