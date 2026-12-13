@@ -35,7 +35,7 @@ ISTQB is not cited: its glossary needs a browser, and it was not checked for thi
 | https://martinfowler.com/articles/practical-test-pyramid.html | End-to-end tests are flaky | "They are notoriously flaky and often fail for unexpected and unforeseeable reasons." |
 | https://testing.googleblog.com/2015/04/just-say-no-to-more-end-to-end-tests.html | End-to-end tests simulate users | "Typically, these tests simulate real user scenarios." |
 | same | 70/20/10 first guess | "As a good first guess, Google often suggests a 70/20/10 split: 70% unit tests, 20% integration tests, and 10% end-to-end tests." |
-| https://kentcdodds.com/blog/the-testing-trophy-and-testing-classifications | Testing trophy | "Write tests. Not too many. Mostly integration." |
+| https://kentcdodds.com/blog/the-testing-trophy-and-testing-classifications | Testing trophy; the line is Guillermo Rauch's tweet, which the post embeds | "Write tests. Not too many. Mostly integration." |
 
 ## Author's reasoning (no outside source)
 

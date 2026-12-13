@@ -1,0 +1,218 @@
+---
+title: Write property-based tests
+description: Find properties in a requirement, write them with fast-check in Vitest, replay a failure from its seed, set the run count and seed in CI, and check the properties by breaking the code.
+section: techniques
+order: 24.5
+gateJobs: []
+format: how-to
+pair: property-based-tests
+tldr: Read the requirement and write down the rules that hold for any input. Write each one with fast-check, run it in Vitest beside the example tests, print and fix the seed in CI, and prove each property fails when you break the code.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [property-based testing, fast-check, vitest, seeds, mutation testing]
+labs:
+  - lab: quality-golden-path
+    label: tests/transfer-limit.property.test.ts · rules that hold for any amounts
+    path: tests/transfer-limit.property.test.ts
+  - lab: quality-golden-path
+    label: tests/send-transfer.test.ts · REQ-TL-9, one key uses the limit once, and a model-based property
+    path: tests/send-transfer.test.ts
+  - lab: quality-golden-path
+    label: tests/fast-check.setup.ts · fixed seed and 100 runs on the PR gate
+    path: tests/fast-check.setup.ts
+  - lab: quality-golden-path
+    label: .github/workflows/nightly-properties.yml · random seeds each night
+    path: .github/workflows/nightly-properties.yml
+status: published
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This is for a QA engineer or developer who wants tests that check a rule for any input, not only for the examples someone picked. It matters most when an agent wrote the code. You need a TypeScript or JavaScript project with Vitest and a written requirement for the code under test. The steps use fast-check. Hypothesis (Python) works the same way with different names. For what a property is, and why properties catch what agent-written example tests miss, read [Property-based tests](/guides/property-based-tests).
+
+## Write the properties
+
+### 1. Find the properties in the requirement
+
+Read the requirement, not the code. For each rule, ask: "is this true for any input, or only for this example?" Then sort the rules by kind:
+
+| Ask | Kind | From a transfer-limit requirement |
+|---|---|---|
+| What must always be true? | Invariant | What is left today is never negative |
+| Is there a value where the answer must flip? | Metamorphic, boundary | Exactly what is left is approved; one cent more is rejected |
+| Does doing it twice change anything? | Idempotence | The same transfer sent again with one key uses the limit once |
+| Can I undo it? | Round trip | Formatting cents as euros and parsing them back gives the same cents |
+| Is there a simpler way to get the same answer? | Oracle | A slow, obvious version of the calculation |
+| What must never happen? | Never crashes | Any text in the amount field gives a decision, not an exception |
+
+Write each property as one sentence first, and name the requirement it comes from. If you can't name one, the property may be checking the code against itself.
+
+When you ask an agent to help, give it the requirement and this table, not the source file.
+
+### 2. Write one with fast-check in Vitest
+
+Install fast-check and, if you like, its Vitest integration:
+
+```bash
+npm install --save-dev fast-check @fast-check/vitest
+```
+
+A property has generators for the inputs and a predicate for the rule. With plain fast-check, `fc.assert` runs it inside a normal Vitest test:
+
+```ts
+import fc from 'fast-check';
+import { it, expect } from 'vitest';
+import { decideTransfer } from '../src/transfer-limit';
+
+// REQ-TL-4: what is left today is never negative.
+it('what is left is never negative, for any amounts', () => {
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 1, max: 1_000_000 }),   // amount in cents
+      fc.integer({ min: 0, max: 10_000_000 }),  // sent today
+      fc.integer({ min: 0, max: 10_000_000 }),  // daily limit
+      (amountCents, sentTodayCents, dailyLimitCents) => {
+        const d = decideTransfer({ amountCents, sentTodayCents, dailyLimitCents });
+        expect(d.remainingTodayCents).toBeGreaterThanOrEqual(0);
+      },
+    ),
+  );
+});
+```
+
+`@fast-check/vitest` gives the same thing a shorter form, `test.prop([...generators])('name', predicate)`.
+
+Vitest itself is adding related features. Its [5.2.0-beta.2 release](https://github.com/vitest-dev/vitest/releases/tag/v5.2.0-beta.2) lists an experimental `examples` test option and shrinking of random values from failed tests. It is a beta, so check the stable release notes before you rely on it.
+
+Rules for the generator:
+
+- Cover the whole valid range the requirement allows, not a convenient part of it.
+- Build the boundary into the input when random values would rarely reach it. For "reaching the limit exactly is allowed", generate what was sent and what is left, then set the limit to their sum.
+- Avoid `.filter()` and `fc.pre()` where you can. Each one removes inputs from the test. If only one case needs a precondition, give it a property of its own. The lab's REQ-TL-1/2 test runs its roomy and tight sides as two `fc.assert` calls, so `fc.pre` on the tight side doesn't throw away runs of the roomy side.
+
+Keep the example tests from the requirement beside the properties. They document the rule with real values.
+
+### 3. Reproduce a failure from its seed
+
+When a property fails, fast-check prints a report like this one from its docs:
+
+```text
+Property failed after 1 tests
+{ seed: -1819918769, path: "0:...:3", endOnFailure: true }
+Counterexample: [[2,1000000000]]
+Shrunk 66 time(s)
+```
+
+- **Counterexample** is the smallest failing input after shrinking. Start debugging there.
+- **seed** and **path** replay this exact failure. Paste them into the test as a second argument to `fc.assert`, run it, fix the code, then remove them:
+
+```ts
+fc.assert(property, { seed: -1819918769, path: '0:...:3', endOnFailure: true });
+```
+
+Then keep the counterexample for good, so the bug stays covered whatever the seed. Add it to the property's `examples` option, which fast-check tries "at every run", or write it as a plain example test. In Hypothesis, the `@example` decorator does the same job.
+
+```ts
+fc.assert(property, { examples: [[2, 1000000000]] });
+```
+
+### 4. Set the run count and the seed in CI
+
+fast-check runs each property 100 times by default. Hypothesis also stops after 100 test cases by default. Set both numbers on purpose, in one place, with `fc.configureGlobal` in a Vitest setup file:
+
+```ts
+// vitest.setup.ts, listed in setupFiles in vitest.config.ts
+import fc from 'fast-check';
+
+const seed = process.env.FC_SEED ? Number(process.env.FC_SEED) : undefined;
+fc.configureGlobal({
+  numRuns: process.env.CI ? 200 : 100,
+  ...(seed !== undefined && { seed }),
+});
+```
+
+Then choose one of the two accepted seed policies and write it down:
+
+- **A new random seed on every run, printed on failure.** This is fast-check's default: leave `FC_SEED` unset. Every run explores new inputs. The cost is that a pull request can go red on a bug it didn't cause. Make sure the CI log keeps the seed, so anyone can replay the failure.
+- **A fixed seed in the required pull request check, and random seeds on a schedule.** Set `FC_SEED` in the job that runs the required check, so every rerun gives the same result:
+
+  ```yaml
+  # .github/workflows/quality.yml, in the job that runs the tests
+  env:
+    FC_SEED: '20261213'
+  ```
+
+  Then run the same tests nightly without `FC_SEED` and with a higher run count, to keep finding new inputs. A failure there becomes an issue, not a blocked pull request. The cost is that the pull request check only ever explores one set of inputs. Hypothesis has a `derandomize` setting for this policy, which its docs say is "designed to enable deterministic CI tests".
+
+With either policy, keep every failing input a run finds as a permanent example (step 3).
+
+The golden path lab uses the second policy. An unrelated pull request shouldn't go red because of a random input, and an agent that sees a random red test tends to "fix" the test instead of reporting the bug. Its setup file keeps a fixed seed and fast-check's default of 100 runs as the fallback, and reads `FC_SEED` and `FC_NUM_RUNS` when a job sets them:
+
+<LabSnippet lab="quality-golden-path" path="tests/fast-check.setup.ts" lines="9-26" />
+
+Its nightly workflow picks a random seed itself, so the seed is in the log even when nothing fails, and runs 20,000 inputs per property. A failure there writes the seed, path and counterexample to the job summary:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/nightly-properties.yml" lines="43-60" />
+
+The lab's README then makes the counterexample a permanent example, as in step 3:
+
+<LabSnippet lab="quality-golden-path" path="README.md" lines="135" lang="md" />
+
+Changing `numRuns`, the seed policy or a generator changes how much the tests check. Treat it like changing a test: a person reviews it.
+
+### 5. Check it works by breaking the code
+
+A property that never fails proves nothing. For each property:
+
+1. Change the line the rule depends on, for example `<=` to `<` in the limit check.
+2. Run the property. It must fail, and the counterexample should point at the rule.
+3. Put the line back.
+
+To do this for every line at once, run [mutation testing](/test-types/mutation). A surviving mutant next to a property means the generator never reaches the input that would kill it, or the predicate doesn't check that part of the result.
+
+## In the lab
+
+The golden path lab runs its property tests in Stage 1 · Fast, in the same `npm test` step as the example tests. The idempotence property for REQ-TL-9 sends one approved transfer several times with the same key and checks the limit is used once:
+
+<LabSnippet lab="quality-golden-path" path="tests/send-transfer.test.ts" lines="180-195" />
+
+For the same rule, the lab also has a model-based property: fast-check's `fc.commands` builds random sequences of requests, and `fc.modelRun` runs each sequence against the real code and a small model. The model is the oracle for one part of the rule only. It holds each key's first amount and answer, and what was sent today, and it takes the first answer from the real code rather than deciding the limit itself. The command and its model:
+
+<LabSnippet lab="quality-golden-path" path="tests/send-transfer.test.ts" lines="211-250" />
+
+The property uses three keys and four amounts, so keys come back often. Two of the amounts differ by one cent, the edge of "the same body". See [Write state transition tests](/guides/write-state-transition-tests) for how this property maps to the key's state table.
+
+## Check it works, and its limits
+
+- **It works** when each property fails after you break the line its rule depends on, and mutation testing leaves no surviving mutant on the lines the property is about.
+- **It can't find** inputs the generator never produces. A narrow range or a heavy filter hides bugs as well as a missing test does.
+- **It can't tell** whether the rule itself is right. A property written from a wrong requirement checks the wrong thing for every input.
+- **A fixed seed** gives a stable check but explores the same inputs every time. Add the scheduled run with new seeds to keep exploring.
+- **It is slower** than one example. 100 runs of a slow test add up. Keep properties to fast, pure functions in the fast stage.
+
+## Pitfalls
+
+- **A predicate that copies the code.** If the test computes the expected decision with the code's own formula, a misreading of the requirement in the code is copied into the test, and the test still passes. Use an invariant, a model or a value from the requirement.
+- **A generator narrowed to make the test pass.** In agent-written changes, look for new `.filter()` calls, smaller ranges, a lower `numRuns` or `endOnFailure` used to skip shrinking.
+- **A seed left in the test after debugging.** It pins that test to one sequence for ever. Remove it, and keep the counterexample in `examples` or as an example test.
+- **No seed in the CI log.** A failure you can't replay gets marked flaky and ignored.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [fast-check 4.x docs: Read test reports](https://v4.fast-check.dev/docs/tutorials/quick-start/read-test-reports/) | The failure report format; replaying with seed and path |
+| 2 | [fast-check 4.x docs: Global settings](https://v4.fast-check.dev/docs/configuration/global-settings/) | `configureGlobal` as the way to share settings, and a setup file for test frameworks |
+| 3 | [fast-check source at v4.3.0: Parameters](https://github.com/dubzzz/fast-check/blob/v4.3.0/packages/fast-check/src/check/runner/configuration/Parameters.ts) | 100 runs by default; the `examples` option |
+| 4 | [@fast-check/vitest README at v4.3.0](https://github.com/dubzzz/fast-check/blob/v4.3.0/packages/vitest/README.md) | The install line and `test.prop` |
+| 5 | [Hypothesis: Configuring test settings](https://hypothesis.readthedocs.io/en/latest/tutorial/settings.html), [Replaying failed tests](https://hypothesis.readthedocs.io/en/latest/tutorial/replaying-failures.html) and [API reference](https://hypothesis.readthedocs.io/en/latest/reference/api.html) | 100 test cases by default; `@example`; `derandomize` for deterministic CI |
+| 6 | [Scott Wlaschin: Choosing properties for property-based testing](https://fsharpforfunandprofit.com/posts/property-based-testing-2/) | Patterns for finding properties |
+| 7 | [Vitest 5.2.0-beta.2 release notes](https://github.com/vitest-dev/vitest/releases/tag/v5.2.0-beta.2) | Experimental `examples` option and shrinking of random values |
+
+Related pages: [Property-based tests](/guides/property-based-tests), [Property-based test type](/test-types/property-based), [Write boundary value tests](/guides/write-boundary-value-tests), [Mutation testing](/guides/mutation-testing), [Tests from requirements](/guides/tests-from-requirements).
+
+<LabLinks labs={frontmatter.labs} />

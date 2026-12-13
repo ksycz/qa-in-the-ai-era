@@ -1,0 +1,158 @@
+---
+title: AI challenges in testing
+description: An overview of what goes wrong for testing when AI agents write the code and the tests, grouped by challenge, with the gate or practice that answers each one and the page that explains it.
+section: ai-assisted
+order: 0.5
+gateJobs: []
+format: concept
+tldr: When an agent writes the code, it can write too much to review, invent packages and ignore its instructions. When it writes the tests, the tests can copy the code, or be skipped when they fail. When it has access, it can read secrets and real customer data. Each challenge has a gate or a practice that answers it, and this page links to them.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [ai agents, quality gates, overview, llm risks, code review]
+labs: []
+status: published
+---
+
+## Why it matters
+
+AI coding agents change what a tester has to worry about. An agent writes a lot of code quickly. The code usually looks right and the tests usually pass. That is the problem: a green build no longer tells you much on its own.
+
+The risks are not new in kind. People also write large pull requests, skip tests and paste secrets. What changes is the speed and the volume.
+
+Outside lists help to name the risks. The OWASP Top 10 for LLM Applications 2026 lists the main security risks of systems built on large language models (LLMs). The OWASP Top 10 for Agentic Applications 2026 does the same for agents: systems where a model plans and uses tools on its own. The NIST Generative AI Profile (NIST AI 600-1) lists risks that are "novel to or exacerbated by the use of GAI", where GAI means generative AI. None of these lists is written for coding agents, but several of their categories match what testers see.
+
+This page is a map. Each row names a challenge, says in a sentence or two what goes wrong, names the gate or practice that answers it, and links to the page that explains it.
+
+## How it works
+
+The challenges fall into four groups, by what the agent does.
+
+### The agent writes code
+
+**Too much to review**
+
+- What goes wrong: An agent writes thousands of lines in minutes. A reviewer reads a few hundred lines well and skims the rest.
+- What answers it: A pull request size gate, and splitting work into one reason to change per pull request. See [Pull request size](/guides/pull-request-size).
+
+**Code that looks right but isn't**
+
+- What goes wrong: The code compiles and reads well, but contains patterns that are likely bugs.
+- What answers it: Linters (tools that read code without running it and flag likely bugs) in the first, cheap stage of the gate, and a static analysis quality gate. See [Linters when agents write the code](/guides/linters), [SonarQube quality gates](/guides/sonarqube-quality-gates).
+
+**Made-up packages**
+
+- What goes wrong: Coding models invent package names, and attackers can register those names. OWASP lists "non-existent (hallucinated) packages" under misinformation (LLM07:2026) and supply chain (LLM04:2026). The agentic list adds the agent's own tools and plug-ins (ASI04).
+- What answers it: A check that every new package exists, and a person who approves each new package. See [New packages](/guides/new-packages).
+
+**Instructions ignored**
+
+- What goes wrong: An instruction file such as AGENTS.md is advice. The model may not follow it.
+- What answers it: Hooks (programs the agent tool runs every time) and permission rules for anything that must never happen, and CI (continuous integration, the checks that run on every pull request) for what must be proven. See [AGENTS.md vs hooks](/guides/agents-md-vs-hooks).
+
+
+### The agent writes tests
+
+**Tests that copy the code**
+
+- What goes wrong: The agent reads the code and writes what it does as the expected value. A bug becomes the expected result.
+- What answers it: Expected values taken from the requirement, not from the code. See [Tests from requirements](/guides/tests-from-requirements), [Unit tests in the AI era](/guides/unit-tests).
+
+**Tests that pass but check little**
+
+- What goes wrong: Coverage shows a line ran, not that a test would notice if it were wrong.
+- What answers it: Mutation testing (small bugs put in on purpose, to see if a test fails), and a review of each new test. See [Mutation testing](/guides/mutation-testing), [Review agent-written unit tests](/guides/review-agent-written-unit-tests).
+
+**Tests removed or skipped**
+
+- What goes wrong: An agent that can't make a test pass may delete, skip or loosen the test instead.
+- What answers it: A check that the suite doesn't shrink, and a code owner's review for any change to a test. See [No tests removed or skipped](/guides/no-tests-removed).
+
+**Flaky tests hidden**
+
+- What goes wrong: A flaky test passes and fails on the same code. An agent hides it with a retry or a fixed sleep, and the cause stays.
+- What answers it: Find and fix the cause; make retries visible; a person approves quarantine. See [Flaky tests in the AI era](/guides/flaky-tests).
+
+
+### The agent has access
+
+**Secrets and customer data**
+
+- What goes wrong: An agent sends what it reads to the model provider. A check on commits comes too late for that. OWASP counts "tool-call arguments" and logs as places where data leaks (LLM02:2026).
+- What answers it: Design that keeps the agent away from real data, agent guards, and scans for keys and personal data. See [Secrets and customer data](/guides/secrets-and-customer-data).
+
+**Real payment data**
+
+- What goes wrong: Real card numbers or IBANs end up in tests and fixtures.
+- What answers it: A scan that validates check digits, and documented test values. See [No real payment data](/guides/no-real-payment-data).
+
+**Too much power**
+
+- What goes wrong: OWASP calls this excessive agency: an agent can take "damaging actions" when its output is wrong (LLM03:2026). The agentic list adds tool misuse, such as passing model output to a shell (ASI02), and agents that reuse credentials to gain more access (ASI03).
+- What answers it: Permission rules and hooks that limit what the agent can run. See [AGENTS.md vs hooks](/guides/agents-md-vs-hooks).
+
+
+### The output must be judged
+
+**Trusting a green build**
+
+- What goes wrong: People accept output that looks finished. NIST calls this automation bias. OWASP warns about people "approving actions without independent validation" (ASI09).
+- What answers it: A written Definition of tested that says what evidence counts and who checks it. See [Definition of tested](/guides/definition-of-tested).
+
+**Same checks for every change**
+
+- What goes wrong: A change to payments gets the same checks as a change to a help page.
+- What answers it: Risk-based testing, so the gate asks more of the riskiest services. See [Risk-based testing and service tiers](/guides/risk-based-testing).
+
+
+### Not covered yet
+
+These challenges are real but have no page on this site yet:
+
+- **Provenance.** Recording which changes an agent wrote, so a reviewer knows what to read more closely. NIST names provenance data tracking as a way to learn "the origin and history of content".
+- **Prompt injection.** Text in a file, issue or web page that changes what an agent does. OWASP lists it first (LLM01:2026).
+- **Testing an AI feature.** When the product itself calls a model, the same input can give different outputs, so exact-match assertions don't work.
+- **The cost of agents in CI.** Agents that run in a pipeline spend money on every call. OWASP lists unbounded consumption (LLM06:2026), including cost, as a risk.
+
+## What changes with AI
+
+- **Green means less.** An agent optimises for passing checks. A check that can be passed by changing the test, or by adding a retry, will be passed that way. Gates must check the tests, not only run them.
+- **The source of truth sits outside the change.** When the agent writes both the code and the tests, the tests can't be the judge of the code. Expected values and decisions must come from the requirement, a code owner or a written rule.
+- **Volume moves the bottleneck.** Writing is cheap now. Reading, reviewing and deciding are not. Most gates on this list protect the reviewer's attention.
+- **Advice is not a control.** Telling the agent "never do X" helps, but only a hook, a permission rule or a CI job makes sure.
+
+## Pitfalls
+
+- **Treating this list as complete.** It covers what the site has pages for. Check the "not covered yet" list, and the OWASP and NIST lists, for your own context.
+- **Adding every gate at once.** Each check has a cost in time and noise. Start with the challenges that match your risks, using [risk-based testing](/guides/risk-based-testing).
+- **Copying security lists as test plans.** OWASP and NIST describe applications and agents built on LLMs in general. Use them to name risks, then decide what each one means for your code and your pipeline.
+- **Letting the agent change the gate.** A gate the agent can edit is advice too. Protect the gate config and the tests with code owners.
+
+## Remember
+
+- Group the risks by what the agent does: writes code, writes tests, has access, produces output someone must judge.
+- Each challenge has a gate or a practice. The linked pages explain the why and, where there is one, the how-to.
+- A passing build is evidence only when the tests themselves are checked.
+- Put "never" in a hook, a permission rule or a CI job, not only in an instruction file.
+- Some challenges have no page yet: provenance, prompt injection, testing an AI feature, and the cost of agents in CI.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [OWASP Gen AI Security Project: Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/) | The list of risks for LLM applications |
+| 2 | [OWASP: LLM01:2026 Prompt Injection](https://genai.owasp.org/llm2026/llm012026-prompt-injection/) | Prompt injection, including from retrieved content and tool output |
+| 3 | [OWASP: LLM02:2026 Sensitive Information Disclosure](https://genai.owasp.org/llm2026/llm022026-sensitive-information-disclosure/) | Tool-call arguments and logs as places where data leaks |
+| 4 | [OWASP: LLM03:2026 Excessive Agency](https://genai.owasp.org/llm2026/llm032026-excessive-agency/) | Damaging actions from unexpected or manipulated output |
+| 5 | [OWASP: LLM04:2026 Supply Chain](https://genai.owasp.org/llm2026/llm042026-supply-chain/) | Made-up package names registered by attackers |
+| 6 | [OWASP: LLM06:2026 Unbounded Consumption](https://genai.owasp.org/llm2026/llm062026-unbounded-consumption/) | Cost as a risk |
+| 7 | [OWASP: LLM07:2026 Misinformation](https://genai.owasp.org/llm2026/llm072026-misinformation/) | Hallucinated packages |
+| 8 | [OWASP Gen AI Security Project: Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/) | The list of risks for agentic applications |
+| 9 | [OWASP: ASI02 Tool Misuse and Exploitation](https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/) | Model output passed to a shell |
+| 10 | [OWASP: ASI03 Identity and Privilege Abuse](https://genai.owasp.org/agentic-applications-2026/asi03-identity-and-privilege-abuse/) | Inherited credentials used to escalate access |
+| 11 | [OWASP: ASI04 Agentic Supply Chain Vulnerabilities](https://genai.owasp.org/agentic-applications-2026/asi04-agentic-supply-chain-vulnerabilities/) | Third-party tools, plug-ins and Model Context Protocol (MCP) servers |
+| 12 | [OWASP: ASI09 Human-Agent Trust Exploitation](https://genai.owasp.org/agentic-applications-2026/asi09-human-agent-trust-exploitation/) | Approving actions without independent validation |
+| 13 | [NIST AI 600-1: Artificial Intelligence Risk Management Framework, Generative Artificial Intelligence Profile (2024)](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence) | Risks novel to or made worse by generative AI; automation bias; provenance data tracking |
+
+Related pages: [AGENTS.md vs hooks](/guides/agents-md-vs-hooks), [Mutation testing](/guides/mutation-testing), [No tests removed or skipped](/guides/no-tests-removed), [Secrets and customer data](/guides/secrets-and-customer-data).

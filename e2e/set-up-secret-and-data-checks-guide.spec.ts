@@ -24,9 +24,14 @@ test.describe('set up checks for secrets and customer data guide', () => {
   });
 
   test('the layers table says what each layer stops and misses', async ({ page }) => {
-    const table = page.locator('h3:has-text("Layers") ~ table').first();
+    const table = page.locator('h3:has-text("Layers") ~ .table-scroll table').first();
     await expect(table.locator('th')).toHaveText(['Layer', 'Stops', 'Misses']);
     await expect(table.locator('tr', { hasText: 'Payment-data scan' })).toContainText('card numbers from the few schemes');
+  });
+
+  test('lists the scan\'s own stated misses with their lines at the pin', async ({ page }) => {
+    await expect(page.locator('article li', { hasText: 'Some IBAN layouts' })).toContainText('lines 64 to 66');
+    await expect(page.locator('article li', { hasText: 'Some card layouts' })).toContainText('lines 102 to 105');
   });
 
   test('the agent guards for secrets and customer data are marked as planned', async ({ page }) => {
@@ -45,7 +50,7 @@ test.describe('set up checks for secrets and customer data guide', () => {
   });
 
   test('every source links out', async ({ page }) => {
-    const sources = page.locator('h2:has-text("Sources") ~ table a');
+    const sources = page.locator('h2:has-text("Sources") ~ .table-scroll table a');
     await expect(sources).toHaveCount(7);
     await expect(sources.first()).toHaveAttribute('href', /cheatsheetseries\.owasp\.org/);
   });

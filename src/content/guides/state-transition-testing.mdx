@@ -1,0 +1,180 @@
+---
+title: State transition testing
+description: Model a feature as states, events, guards and actions, draw it as a diagram or a state table, and test the invalid transitions that agents leave out.
+section: techniques
+order: 23
+format: concept
+pair: write-state-transition-tests
+gateJobs: []
+tldr: When the right answer depends on what happened before, model the feature as states and events. Put the model in a state table, where every state and event pair is a cell, so the invalid transitions are visible. Test every valid transition and attempt every invalid one. Agents test the happy path through the states, so the invalid cells are where a person adds the most.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [state transition testing, state table, test design, ISTQB, model-based testing, idempotency]
+labs:
+  - lab: quality-golden-path
+    label: requirements/idempotent-transfers.md · REQ-TL-9 and its examples
+    path: requirements/idempotent-transfers.md
+  - lab: quality-golden-path
+    label: src/send-transfer.ts · sendTransferOnce, the key's two states
+    path: src/send-transfer.ts
+  - lab: quality-golden-path
+    label: tests/transfer-api.test.ts · Idempotency-Key tests over HTTP
+    path: tests/transfer-api.test.ts
+  - lab: quality-golden-path
+    label: tests/send-transfer.test.ts · a model-based property for REQ-TL-9
+    path: tests/send-transfer.test.ts
+status: published
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+Some features give a different answer to the same request, depending on what happened before. A payment can be refunded after it is captured, but not before. A transfer sent twice with the same `Idempotency-Key` header should be sent once. The second request looks the same as the first. Only the history is different.
+
+Tests that pick inputs one at a time, like boundary value or equivalence partition tests, don't see that history. **State transition testing** does. You describe the feature as a set of **states** and the **events** that move it between them. Then you test the moves, including the moves that must not happen.
+
+The bugs it finds are expensive in fintech: a refund on a payment that was never captured, a transfer sent twice after a retry, a cancelled payment that is captured anyway. Each is a transition the code allowed and the requirement forbids.
+
+## How it works
+
+### The model: states, events, guards and actions
+
+The ISTQB Foundation Level syllabus describes the model in section 4.2.4 [1]:
+
+- A **state** is a situation the system can be in, such as "authorized" or "captured".
+- An **event** is something that happens to the system, such as "capture" or "refund". An event starts a transition from one state to another.
+- A **guard** (or guard condition) is a condition that must be true for the transition to happen. For example, "refund [amount ≤ captured amount]".
+- An **action** is what the software does during the transition, such as sending money or returning an error.
+
+The syllabus gives a common way to label a transition: "event [guard condition] / action" [1]. You can leave out the guard or the action when there is none.
+
+### Two views: the state diagram and the state table
+
+A **state diagram** draws states as boxes and transitions as arrows. It is easy to read, but it only shows the arrows that exist. A missing arrow is easy to overlook.
+
+A **state table** holds the same model in a grid. Rows are states, columns are events, and each cell holds the target state and the action [1]. The syllabus calls it a model "equivalent to a state diagram" [1]. The difference is that the table also shows the **invalid transitions**: the cells where an event should not move the system at all. In the syllabus, invalid transitions are the empty cells [1].
+
+That is why the table matters for testing. A diagram with 4 states and 4 events shows maybe 6 arrows. The table has 16 cells. The 10 cells without an arrow are 10 questions: what should happen if this event arrives in this state? Rejected? Ignored? An error code? A requirement often doesn't say.
+
+### Coverage: three levels
+
+The syllabus discusses three coverage criteria [1]:
+
+| Criterion | What you must test | Strength |
+|---|---|---|
+| **All states** | Every state is reached at least once | Weakest. You can reach every state without trying every transition. |
+| **Valid transitions** (also called **0-switch**) | Every valid transition at least once | The syllabus calls it "the most widely used coverage criterion" [1]. |
+| **All transitions** | Every valid transition, and an attempt at every invalid one | Strongest. The syllabus says it should be a minimum for mission and safety-critical software [1]. |
+
+"0-switch" means each test item is a single transition, with zero switches between transitions. Longer items, such as pairs of transitions in a row (1-switch), exist but are not part of the Foundation syllabus.
+
+For the invalid transitions, the syllabus advises testing **one invalid transition per test case** [1]. If one test tries two forbidden moves, the first rejection can hide a bug in the second. The syllabus calls this "defect masking" [1].
+
+A test case is usually a **sequence of events**, and one test may cover several transitions [1]. To test the transition from "captured" to "refunded", the test first has to authorize and capture.
+
+### An example: a card payment
+
+A card payment often has these states: **authorized** (the bank holds the money), **captured** (the merchant takes it), **refunded**, **charged back** (the cardholder's bank reverses it after a dispute) and **voided** (the hold is released before capture). This is a simplified illustration, not any one provider's model.
+
+| State \ Event | capture | void | refund | chargeback |
+|---|---|---|---|---|
+| authorized | captured / take money | voided / release hold | invalid | invalid |
+| captured | invalid | invalid | refunded / return money | charged back / reverse money |
+| refunded | invalid | invalid | invalid | ask: can a refunded payment be disputed? |
+| charged back | invalid | invalid | invalid | invalid |
+| voided | invalid | invalid | invalid | invalid |
+
+The table has 20 cells. Only 4 are valid transitions, so valid transitions coverage needs 4 transitions. All transitions coverage needs all 20. One cell is a real question for the product owner: card networks and providers have their own rules on disputes, and the table makes you ask.
+
+Real providers add more states. Stripe's PaymentIntent, for example, has a `requires_capture` status when authorization and capture are separate [2]. Its docs state a guard and a final state in one rule: you can cancel "before it reaches a `processing` or `succeeded` state", and cancelling "can’t be undone" [2].
+
+### State transitions and property-based testing
+
+A state table with 3 or 4 events already allows many sequences. Hand-written tests cover the transitions one at a time. **Model-based testing** goes further: a tool generates long random sequences of events and checks the system against a simple model after each step.
+
+The property-based testing library [fast-check](/guides/property-based-tests) supports this with **commands**. Each command has a `check(model)` method that is true if the command "can be executed given the current state", and a `run(model, real)` method that applies it to the system and the model and checks they agree [3]. `fc.commands` builds the random sequences, and `fc.modelRun` runs them [3]. When a sequence fails, fast-check shrinks it to a shorter one that still fails [3].
+
+fast-check's docs give one warning that matters here: the model should be "a simplified representation" of the system, not "a carbon copy" [3]. A model that copies the code's logic agrees with the code's bugs.
+
+Use hand-written tests for each cell in the table. Add a model-based property when bugs could come from longer sequences, such as a refund, then a partial refund, then a chargeback.
+
+### In the lab: an Idempotency-Key
+
+The golden path lab has a rule, REQ-TL-9, about the `Idempotency-Key` header on `POST /transfers`. A client sends the same key with a repeat of the same request, for example after a timeout. The server must send the transfer once.
+
+Each key has two states:
+
+- **unused**: the server has not seen the key, or saw it only on a request that failed its input checks;
+- **decided**: the server has decided a transfer with this key (approved or rejected, status 200), and kept the request and the answer.
+
+The event is "a request with this key arrives". Guards on the event decide what happens:
+
+| State \ Event | request, same body as the kept one | request, different body | request that fails the input checks |
+|---|---|---|---|
+| unused | decided / decide, send if approved, 200 | decided / decide, send if approved, 200 | unused / 400, nothing sent |
+| decided | decided / the first answer again, no limit used | **invalid** / 422, nothing sent | decided / 400, nothing sent, the first answer kept |
+
+In the `unused` row nothing is kept yet, so any valid request is decided. "Same body" means the same customer and the same amount in cents. REQ-TL-9 also says a request that fails the API's input checks gets 400 "before its key is looked at". So an `unused` key stays `unused`, and a `decided` key keeps its first answer.
+
+The examples table in the requirement walks the key through these states:
+
+<LabSnippet lab="quality-golden-path" path="requirements/idempotent-transfers.md" lines="18-28" />
+
+The code holds the state in one place. `keys.find(key)` is the state check. A key that was seen gets either the first answer or `KEY_REUSED` (422 in the API):
+
+<LabSnippet lab="quality-golden-path" path="src/send-transfer.ts" lines="37-43" />
+
+The requirement leaves "how long a key is kept" out of scope, so there is no transition from `decided` back to `unused` to test.
+
+Every cell of the table has at least one test over HTTP in `tests/transfer-api.test.ts`. The `decided` row's third cell is the newest. A decided key sent with a bad body gets 400, nothing is sent, and a repeat still gets the first answer:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="264-274" />
+
+The lab also has a model-based property for REQ-TL-9 in `tests/send-transfer.test.ts`. Its model holds only each key's first amount and answer, and what was sent today. It does not decide the limit; it takes the first answer from the real code. It uses three keys and four amounts, so keys come back often:
+
+<LabSnippet lab="quality-golden-path" path="tests/send-transfer.test.ts" lines="252-274" />
+
+## What changes with AI
+
+**Agents test the happy path through the states.** Asked to "test the payment flow", an agent usually writes authorize, then capture, then refund. That reaches three of the five states and two of the four valid transitions: not even all states coverage, and no invalid transition. It rarely tries a refund before capture, or a capture after a void. The invalid cells are the ones a person needs to ask for by name.
+
+**Agents can draw the state table; a person checks the empty cells.** An agent is good at reading a requirement and listing states and events. Ask it for the full table, every state against every event, with each cell either a target state or "invalid". Then read the cells it filled without a source in the requirement. A guess in a cell looks the same as a fact. Mark each guess as a question, as [Tests from requirements](/guides/tests-from-requirements) does for any unclear rule.
+
+**An agent that "fixes" a test may open a forbidden transition.** A test that expects 422 for a reused key fails after a change. The quickest fix for the agent is to change the code or the test so the request is accepted. The test now passes, and the code allows a transition the requirement forbids. In review, treat any change to an "invalid" cell as a change to the requirement, and ask who agreed to it.
+
+**Agents copy the code into the model.** When an agent writes a model-based test, it may write a model that repeats the system's logic. Then the model and the code agree on every bug. Keep the model simpler than the code [3], and take its rules from the requirement.
+
+## Pitfalls
+
+- **Only the diagram.** Arrows show what may happen. They hide what must not. Draw the table too.
+- **Empty cells read as "nothing happens".** An empty cell can mean "rejected", "ignored" or "nobody thought about it". Write "invalid" and the expected response in each cell, or mark it as a question.
+- **States that are really data.** "Balance is 10.00" is not a state. Use states for situations where the same event gives a different answer. Use boundary values for numbers.
+- **Several invalid transitions in one test.** The first rejection hides the next one [1].
+- **Final states without tests.** A refunded or voided payment should reject every event. Those rows are easy to skip because they are boring.
+- **Checking the status, not the action.** A test that a 422 came back should also check that nothing was sent. The lab's tests in `tests/transfer-api.test.ts` check the limit left after each 422.
+
+## Remember
+
+- Use state transition testing when the answer depends on history.
+- Rows are states, columns are events, every cell is filled or marked invalid.
+- Valid transitions (0-switch) coverage is common. All transitions coverage adds the invalid ones, and fintech code needs it.
+- One invalid transition per test.
+- Agents test the happy path. Ask for the invalid cells by name, and review any change to them as a change to the requirement.
+- For long sequences, add a model-based property, with a model simpler than the code.
+
+Related techniques: [Equivalence partitioning](/guides/equivalence-partitioning), [Boundary value testing](/guides/boundary-value-testing), [Decision table testing](/guides/decision-table-testing), [Property-based tests](/guides/property-based-tests). To write the tests, see [Write state transition tests](/guides/write-state-transition-tests).
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level Syllabus v4.0.1 (2024), section 4.2.4](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | States, events, guards and actions; the transition label; the state table and invalid transitions; test cases as event sequences; all states, valid transitions (0-switch) and all transitions coverage; one invalid transition per test |
+| 2 | [Stripe: How PaymentIntents and SetupIntents work](https://docs.stripe.com/payments/paymentintents/lifecycle) | `requires_capture`; when a PaymentIntent can be cancelled, and that cancelling can't be undone |
+| 3 | [fast-check 4.x: Model based testing](https://v4.fast-check.dev/docs/advanced/model-based-testing/) | Commands with `check` and `run`, `fc.commands`, `fc.modelRun`, shrinking, and a model simpler than the system |
+
+Related pages: [Write state transition tests](/guides/write-state-transition-tests), [Tests from requirements](/guides/tests-from-requirements), [Write property-based tests](/guides/write-property-based-tests).
+
+<LabLinks labs={frontmatter.labs} />

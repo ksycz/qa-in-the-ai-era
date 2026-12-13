@@ -1,0 +1,149 @@
+---
+title: Pairwise testing
+description: Why combinations explode, what all-pairs coverage guarantees and what it misses, orthogonal and covering arrays, t-way testing, constraints, when not to use it, and why a person must check the factors an agent suggests.
+section: techniques
+order: 25
+format: concept
+pair: design-pairwise-tests
+gateJobs: []
+tldr: When several inputs each have a few values, testing every combination is too expensive. Pairwise testing picks a small set of tests in which every pair of values appears at least once. It finds faults caused by one or two factors, not those that need three or more, and only covers the factors and values you list. Model the constraints before you generate, and check every factor an agent suggests.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [pairwise testing, combinatorial testing, test design, covering arrays, PICT]
+labs:
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · one currency, rules that depend on each other
+    path: requirements/daily-transfer-limit.md
+status: published
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Why it matters
+
+A transfer screen has a currency, an amount, a customer type and a channel. Each has only a few values. But the number of combinations is the product of the counts. Three currencies, three amount bands, two customer types and three channels give 3 × 3 × 2 × 3 = 54 combinations. Add two more inputs with four values each, and you have 864.
+
+This is called the **combinatorial explosion**. The ISTQB Foundation syllabus warns about it for decision tables: the number of rules "grows exponentially with the number of conditions" [1]. Most teams can't run or maintain every combination. So they test a few happy paths and hope.
+
+**Pairwise testing** (also called **all-pairs testing**) is a middle way. You pick a small set of tests in which every pair of values, from any two inputs, appears in at least one test. For the 54 combinations above, 9 tests are enough. NIST's guide shows the same idea with 72 platform combinations covered by 10 tests, so that "all possible pairs of platform components are covered" [2].
+
+It works because most faults need only one or two inputs to show up. NIST research "showed that most software bugs and failures are caused by one or two parameters" [3].
+
+## How it works
+
+### Factors, values and pairs
+
+The words first:
+
+- A **factor** (or **parameter**) is one input or setting that can vary, such as currency.
+- A **value** is one choice for a factor, such as EUR. Pick values with [equivalence partitioning](/guides/equivalence-partitioning): one value per group the system treats the same, plus [boundaries](/guides/boundary-value-testing) where they matter.
+- A **pair** is two values from two different factors, such as EUR together with the mobile app channel.
+
+One test covers many pairs at once. A test with four factors covers six pairs: every two of the four. That is why a few tests can cover all pairs. The PICT tool's README puts it simply: "one test case can cover many pairs" [4].
+
+### What pairwise coverage guarantees
+
+A pairwise set guarantees that:
+
+- every value of every factor is tested at least once;
+- every value of one factor is tested together with every value of every other factor, at least once.
+
+So a fault that shows up only for "GBP and business customers" is found. A fault that shows up only for "GBP, business customers and the API" may be found, by luck, or may not.
+
+### What it misses
+
+- **Interactions of three or more factors.** Pairwise covers all pairs, not all triples. NIST's interaction rule says failures come mostly from one or two factors, "with progressively fewer failures induced by interactions between three or more factors" [2]. Fewer is not none. The same report says plainly that "pairwise testing is not sufficient" for every system [2]. In the systems NIST studied, every failure could be triggered by an interaction of at most 4 to 6 factors [2].
+- **Values you didn't list.** Pairwise covers the values in your model, nothing else. If the amount factor has no value at the limit, no test hits the limit.
+- **Constraints between values.** Some combinations can't happen, or are not allowed. A tool that doesn't know this generates tests you can't run, and deleting them loses pairs. See below.
+- **The expected result.** A pairwise tool picks inputs. It doesn't say what the right answer is for each row. NIST calls this the oracle problem: testing needs both test data and "results that should be expected" [2].
+- **Order and state.** Pairwise treats inputs as values chosen at the same time. When the order of events matters, use [state transition testing](/guides/state-transition-testing) instead, or NIST's sequence covering arrays [2].
+
+### Orthogonal arrays and covering arrays
+
+There are two ways to build a pairwise set.
+
+An **orthogonal array** is a table from mathematics and statistics. In it, every pair of values appears the **same number of times**, often exactly once. In NIST's definition, each combination of values occurs "exactly" the same number of times [2]. They are elegant, but they exist only for some shapes: certain numbers of factors and values. Real factors rarely have the same number of values each. NIST notes that it "can be very challenging" to fit every combination in the same number of times [2].
+
+A **covering array** relaxes this. Every pair appears **at least once** [2]. Some pairs appear more often. That freedom means a covering array exists for any shape, and is usually smaller. Tools such as NIST's ACTS and Microsoft's PICT generate covering arrays, not orthogonal arrays. NIST describes ACTS as "the covering array generator" [3].
+
+In practice: you can start from a known orthogonal array when your factors happen to fit one, as the [how-to](/guides/design-pairwise-tests) does. For anything else, use a tool.
+
+### t-way testing: beyond pairs
+
+Pairwise is the case t = 2 of **t-way testing**, also called **n-wise** or **combinatorial testing**. The number t is the **strength**: how many factors must appear together in every combination [2]. 3-way testing covers every triple of values, and so on. If t equals the number of factors, you test every combination.
+
+Higher strength means more tests. In one NIST example, 2-way needed 56 tests, 3-way 112 and 4-way 224, against 448 for every combination [2]. Both tools let you choose. ACTS "generates test sets that ensure t-way coverage" [5]. In PICT, the `/o` option sets the order, and `/o:3` will "cover all triplets of values" [6]. PICT can also give a group of factors a higher strength than the rest, with sub-models [6].
+
+A sensible default: pairwise for most inputs, and 3-way for the few factors where a fault would be costly. This follows [risk-based testing](/guides/risk-based-testing).
+
+### Constraints and invalid combinations
+
+Real factors are not independent. In the transfer example, suppose the API channel is only open to business customers. Then "personal customer, API" is an **invalid combination**: the system can't take it, or rejects it before the logic you want to test.
+
+There are two wrong ways to handle it:
+
+- **Generate first, then delete the invalid rows.** The PICT documentation warns that a deleted row "may cover other, possibly valid, pairs" [6]. Those pairs are now untested, and nothing tells you.
+- **Leave them in.** The test either can't run, or tests only the rejection, and the other pairs in that row are hidden behind it.
+
+The right way is to tell the tool. Both tools accept **constraints**, rules such as `IF [Channel] = "API" THEN [Customer] = "business";` in PICT [6]. NIST describes how ACTS uses a constraint to make sure "invalid combinations are not generated" while still covering the rest [2].
+
+Invalid inputs that the system should **reject** are a different thing. You want tests for those. Test each rejection on its own, with valid values for the rest. PICT has a negative value prefix for this, so that two invalid values are not combined in one test [6].
+
+### When not to use it
+
+- **When the inputs don't interact.** If each factor affects a different part of the output, test each factor alone with [equivalence partitioning](/guides/equivalence-partitioning).
+- **When the factors are linked by rules.** If the outcome depends on a business rule that combines inputs, such as a limit on the amount plus what was sent today, use a [decision table](/guides/decision-table-testing). Every rule needs a test, not just every pair.
+- **When a fault would be very costly and the number of factors is small.** Test every combination, or use 3-way or higher.
+- **When the order of steps matters.** Use [state transition testing](/guides/state-transition-testing).
+- **When you have only two factors.** All pairs is then all combinations, so there is nothing to save.
+
+The golden path lab is an example of the second case. Its transfer rules link the amount, the total sent today and the daily limit in one sum, and currency conversion is out of scope:
+
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="42-44" />
+
+These are not independent factors, so the lab uses decision tables. The how-to uses a made-up example instead.
+
+## What changes with AI
+
+Agents are good at the dull parts of pairwise testing. Given a form, an API schema or a requirement, an agent can list candidate factors and values in seconds. It can write a PICT model, run the tool, and turn the rows into test code. That is real help.
+
+The risk is in the model, before any test runs. The tool guarantees that every pair in the model is covered. It can't tell you whether the model is right. Four things need a person to check them:
+
+- **Missing factors.** An agent lists what it can see, such as fields on a form. It may miss a factor that lives elsewhere: a feature flag, the customer's country, the time of day. A factor that isn't in the model is never varied.
+- **Wrong or missing values.** An agent may pick values that look typical but miss the boundaries. Check each value list against the requirement and the partitions.
+- **Invented or missing constraints.** An agent may add a constraint because the code rejects a combination, which hides a bug. Or it may miss a real one, so tests can't run. Every constraint needs a source in the requirement or the domain. If neither answers, ask the requirement owner. Don't let the agent decide.
+- **Expected results from the code.** If the agent fills in the expected result for each row by reading the code, the tests agree with any bug. Take the expected results from the requirement. See [Tests from requirements](/guides/tests-from-requirements).
+
+Ask the agent to show its model as a short table, with a source for each factor, value and constraint. Review that table before any tests are generated. It is much shorter than the tests, and every mistake in it repeats in every row.
+
+## Pitfalls
+
+- **Treating pairwise as complete.** It covers pairs, not everything. Say so in the test plan.
+- **Too many values per factor.** The number of tests grows with the product of the two largest value counts. Ten values on each of two factors means at least 100 tests. Use partitions, not every value.
+- **Deleting invalid rows by hand.** Pairs disappear without a trace. Write constraints instead.
+- **Mixing invalid inputs in one row.** Two invalid values in one test hide each other. Test rejections separately.
+- **Regenerating on every run.** With a random seed, a tool such as PICT can give a different set each time [6], so a failure may not repeat. Keep the generated set in the repository, or fix the random seed.
+- **No check of the output.** A wrong tool setting, or a hand edit, can drop pairs. Check the coverage with a small script, as the how-to does.
+
+## Remember
+
+- Combinations grow as the product of the value counts. Pairs grow much more slowly.
+- Pairwise covers every pair of values at least once. Most faults, but not all, need only one or two factors.
+- It misses three-factor faults, values you didn't list, and constraints you didn't model.
+- Orthogonal arrays cover each pair the same number of times. Covering arrays cover each pair at least once, and fit any shape.
+- Put constraints in the model. Don't delete rows afterwards.
+- An agent can draft the model. A person checks every factor, value and constraint against the requirement.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level Syllabus v4.0.1 (2024), section 4.2.3](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Exponential growth of combinations of conditions |
+| 2 | [Kuhn, Kacker and Lei, *Practical Combinatorial Testing*, NIST SP 800-142 (2010)](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-142.pdf) | The 72-platform example; the interaction rule; pairwise is not sufficient; 4-way to 6-way; orthogonal and covering arrays; strength; test counts by strength; constraints; the oracle problem |
+| 3 | [NIST CSRC: Automated Combinatorial Testing for Software](https://csrc.nist.gov/projects/automated-combinatorial-testing-for-software) | Most failures caused by one or two parameters; ACTS as a covering array generator |
+| 4 | [microsoft/pict README](https://github.com/microsoft/pict) | One test covers many pairs |
+| 5 | [NIST CSRC: Downloadable tools](https://csrc.nist.gov/projects/automated-combinatorial-testing-for-software/downloadable-tools) | ACTS: t-way coverage, constraints |
+| 6 | [PICT documentation, doc/pict.md](https://github.com/microsoft/pict/blob/main/doc/pict.md) | Order of combinations, sub-models, constraints, negative values, why not to delete rows |
+
+Related pages: [Design pairwise tests](/guides/design-pairwise-tests), [Equivalence partitioning](/guides/equivalence-partitioning), [Boundary value testing](/guides/boundary-value-testing), [Decision table testing](/guides/decision-table-testing), [State transition testing](/guides/state-transition-testing), [Risk-based testing](/guides/risk-based-testing), [Tests from requirements](/guides/tests-from-requirements).

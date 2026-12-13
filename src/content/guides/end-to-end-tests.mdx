@@ -66,7 +66,7 @@ End-to-end tests are slow, because each one starts a browser and waits for real 
 Two well-known models say the same thing in different ways:
 
 - **The test pyramid.** Many unit tests at the bottom, fewer service tests in the middle, and very few UI tests at the top [11]. Google once suggested "70% unit tests, 20% integration tests, and 10% end-to-end tests" as a first guess [13].
-- **The testing trophy.** Kent C. Dodds puts the weight on integration tests: "Write tests. Not too many. Mostly integration." [14] End-to-end tests are still a small part at the top.
+- **The testing trophy.** Kent C. Dodds puts the weight on integration tests. His trophy builds on Guillermo Rauch's line "Write tests. Not too many. Mostly integration." [14] End-to-end tests are still a small part at the top.
 
 Both agree: a rule such as "the daily limit is €5,000" belongs in a unit test. The end-to-end test proves the user can reach that rule through the page.
 
@@ -101,7 +101,7 @@ Both labs follow this stance. The golden path and the Playwright inspector lab r
 
 End-to-end tests run **last**, after the fast checks and after smoke. If the service doesn't start, smoke fails in a minute and the slow browser stage never begins. In the golden path this is Stage 3, and it waits for smoke with `needs`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="257-268" mark="5,12" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="287-298" mark="5,12" />
 
 When the suite grows, two Playwright features keep it fast:
 

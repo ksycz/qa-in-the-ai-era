@@ -130,13 +130,13 @@ Two of the owner's labs show this end to end. `quality-golden-path` is a demo pa
 
 ### The requirement: IDs, a rule per row, and examples (built)
 
-Each rule has an ID. "Less than or equal to" is in bold. REQ-TL-3 says which check comes first. The examples table puts the boundary on both sides. Inputs from the service's own system get a rule of their own, REQ-TL-8. (REQ-TL-5 still holds three facts in one row: the default limit, custom limits, and what a valid limit is. A stricter version would split it.)
+Each rule has an ID. "Less than or equal to" is in bold. REQ-TL-3 says which check comes first. The examples table puts the boundary on both sides, with a row one cent under the limit, one exactly at it and one a cent over. Inputs from the service's own system get a rule of their own, REQ-TL-8. (REQ-TL-5 still holds three facts in one row: the default limit, custom limits, and what a valid limit is. A stricter version would split it.)
 
-<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="10-37" mark="7,13-15" />
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="10-40" mark="7,13-15,23" />
 
 The single-transfer maximum lives in its own file, and that file says why one ID is missing:
 
-<LabSnippet lab="quality-golden-path" path="requirements/transfer-maximum.md" lines="24-26" />
+<LabSnippet lab="quality-golden-path" path="requirements/transfer-maximum.md" lines="25-27" />
 
 The second lab writes user stories with acceptance criteria. Each criterion has an ID in the form `REQ-<area>.<n>`, and each age band states both of its edges.
 
@@ -172,9 +172,9 @@ The golden path's test-writing skill shows the difference side by side. The firs
 
 <LabSnippet lab="quality-golden-path" path=".claude/skills/writing-tests/SKILL.md" lines="21-42" />
 
-The real test file runs five of the six rows of the requirement's examples table, in the same order. The sixth row, an invalid amount when nothing is left today, has its own test under REQ-TL-3, because it also proves which check comes first. The next `describe` names its risk and its requirement:
+The real test file runs eight of the nine rows of the requirement's examples table, in the same order. The first row, one cent under the limit, has its own test next to the table, so that edge has a test by name. The table includes half a cent when nothing is left today, a row that also proves which check comes first. Each `describe` names its risk and its requirement:
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="11-36" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="11-51" />
 
 In the Playwright lab, the generated test carries its IDs in the title, and the comments show where each expected value comes from: worked out from the prices in the requirement, not read from the screen.
 

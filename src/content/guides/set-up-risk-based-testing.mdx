@@ -12,7 +12,7 @@ pair: risk-based-testing
 gateJobs: []
 labs:
   - lab: quality-golden-path
-    label: risks.yml · five risks, each with a likelihood and linked to a requirement
+    label: risks.yml · six risks, each with a likelihood and linked to a requirement
     path: risks.yml
   - lab: quality-golden-path
     label: quality.yml · the Tier 1 bar the gates read
@@ -59,9 +59,9 @@ All examples are from `quality-golden-path` at a pinned commit. It is a demo wit
 
 ### 1. The risk list, with a likelihood per risk (built)
 
-`risks.yml` names the service and lists five risks. Each one is linked to a requirement and has a likelihood. The header defines the scale:
+`risks.yml` names the service and lists six risks. Each one is linked to a requirement and has a likelihood. The header defines the scale:
 
-<LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-30" mark="3-8" />
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-34" mark="3-8" />
 
 Each likelihood has its reason written beside it. Impact is not listed per risk. It comes from the service's tier in `quality.yml`, the same for every risk in the file. So the list can be ranked by likelihood within one impact level. A team with many services of mixed impact would score impact per risk too.
 
@@ -87,13 +87,13 @@ Stryker reads `mutation_score_min` from `quality.yml` and uses it as the break t
 
 In CI that is the `evidence` job, labelled with the tier. It has no stage number: it runs after Stage 1, beside Stages 2 and 3, and neither waits for it:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="203-218" mark="15" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="222-237" mark="15" />
 
 ### 4. Every risk has a test naming it (built)
 
 Stage 1 (`fast`) runs `npm run check:risks`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="191-192" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="210-211" />
 
 The script reads each risk, its requirement and its likelihood from `risks.yml`. It fails unless a `describe` title in the unit tests names both IDs, and it fails a risk whose likelihood is not low, medium or high:
 
@@ -101,13 +101,13 @@ The script reads each risk, its requirement and its likelihood from `risks.yml`.
 
 <LabSnippet lab="quality-golden-path" path="scripts/risk-check.mjs" lines="38-49" lang="js" />
 
-Tests name the risk and the requirement in their `describe` or test name. The rule is in the writing-tests skill every agent reads:
+Tests name the risk and the requirement in their `describe` title; that is the only place the check reads. The rule is in the writing-tests skill every agent reads:
 
 <LabSnippet lab="quality-golden-path" path=".claude/skills/writing-tests/SKILL.md" lines="36-41" lang="ts" />
 
 A real one, from the unit tests:
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="32-38" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="45-51" />
 
 Know the check's limits. It reads only `describe` titles in `tests/**/*.test.ts`, so the end-to-end tests don't count. It matches text, so a `describe` left inside a comment would still count. It answers "is every risk named?", not "is every risk proven?".
 
@@ -125,7 +125,7 @@ It runs by hand (`npm run risk-coverage`) and is not a gate. The README says so 
 
 Stage 3 drives the transfer page in a real browser, with tests named after each risk. It starts once the smoke tests pass:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="254-258" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="284-288" />
 
 <LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="22-22" />
 

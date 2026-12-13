@@ -1,0 +1,155 @@
+---
+title: Prepare for DORA resilience testing
+description: Map the tests your team already runs to DORA's list of tests, find the gaps, and keep the evidence a supervisor or auditor will ask for.
+section: foundations
+order: 11.5
+gateJobs: []
+format: how-to
+pair: dora-for-testers
+tldr: List the systems behind critical or important functions, map your existing tests to DORA's Article 25 list, mark the gaps, check that every change is tested and approved on record, and keep the results. Confirm scope with your compliance function before you start, and treat TLPT and disaster recovery as separate plans.
+author: Katarzyna Vaňous
+reviewed: 2026-12-13
+tags: [DORA, regulation, fintech, resilience testing, test evidence, change management]
+labs:
+  - lab: quality-golden-path
+    label: .github/workflows/quality.yml · the gate's stages
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: risks.yml · risks tied to requirements
+    path: risks.yml
+  - lab: quality-golden-path
+    label: .github/CODEOWNERS · who approves test and gate changes
+    path: .github/CODEOWNERS
+status: published
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+- **Who it's for:** testers and QA leads in a financial firm in the EU, or at a supplier of digital services to one.
+- **What you need:** a list of your services, your CI pipeline, your test reports, and a contact in your compliance or risk function.
+- **Why:** read [DORA for testers](/guides/dora-for-testers) first. It explains the articles this page uses.
+
+This is not legal advice. Your compliance function decides what is in scope. This page helps you bring them a clear picture of what testing exists.
+
+## Map your tests to DORA
+
+### 1. Confirm scope with compliance
+
+Ask your compliance function three questions, and write down the answers:
+
+1. Is our firm a financial entity, or an ICT third-party service provider to one, under Article 2?
+2. Which of our systems support **critical or important functions**?
+3. Is our firm one of those picked for threat-led penetration testing (TLPT)?
+
+Don't guess any of these. The answers decide which systems need tests at least yearly (Article 24(6)).
+
+If you work at a supplier, these articles bind your customer, the financial entity, not you directly. The testing programme, the yearly tests, change management and TLPT are the financial entity's duties. What reaches a supplier comes through its contract. Article 30 lists what that contract must contain. For services that support critical or important functions, it must include requirements for the supplier "to implement and test business contingency plans", and a duty to take part in the customer's TLPT (Article 30(3)). Ask your customer which of these terms your contract has.
+
+### 2. List the systems and their risks
+
+For each system in scope, write its main risks: what could go wrong, and how likely it is. DORA asks for a "risk-based approach" (Article 24(3)). A risk list you already keep can be the start.
+
+In the lab, `risks.yml` ties each risk to a requirement and gives it a likelihood with a reason:
+
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="1-14" />
+
+A check in the pipeline fails if a risk has no test that names it:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="208-211" />
+
+### 3. Map existing tests to Article 25
+
+Make a table, one row per test type from Article 25(1). For each row, write what you run today, where the results are, and how often. Here is the table filled in for the golden path lab:
+
+| Article 25(1) test | In the golden path lab | Gap? |
+|---|---|---|
+| Vulnerability assessments and scans | A secrets scan in Stage 0 | No dependency vulnerability scan in the gate |
+| Open source analyses | The new-packages check: a new package must exist on npm and be named in the PR | Licence and known-vulnerability checks are not there |
+| Source code reviews | The team ruleset asks for one approval and a code owner's review; CODEOWNERS covers tests and gate config | The live demo repo runs with 0 required approvals and no required code-owner review, because one account can't approve its own PR |
+| End-to-end testing | Stage 3: Playwright in Chromium, a customer's day for each Tier 1 risk | |
+| Performance testing | None found | Gap |
+| Scenario-based tests | None. The e2e tests follow one user's journey, not an outage or attack scenario | Gap |
+| Compatibility testing | Chromium only | Other browsers not tested |
+| Penetration testing, TLPT | None | Gap, outside a pipeline |
+| Network and physical security, gap analyses, questionnaires | None | Usually owned by security, not QA |
+
+The end-to-end stage, from the lab's workflow:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="284-287" />
+
+Unit, property-based and mutation tests are not on DORA's list by name. The list is open ("such as"), so you can offer them as evidence that the code does what the requirement says. Whether they count is for your compliance function to decide. List them in your table rather than leaving them out.
+
+### 4. Check that changes are tested and approved on record
+
+Article 9(4)(e) asks that every change is "recorded, tested, assessed, approved, implemented and verified". For a code change, check that:
+
+1. every change goes through a pull request (recorded);
+2. the gate runs on it (tested);
+3. a person reviews it, and a named person owns tests and gate config (assessed, approved);
+4. the merge can't happen while the gate is red;
+5. something checks the change after release, such as smoke tests or monitoring (verified).
+
+In the lab, one `gate` job must pass before a PR can merge, and CODEOWNERS names who approves changes to the gate and the tests. The ruleset file in the repo is the team version: one approval, a code owner's review, and the gate as a required check. The live demo runs with no required approval and no required code-owner review, because it has a single account:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="327-334" />
+
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-7" lang="txt" />
+
+<LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="2-2" />
+
+### 5. Plan the tests a pipeline can't run
+
+Write a short plan, with an owner and a date, for each of these:
+
+- **Yearly tests of critical systems** (Article 24(6)). A schedule, not "whenever code changes". A service nobody touched in a year still needs its test.
+- **Disaster recovery** (Article 11(6)): restore from backup, fail over, and check the service works after. At least yearly, and after substantive changes.
+- **Scenario-based tests**: a dependency is down, a payment provider is slow, a region fails. What does the customer see?
+- **Performance testing** under expected and peak load.
+- **TLPT**, only if your firm is picked. Your security team will usually lead it. Testers help with scope and retests.
+
+### 6. Track findings to a fix
+
+Article 24(5) asks firms to "prioritise, classify and remedy all issues" that tests find, and to check the fix. For each finding, record: priority, owner, due date, the fix, and the test that proves the fix. A finding that becomes a new automated test is easy to show later.
+
+### 7. Keep the evidence
+
+Agree with compliance how long to keep test results, gate runs and approvals. CI services often delete logs and artifacts after a set time, so a yearly test may need its report saved elsewhere.
+
+## Check it works, and its limits
+
+You are ready when you can answer these from records, not memory:
+
+- Which systems are in scope, and who said so?
+- For each, which tests ran in the last 12 months, and where are the results?
+- For a change picked at random: who approved it, and which tests ran?
+- For a finding picked at random: who fixed it, and what test shows the fix?
+
+What this page doesn't cover:
+
+- **Legal scope.** Compliance decides.
+- **TLPT itself.** It is a separate, supervised process with its own technical standards.
+- **Incident reporting.** Your incident process owns the reports and deadlines. Testers feed it with test results and escaped-bug reviews.
+- **The lab's gaps.** The golden path lab is a demo. It has no performance or load tests, no scenario-based tests, no TLPT and no disaster recovery tests. It shows the pipeline side of the programme only.
+
+## Pitfalls
+
+- **Mapping without asking compliance.** A beautiful table for the wrong systems helps nobody.
+- **Calling a unit test suite "the programme".** DORA asks for a range of tests, chosen by risk.
+- **Only testing on change.** Article 24(6) is yearly, whether or not the code changed.
+- **Approvals nobody can trace.** A typed "approved" in a PR description is weaker than a code owner's review that the platform records.
+- **Evidence that expires.** Check how long your CI keeps logs and reports.
+- **Forgetting suppliers.** If a supplier runs part of a critical function, its testing is part of your picture too.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Regulation (EU) 2022/2554 on digital operational resilience for the financial sector (DORA), EUR-Lex](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) | Scope (Art. 2), change management (Art. 9(4)(e)), continuity and recovery tests (Art. 11(6)), testing programme (Art. 24), the list of tests (Art. 25), TLPT (Art. 26), the supplier contract (Art. 30) |
+
+Related pages: [DORA for testers](/guides/dora-for-testers), [Tests from requirements](/guides/tests-from-requirements), [Write end-to-end tests](/guides/write-end-to-end-tests).
+
+<LabLinks labs={frontmatter.labs} />

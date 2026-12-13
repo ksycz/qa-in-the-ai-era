@@ -30,6 +30,17 @@ test('the guides list labels each card with its format', async ({ page }) => {
   await expect(foundations.getByRole('link', { name: /^Concept Definition of tested/ })).toHaveAttribute('href', '/guides/definition-of-tested');
 });
 
+test('test techniques have a section of their own, after Foundations', async ({ page }) => {
+  await page.goto('/guides');
+  const techniques = page.locator('section#techniques');
+  await expect(techniques.getByRole('heading', { level: 2 })).toHaveText('Test techniques');
+  for (const slug of ['boundary-value-testing', 'write-boundary-value-tests', 'property-based-tests', 'write-property-based-tests']) {
+    await expect(techniques.locator(`a[href="/guides/${slug}"]`)).toHaveCount(1);
+  }
+  const headings = await page.locator('main section > h2').allTextContents();
+  expect(headings.indexOf('Test techniques')).toBe(headings.indexOf('Foundations') + 1);
+});
+
 test('a gate check card links to its how-to, which is not listed as a ready-made gate', async ({ page }) => {
   await page.goto('/quality-gates');
   const card = page.getByRole('list', { name: 'Gate checks' }).getByRole('listitem').filter({ hasText: 'No real payment data' });

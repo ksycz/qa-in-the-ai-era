@@ -83,17 +83,17 @@ What this means for a user of the Action: the README shows the SHA-pinned form f
 
 ### A trunk-based service: one gate on `main`
 
-`quality-golden-path` works trunk-based. `AGENTS.md` says to work on a branch, and that `main` accepts changes only through a pull request. The quality workflow runs on every pull request and again on every push to `main`, and a new push cancels the old run:
+`quality-golden-path` works trunk-based. `AGENTS.md` says to work on a branch, and that `main` accepts changes only through a pull request. The quality workflow runs on every pull request and again on every push to `main`. A new push to a pull request cancels its older run, and every run on `main` finishes:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="16-22" />
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="33-36" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="33-41" />
 
 Only one check is required on `main`, the final `gate` job, so a single name covers every stage that applies. The ruleset on `main` also requires a pull request to be up to date with `main` before it merges (strict status checks). The repo keeps a reviewable copy of it, and the live ruleset has the same setting:
 
 <LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="21-27" mark="4" />
 
-So the `gate` that lets a pull request merge ran on that change on top of the latest `main`, not on an older `main`. That closes the "two green pull requests break `main` together" gap, at a cost: every merge to `main` makes the other open pull requests rerun. After the merge, the push to `main` runs the gates again on the commit that is now `main`.
+So the `gate` that lets a pull request merge ran on that change on top of the latest `main`, not on an older `main`. That closes the "two green pull requests break `main` together" gap, at a cost: every merge to `main` means the other open pull requests must be updated with `main` before they can merge, and that update reruns their gate. After the merge, the push to `main` runs the gates again on the commit that is now `main`.
 
 Pull request titles must follow Conventional Commits. The check only keeps the history readable. No changelog or version is built from the titles:
 
@@ -103,7 +103,7 @@ There are no version releases in this lab; `package.json` stays at `0.1.0`. Its 
 
 ### This site: every merge to `main` is deployed
 
-This site does continuous deployment. (One nuance: when two merges land close together, a newer CI run on `main` cancels the older one, so only the newer commit goes live.) The `deploy` workflow starts only when the `ci` workflow has finished on `main`:
+This site does continuous deployment. (One nuance: when two merges land close together, a newer CI run on `main` cancels the older one, so only the newer commit goes live. The older commit never gets a finished CI run on `main`.) The `deploy` workflow starts only when the `ci` workflow has finished on `main`:
 
 ```yaml title=".github/workflows/deploy.yml (lines 3-8)"
 # Deploys only after the ci workflow has passed on main.
@@ -137,9 +137,9 @@ Each setup is pinned, and each still leaves something out.
 
 In `ai-provenance-action`: Built at the pinned commit: the release workflow, the version check and the changelog. Not done yet: no release candidate tag has been published so far.
 
-In `quality-golden-path`: Built at the pinned commit: the gate and the protected `main`. Only described, not built: canary releases and production checks on a schedule (README.md line 133, ROADMAP.md line 77).
+In `quality-golden-path`: Built at the pinned commit: the gate and the protected `main`. Only described, not built: canary releases and production checks on a schedule (README.md line 152, ROADMAP.md lines 76 and 91).
 
-<LabSnippet lab="quality-golden-path" path="README.md" lines="131-133" />
+<LabSnippet lab="quality-golden-path" path="README.md" lines="150-152" />
 
 ## Pitfalls
 

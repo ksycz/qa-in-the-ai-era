@@ -1,0 +1,163 @@
+---
+title: Property-based tests
+description: What a property is, how generators, shrinking and seeds work, which kinds of property to look for, and why properties taken from the requirement are hard for an agent to mirror.
+section: techniques
+order: 24
+gateJobs: []
+format: concept
+pair: write-property-based-tests
+tldr: An example test checks one input you picked. A property-based test states a rule that must hold for any input, and a library tries many random inputs against it. When one breaks the rule, the library shrinks it to the smallest failing case and prints a seed so you can replay it. Properties come from the requirement, so they are a good check on code an agent wrote.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [property-based testing, fast-check, hypothesis, generators, shrinking, unit testing]
+labs:
+  - lab: quality-golden-path
+    label: tests/transfer-limit.property.test.ts · rules that hold for any amounts
+    path: tests/transfer-limit.property.test.ts
+  - lab: quality-golden-path
+    label: tests/send-transfer.test.ts · REQ-TL-9, one key uses the limit once, and a model-based property
+    path: tests/send-transfer.test.ts
+  - lab: quality-golden-path
+    label: tests/fast-check.setup.ts · fixed seed and 100 runs on the PR gate
+    path: tests/fast-check.setup.ts
+  - lab: quality-golden-path
+    label: .github/workflows/nightly-properties.yml · random seeds each night
+    path: .github/workflows/nightly-properties.yml
+status: published
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+Most tests are **example tests**. You pick an input, run the code, and compare the result with the value you expect. The tests only find the bugs that the person writing them thought of. fast-check's documentation puts the problem plainly: example tests place "the responsibility of identifying bugs solely on the developers writing the tests".
+
+A **property-based test** turns this around. You state a rule, a **property**, that must be true for every valid input. A library then generates many inputs, often 100 per run, and checks the rule against each one. It tries values a person rarely picks: zero, the largest number, empty lists, and amounts that add up to exactly a limit.
+
+The idea comes from QuickCheck, a Haskell tool that Koen Claessen and John Hughes described in 2000. Today the same idea exists in most languages, for example fast-check for JavaScript and TypeScript and Hypothesis for Python. This site doesn't list jqwik, the best-known Java library, because its site says that from version 1.10 "jqwik comes with an Anti-AI Usage Clause".
+
+For a team that works with coding agents, properties matter for one more reason. A good property comes from the requirement, not from the code. That makes it hard for an agent to write a property that only mirrors what its own code does. See [What changes with AI](#what-changes-with-ai).
+
+## How it works
+
+### A property, an example and a generator
+
+An example test says: "a €100 transfer with €4,900 sent today and a €5,000 limit is approved." A property says: "for **any** amount, any amount sent today and any limit, what is left of today's limit is never negative." Another says: "whatever was sent today, sending exactly what is left is approved, and one cent more is rejected."
+
+fast-check's docs describe the shape of every property as: for any inputs, such that a precondition holds, a predicate is true. It has three parts:
+
+- **Generators** (fast-check calls them *arbitraries*, Hypothesis calls them *strategies*) describe the inputs: "any whole number of cents from 1 to 1,000,000". The generator is part of the test. If it never produces an input, the test never checks it.
+- **A precondition** narrows the inputs, for example "the two amounts are different". Use it carefully: every input you filter out is an input you no longer test.
+- **A predicate** is the rule. It returns true or throws, just like the assertions in an example test.
+
+QuickCheck's authors already saw that the generator is where the skill lies. They put "distribution under the human tester's control": you decide how often small, large and edge values appear.
+
+### Shrinking
+
+Random inputs that fail are often large and noisy, such as a list of 40 numbers. **Shrinking** means the library then tries smaller and simpler versions of the failing input and keeps any that still fail. The report shows the smallest failing case it found, for example `[2, 1000000000]` instead of the 40-number list. fast-check says it shrinks failures "down to the smallest inputs that still reproduces them". Shrinking is what turns a random failure into a bug report a person can read.
+
+### Seeds and reproducing a failure
+
+The inputs are random, but not truly random. They come from a **seed**, a number that fixes the whole sequence of inputs. The same seed and the same generators give the same inputs. When fast-check reports a failure, it prints the seed and a path to the failing case, so you can replay exactly that run. Hypothesis does the same in another way: it saves each failure in a local database so it can replay it on later runs.
+
+This answers the usual worry that random tests are flaky. A property test is only as flaky as its seed policy. There are two accepted policies:
+
+- **A new random seed on every run, printed on failure.** This is fast-check's default. Every run explores new inputs, so the tests keep finding bugs over time. The cost: a pull request can go red on a bug it didn't cause, because this run happened to find an old one. The printed seed lets anyone replay the failure.
+- **A fixed seed in the required CI check, and random seeds in a scheduled run.** The pull request check gives the same result on every rerun. A nightly run with new seeds keeps exploring, and a failure there becomes an issue, not a blocked pull request. Hypothesis has a `derandomize` setting that its docs say is "designed to enable deterministic CI tests".
+
+Both policies agree on one thing: every failing input that a run finds is kept as a permanent example in the test, with `@example` in Hypothesis or the `examples` option in fast-check. Then the bug stays covered whatever the seed.
+
+The golden path lab uses the second policy. There are two reasons. An unrelated pull request shouldn't go red because of a random input. And an agent that sees a red test it didn't cause tends to "fix" the test rather than report the bug. One setup file fixes the seed and the run count for every property on the pull request gate:
+
+<LabSnippet lab="quality-golden-path" path="tests/fast-check.setup.ts" lines="9-26" />
+
+A nightly workflow runs the same properties with a random seed and 20,000 runs each. It is not a pull request check. Its README states the rule for what it finds:
+
+<LabSnippet lab="quality-golden-path" path="README.md" lines="135" lang="md" />
+
+### Kinds of property
+
+The hardest part is finding a property. Scott Wlaschin's article "Choosing properties for property-based testing" lists seven patterns. These are the ones that come up most, with the names commonly used for them:
+
+| Kind | The rule | Example |
+|---|---|---|
+| **Invariant** ("some things never change") | Something stays true whatever the input | What is left of today's limit is never negative |
+| **Round trip** ("there and back again") | Doing and undoing gives the input back | Parse a formatted amount and you get the same cents |
+| **Oracle or reference model** ("the test oracle") | A simpler, trusted version gives the same answer | A slow but obvious version of a calculation |
+| **Idempotence** | Doing it twice is the same as doing it once | Sending the same transfer twice with one key moves money once |
+| **Metamorphic** | Changing the input in a known way changes the output in a known way | Adding one cent to an amount that exactly reaches the limit turns approved into rejected |
+| **Never crashes** | Any input gives a result or a clear error, not an exception | Any text in the amount field gives a decision, never a crash |
+
+"Never crashes" is the weakest of these. It is a good first property for code that reads customer input, but it says nothing about whether the answer is right.
+
+### In the lab: a boundary built into the property
+
+In the golden path lab, random amounts almost never add up to exactly the daily limit. So one property builds the boundary on purpose from the requirement REQ-TL-1: send exactly what is left, then one cent more.
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="47-58" />
+
+### In the lab: a model of a key's states
+
+For REQ-TL-9, a repeated transfer with the same `Idempotency-Key`, the lab has a model-based property, a kind of reference model. fast-check builds random sequences of requests with `fc.commands`, and `fc.modelRun` runs each one against the real code and a model. The model is much simpler than the code: each key's first amount and answer, and the total sent. It does not decide the limit. After each request it checks the rule: a new key is decided, a repeat gets the first answer, a different amount is refused, and the total sent matches.
+
+<LabSnippet lab="quality-golden-path" path="tests/send-transfer.test.ts" lines="252-274" />
+
+### Where it fits with other tests
+
+- **Unit tests.** Property tests are usually unit tests: they call one function directly and run in milliseconds per input. They run in the same stage of the quality gate as the example tests (Stage 1 · Fast in the golden path). Keep the example tests too. An example from the requirement, such as "€5,000.00 reaches the limit exactly", is clear documentation, and a property is a broader check beside it.
+- **Boundary value testing.** [Boundary value testing](/guides/boundary-value-testing) picks the values at and next to each edge on purpose. Random generators rarely hit an exact boundary by chance. A property can build the boundary itself, for example "send exactly what is left, then one cent more". Use both: boundary values for the edges you know, properties for the inputs you didn't think of.
+- **Mutation testing.** [Mutation testing](/test-types/mutation) plants small bugs, such as `<=` turned into `<`, and checks that a test fails. A property checks many inputs, so it often kills mutants that a handful of examples miss. Mutation testing is also how you check that a property is strong enough.
+
+## What changes with AI
+
+- **Agents write example tests that mirror the code.** An agent that writes the code and then its tests often reads the expected value from what the code returns. The test passes and checks nothing new. See [Tests from requirements](/guides/tests-from-requirements).
+- **Properties come from the requirement.** "Reaching the limit exactly is allowed, one cent more is not" is a sentence from the requirement, true for any amount. A property written from that sentence checks the code against the rule, not against itself.
+- **Agents may weaken a generator to make a test pass.** The forms to look for in review: a `.filter()` or precondition that removes exactly the failing inputs, a range narrowed so the bug is out of reach, `numRuns` set very low, or shrinking turned off. All of these turn a red test green without fixing anything. Treat a changed generator like a removed test: a person approves it.
+- **An agent-written property can be a tautology.** If the property computes its expected result with the same expression as the code, for example `sent + amount <= limit` in both, it re-implements the code. If the agent misread the requirement, the test and the code share the same misreading, and the test passes. A real property uses a different route to the answer: an invariant, a round trip, a simpler model, or a value written in the requirement.
+
+The golden path lab had this problem and fixed it. Its first property for REQ-TL-1 computed `sent + amount <= limit`, the code's own check. The rewrite builds each case on one side of the limit, so the answer is known before the code is asked. It also writes the €10,000.00 maximum from the requirement instead of importing it from the code:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="12-13" />
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="23-45" />
+
+The two sides run as two `fc.assert` calls. In one property, the `fc.pre` precondition on the tight side would also throw away the roomy side's runs.
+
+Ask an agent for properties by giving it the requirement, not the code, and ask it to name the rule each property comes from.
+
+## Pitfalls
+
+- **A generator that misses the interesting inputs.** A property over "any integer" rarely meets the exact daily limit. Build the boundary into the generator, or add the boundary as an example.
+- **Filtering out too much.** Every precondition and filter removes inputs. Heavy filtering can leave a test that runs 100 times on almost nothing.
+- **Re-implementing the code in the test.** If the test and the code share the same formula, they share the same misreading of the requirement.
+- **A random seed in CI with no way to replay.** Print the seed on failure. Choose a seed policy on purpose, and keep every failing input as a permanent example.
+- **Too many runs on a slow property.** 100 runs of a test that takes a second is more than a minute and a half. Keep property tests fast, or run a larger count on a schedule instead of on every pull request.
+- **Dropping example tests.** A property says "always". An example says "this case, with this value". Readers and reviewers need both.
+
+## Remember
+
+- A property is a rule from the requirement that holds for any input. The library generates the inputs, shrinks a failure and gives you a seed to replay it.
+- Look for invariants, round trips, reference models, idempotence and metamorphic rules. "Never crashes" is a start, not a finish.
+- In review of agent code, read the generator and the predicate. A narrowed generator or a predicate that copies the code is a weakened test.
+- Check a property by breaking the code, or with [mutation testing](/test-types/mutation).
+- For the steps, read [Write property-based tests](/guides/write-property-based-tests).
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Claessen and Hughes: QuickCheck, a lightweight tool for random testing of Haskell programs (ICFP 2000)](https://www.cs.tufts.edu/~nr/cs257/archive/john-hughes/quick.pdf) | Origin of the idea; the tester controls the distribution of test data |
+| 2 | [fast-check 4.x docs: Introduction](https://v4.fast-check.dev/docs/introduction/) and [Why property-based testing?](https://v4.fast-check.dev/docs/introduction/why-property-based/) | Generating inputs, shrinking; the limits of example tests |
+| 3 | [fast-check 4.x docs: Properties](https://v4.fast-check.dev/docs/core-blocks/properties/) | The shape of a property: arbitraries, precondition, predicate |
+| 4 | [fast-check 4.x docs: Read test reports](https://v4.fast-check.dev/docs/tutorials/quick-start/read-test-reports/) | Seed and path in the failure report; the shrunk counterexample |
+| 5 | [fast-check source at v4.3.0: Parameters](https://github.com/dubzzz/fast-check/blob/v4.3.0/packages/fast-check/src/check/runner/configuration/Parameters.ts) | 100 runs by default |
+| 6 | [Hypothesis docs](https://hypothesis.readthedocs.io/en/latest/), [Replaying failed tests](https://hypothesis.readthedocs.io/en/latest/tutorial/replaying-failures.html) and [Configuring test settings](https://hypothesis.readthedocs.io/en/latest/tutorial/settings.html) | Hypothesis for Python; 100 test cases by default; the example database |
+| 7 | [Scott Wlaschin: Choosing properties for property-based testing](https://fsharpforfunandprofit.com/posts/property-based-testing-2/) | The seven patterns for finding properties |
+| 8 | [jqwik](https://jqwik.net/) | Why jqwik isn't listed: its Anti-AI Usage Clause |
+| 9 | [fast-check source at v4.3.0: Parameters](https://github.com/dubzzz/fast-check/blob/v4.3.0/packages/fast-check/src/check/runner/configuration/Parameters.ts) and [Hypothesis API reference](https://hypothesis.readthedocs.io/en/latest/reference/api.html) | The `examples` option; `derandomize` for deterministic CI |
+
+Related pages: [Write property-based tests](/guides/write-property-based-tests), [Property-based test type](/test-types/property-based), [Unit tests](/guides/unit-tests), [Mutation testing](/guides/mutation-testing), [Boundary value testing](/guides/boundary-value-testing), [Tests from requirements](/guides/tests-from-requirements).
+
+<LabLinks labs={frontmatter.labs} />

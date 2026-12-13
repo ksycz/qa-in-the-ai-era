@@ -4,7 +4,7 @@
   area: unit-integration
   what: Fast test runner for TypeScript and JavaScript, compatible with the Jest API.
   why: The default for unit and integration tests in TypeScript projects; native ESM and TypeScript, and Stryker runs it directly.
-  pages: [test-types/unit]
+  pages: [test-types/unit, test-types/property-based, guides/property-based-tests, guides/write-property-based-tests]
 - id: stryker
   name: Stryker
   ring: adopt
@@ -18,7 +18,7 @@
   area: property
   what: Property-based testing for TypeScript; generates many random inputs and shrinks failures to the smallest case.
   why: Finds the boundary and rounding cases that example tests and agents miss, especially around money.
-  pages: [test-types/unit]
+  pages: [test-types/unit, test-types/property-based, guides/property-based-tests, guides/write-property-based-tests]
 - id: sonarqube
   name: SonarQube
   ring: assess
