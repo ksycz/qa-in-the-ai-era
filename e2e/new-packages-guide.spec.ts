@@ -17,7 +17,7 @@ test.describe('new packages guide', () => {
   });
 
   test('every source links out', async ({ page }) => {
-    const sources = page.locator('h2:has-text("Sources") ~ table a');
+    const sources = page.locator('h2:has-text("Sources") ~ .table-scroll table a');
     await expect(sources).toHaveCount(16);
     await expect(sources.first()).toHaveAttribute('href', 'https://arxiv.org/abs/2406.10279');
   });
