@@ -85,6 +85,12 @@ test('the gate reads as a pipeline: stages in running order, each saying when it
   const fast = card(page, 'Stage 1 · Fast');
   await expect(fast.getByText('Tests here', { exact: true })).toBeVisible();
   await expect(fast.getByRole('list', { name: 'Fits here, not in the lab yet' }).getByRole('listitem').filter({ hasText: 'Contract' })).toHaveText('Contract, fits here');
+
+  // A fits-here test type is still a link, so it has the link colour; only ", fits here" is muted.
+  const color = (l: import('@playwright/test').Locator) => l.evaluate((el) => getComputedStyle(el).color);
+  const runsLink = fast.getByRole('list', { name: 'Runs in this stage' }).getByRole('link').first();
+  const fitsLink = fast.getByRole('list', { name: 'Fits here, not in the lab yet' }).getByRole('link', { name: 'Contract', exact: true });
+  expect(await color(fitsLink)).toBe(await color(runsLink));
 });
 
 test.describe('the pipeline on a wide screen', () => {
