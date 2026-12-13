@@ -13,7 +13,7 @@ test.describe('boundary value test type', () => {
 
   test('runs in the fast and end-to-end stages of the gate', async ({ page }) => {
     const where = page.getByRole('figure', { name: 'Where it runs' });
-    await expect(where.locator('[aria-current="step"]')).toHaveText([/Fast/, /E2E/i]);
+    await expect(where.locator('[aria-current="step"]')).toHaveText([/Fast/, /End to end/]);
   });
 
   test('links to the guides', async ({ page }) => {
