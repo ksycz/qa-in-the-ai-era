@@ -52,7 +52,7 @@ Random inputs that fail are often large and noisy, such as a list of 40 numbers.
 
 ### Seeds and reproducing a failure
 
-The inputs are random, but not truly random. They come from a **seed**, a number that fixes the whole sequence of inputs. The same seed and the same generators give the same inputs. When fast-check reports a failure, it prints the seed and a path to the failing case, so you can replay exactly that run. Hypothesis does the same in another way: it saves failing examples in a local database and replays them first on the next run.
+The inputs are random, but not truly random. They come from a **seed**, a number that fixes the whole sequence of inputs. The same seed and the same generators give the same inputs. When fast-check reports a failure, it prints the seed and a path to the failing case, so you can replay exactly that run. Hypothesis does the same in another way: it saves each failure in a local database so it can replay it on later runs.
 
 This answers the usual worry that random tests are flaky. A property test is only as flaky as its seed policy. If the seed changes on every run, a failure can appear on one run and not the next. If you print the seed on failure, the failure can always be replayed.
 
