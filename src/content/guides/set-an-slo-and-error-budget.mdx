@@ -1,0 +1,227 @@
+---
+title: Set an SLO and an error budget
+description: Pick an SLI users feel, set a target and window from real data, work out the error budget, write the policy, and use the budget in release decisions.
+section: foundations
+order: 13.5
+format: how-to
+pair: slis-slos-and-error-budgets
+gateJobs: []
+tldr: Pick one user journey. Write its SLI as good events over valid events, and say what is excluded. Measure four weeks, then set a target a little below what you see. Compute the error budget, write an error budget policy everyone signs, and test both the SLI and the budget calculation. Use the remaining budget to decide how deep to test and whether a release goes out.
+author: Katarzyna Vaňous
+reviewed: 2026-12-13
+tags: [SRE, SLO, SLI, error budget, release risk, templates]
+labs: []
+status: draft
+---
+
+## Before you start
+
+This is for a QA engineer or QA lead who wants a first SLO (service level objective) for one service, and wants to use it when deciding what to test and whether to release.
+
+You need:
+
+- a service with real traffic, and request logs or load balancer metrics you can count;
+- someone from product and someone from development who will agree to the policy with you;
+- about four weeks of history, or four weeks to collect it.
+
+For what SLIs, SLOs, SLAs and error budgets are, and why a team uses them, read [SLIs, SLOs and error budgets, for testers](/guides/slis-slos-and-error-budgets).
+
+The examples use a made-up money transfer service. The YAML and TypeScript below are illustrations, not code from a lab.
+
+## Set the SLO
+
+### 1. Pick one user journey
+
+Start with the journey that hurts most when it fails. For a transfer service: "a customer sends a transfer". One journey with one or two SLIs is a better start than ten. The SRE book advises "as few SLOs as possible" [1].
+
+Ask the product owner: what does the user notice first when this goes wrong? Usually it is an error, or a wait.
+
+### 2. Write each SLI as good events over valid events
+
+Use the ratio the SRE workbook recommends: good events divided by all counted events [2]. Write down three things for each SLI:
+
+| Field | Availability SLI | Latency SLI |
+|---|---|---|
+| Valid events | `POST /transfers` requests from real customers | the same |
+| Good events | valid requests that did not return a 5xx status | valid requests answered in 400 ms or less |
+| Excluded | health checks, load tests, synthetic monitors, 4xx responses for bad input | the same |
+| Where measured | load balancer logs | load balancer logs |
+
+The exclusions matter as much as the good events. The workbook's example SLO document treats any status outside 500 to 599 as a success [3]. Its example policy treats budget spent by load tests or penetration testers as out of scope [4].
+
+Measure as close to the user as you can. The workbook lists four sources: application server logs, load balancer monitoring, black-box monitoring and client-side instrumentation [2].
+
+### 3. Measure, then set the target
+
+Before you choose a number, measure the SLI over four weeks. Then set the target a little below what you see. The workbook's example document did this: four weeks of data, availability rounded down to the nearest 1% [3].
+
+Checks for the target:
+
+- **Not 100%.** That leaves no budget at all [5].
+- **Not far above today.** A target you have never met is a freeze from day one.
+- **Not far below today.** The SRE book warns: users rely on what you deliver, not on what you promise [1].
+- **Loose first.** It is easier to tighten a target than to relax one [1].
+- **Below any SLA.** If there is a contract, keep the internal SLO stricter, so you see trouble first.
+
+### 4. Choose the window
+
+Use a rolling window. The workbook found "a four-week rolling window" a good default [2]. Four weeks has the same number of weekends every time, so weeks compare fairly.
+
+### 5. Write it down
+
+Keep the SLO in the repo, next to the code it describes, so changes to it are reviewed like code. An illustration:
+
+```yaml
+# slo/transfers.yaml (an illustration, not a standard format)
+service: transfers
+journey: a customer sends a transfer
+window: 28d rolling
+slis:
+  - name: availability
+    valid: POST /transfers from customers
+    good: status is not 5xx
+    excluded: [health checks, load tests, synthetic monitors, 4xx]
+    objective: 99.9%
+  - name: latency
+    valid: POST /transfers from customers
+    good: answered in 400 ms or less
+    objective: 99%
+owner: transfers team
+reviewed: 2026-12-13
+```
+
+Your monitoring tool may have its own format. Whatever the format, it needs these fields: what counts, what is good, the target and the window.
+
+## Work out the error budget
+
+### 6. Compute the budget
+
+The error budget is 100% minus the SLO [2]. Multiply it by the valid events in the window:
+
+| SLO | Valid events in four weeks | Allowed failures |
+|---|---|---|
+| 99.9% | 1,000,000 | 1,000 [4] |
+| 99.9% | 3,000,000 | 3,000 [2] |
+| 99% | 1,000,000 | 10,000 |
+| 97% | 1,000,000 | 30,000 [3] |
+| 99.9% | 500 | 0 |
+
+The last row is a real problem. A service with little traffic has almost no budget in requests: one failure spends all of it. The workbook notes that low-traffic services are harder to alert on for the same reason [6]. For such a service, use a looser target, a longer window, or add synthetic traffic.
+
+A small function makes the numbers repeatable. It uses whole numbers (the SLO in parts per million), because `1 - 0.999` is not exactly `0.001` in floating point:
+
+```ts
+// An illustration: error budget for one SLI over one window.
+export function errorBudget({ sloPpm, valid, good }: { sloPpm: number; valid: number; good: number }) {
+  const allowedFailures = Math.floor((valid * (1_000_000 - sloPpm)) / 1_000_000);
+  const failures = valid - good;
+  return {
+    allowedFailures,
+    failures,
+    remaining: allowedFailures - failures,
+    spentPercent: allowedFailures === 0
+      ? (failures > 0 ? 100 : 0)
+      : Math.round((failures * 100) / allowedFailures),
+  };
+}
+
+errorBudget({ sloPpm: 999_000, valid: 1_000_000, good: 999_400 });
+// { allowedFailures: 1000, failures: 600, remaining: 400, spentPercent: 60 }
+```
+
+### 7. Test the calculation and the SLI
+
+The budget decides whether releases stop, so it needs tests like any other gate. Test cases worth writing:
+
+| Case | Input | Expected |
+|---|---|---|
+| The workbook's example | 99.9%, 1,000,000 valid, 999,000 good | 1,000 allowed, 100% spent |
+| Half spent | 99.9%, 3,000,000 valid, 1,500 failures | 50% spent [2] |
+| No failures | 97%, 1,000,000 valid, all good | 30,000 remaining, 0% spent |
+| Overspent | 99.9%, 1,000,000 valid, 1,500 failures | remaining is -500, more than 100% spent |
+| Low traffic | 99.9%, 500 valid, 1 failure | 0 allowed, 100% spent |
+| No traffic | any SLO, 0 valid | 0 allowed, nothing spent, no crash |
+
+Then test the SLI's counting, which is where real budgets go wrong:
+
+- a 500 response is counted as bad;
+- a 400 for bad input is counted as good or excluded, as the SLI says;
+- a health check and a load test request are not counted at all;
+- a request that times out at the client but never reaches the server is a known blind spot of server-side logs, so write it down.
+
+The workbook's example policy names miscategorized errors as a reason the team must work on reliability [4].
+
+## Write the error budget policy
+
+### 8. Agree what happens when the budget runs out
+
+Write the policy before you need it, and get product, development and QA to agree to it. The workbook calls that agreement a good test of whether the SLOs are right [2]. A template, based on the workbook's example policy [4]:
+
+1. **Within the SLO:** releases follow the normal release process.
+2. **Budget spent over the last four weeks:** stop all changes and releases except P0 fixes and security fixes, until the service is back within its SLO.
+3. **Our own bug or process caused it:** the team works on reliability, not features, until the service is back within the SLO.
+4. **Someone else caused it** (a shared network outage, another team's service): the team may keep building features.
+5. **One incident spends more than 20% of the budget:** write a postmortem with at least one P0 action.
+6. **We disagree about the numbers:** escalate to one named person, for example the CTO.
+7. **This is not a punishment.** It gives the team permission to focus on reliability [4].
+
+Add a QA line: "Every incident that spends budget leaves a regression test, or a written reason why not." *(Author's suggestion.)*
+
+## Use the budget in release decisions
+
+### 9. Let the remaining budget set the depth of testing
+
+A checklist for the tester before a release *(author's suggestion, built on the policy above)*:
+
+| Budget left | What the tester does |
+|---|---|
+| More than 50% | Normal regression run and smoke tests. A canary or a feature flag is enough for risky changes. |
+| 20% to 50% | Look at what spent the budget. Add tests for that area. Roll out risky changes to a small share of users first. |
+| Less than 20% | Only low-risk changes. Ask for extra review and exploratory testing on anything that touches the failing journey. |
+| Spent | Follow the policy: only P0 and security fixes. Test that each fix really moves the SLI. |
+
+The thresholds in this table are an example, not a standard. No SRE source sets them. Agree your own with the team, write them into the error budget policy, and adjust them after a few releases.
+
+Also watch how fast the budget goes. Burn rate is how fast the service spends the budget compared with the SLO [6]. At 1% errors on a 99.9% SLO, the budget lasts 3 days, not 30 [6]. A release that doubles the error rate is a reason to roll back even if budget is left.
+
+### 10. Make the budget visible where releases happen
+
+Put the remaining budget where the release decision is made: the release checklist, the deploy job or the pull request template. When agents open many pull requests a day, a deploy step that reads the budget and blocks feature releases when it is spent turns the policy into a gate, not a meeting. *(Author's reasoning.)* Keep P0 and security fixes able to pass, as the policy says.
+
+## Check it works, and its limits
+
+You know it works when:
+
+- the SLI moves when users have a bad time, and stays still when they don't. Compare it with the last few incidents: did each one show up?
+- the team has used the policy at least once, and nobody argued about whether to follow it;
+- a tester can say "this release is too risky" with a number, and product accepts it.
+
+Its limits:
+
+- **An SLO sees only what the SLI counts.** A transfer that succeeds with the wrong amount is a "good" event for an availability SLI. Correctness needs its own SLI or its own tests.
+- **It looks back.** The budget tells you about the last four weeks, not about the change you are about to ship. Pre-release testing is still needed.
+- **Low traffic breaks the arithmetic.** See step 6.
+- **Burn-rate alerts are a separate job.** This page sets the budget. Paging on it needs multi-window alerts, which the workbook describes [6].
+
+## Pitfalls
+
+- **Copying 99.99% from another company.** Each extra nine is "an order of magnitude improvement" [5], so it allows ten times less failure. Start from your own data.
+- **No exclusions.** Load tests and health checks in the SLI waste the budget, or hide real failures.
+- **A policy nobody signed.** When the budget is spent, the policy is ignored.
+- **Never revisiting the SLO.** Review it every quarter, and when users complain while the SLO looks fine.
+- **Freezing without fixing.** A freeze buys time. The reliability work is what brings the budget back.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Google SRE book, chapter 4: Service Level Objectives](https://sre.google/sre-book/service-level-objectives/) | As few SLOs as possible; don't overachieve; start loose |
+| 2 | [Google SRE workbook, chapter 2: Implementing SLOs](https://sre.google/workbook/implementing-slos/) | Good events over total events; SLI data sources; four-week rolling window; error budget is 100% minus the SLO; 3,000,000 request example; policy approval as a test of the SLO |
+| 3 | [Google SRE workbook, Appendix A: Example SLO Document](https://sre.google/workbook/slo-document/) | 5xx as failures; targets from four weeks of data; 97% and 30,000 errors |
+| 4 | [Google SRE workbook, Appendix B: Example Error Budget Policy](https://sre.google/workbook/error-budget-policy/) | The policy template; 1,000,000 requests and 1,000 errors; load tests out of scope; miscategorized errors; not a punishment |
+| 5 | [Google SRE book, chapter 3: Embracing Risk](https://sre.google/sre-book/embracing-risk/) | 100% is not the right target; each nine is an order of magnitude |
+| 6 | [Google SRE workbook, chapter 5: Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/) | Burn rate; 1% errors lasts 3 days; low-traffic services; multi-window alerts |
+
+Related pages: [Shift-left and shift-right](/guides/shift-left-and-shift-right), [Release and branching strategies](/guides/release-strategies), [Smoke tests](/guides/smoke-tests).

@@ -1,0 +1,183 @@
+---
+title: SLIs, SLOs and error budgets, for testers
+description: What a service level indicator measures, how to choose an objective and its window, how much failure an error budget allows, and what a team does when it runs out.
+section: foundations
+order: 13
+format: concept
+pair: set-an-slo-and-error-budget
+gateJobs: []
+tldr: An SLI measures what users feel, as good events out of all events. An SLO is the target for it over a window, such as 99.9% over four weeks. The error budget is the rest, the failure you are allowed. An error budget policy says what happens when it runs out, usually a release freeze and reliability work. For testers it is a shared, numeric answer to "is this release too risky?"
+author: Katarzyna Vaňous
+reviewed: 2026-12-13
+tags: [SRE, SLO, SLI, error budget, reliability, release risk, shift-right]
+labs: []
+status: draft
+---
+
+## Why it matters
+
+A team ships a new version of its transfer service every day. One morning, 2% of transfers fail for an hour. Is that a disaster, or normal? Should the next release go out?
+
+Without a shared number, the answer depends on who argues best. The Google SRE (site reliability engineering) book says such decisions should not be driven by "politics, fear, or hope" [2]. SLIs, SLOs and error budgets give the team that number.
+
+For a tester, this is useful in three ways:
+
+- **It says what "reliable enough" means.** You can test against a number, not a feeling.
+- **It says where to spend test effort.** A service that keeps burning its budget needs more testing. A service far inside its budget can take more risk.
+- **It turns "this release is risky" into data.** When the budget is gone, the policy says releases stop. That decision is made in advance, not in a tense meeting.
+
+## How it works
+
+### SLI: what you measure
+
+An SLI (service level indicator) is "a carefully defined quantitative measure" of some part of the service users get [1]. It should measure what the user feels, not what is easy to collect on a server.
+
+The SRE workbook recommends one shape for every SLI: the number of good events divided by the total number of events [3]. That gives a number between 0% and 100%, where 100% is perfect. Examples:
+
+| SLI type | Good event | Counted events |
+|---|---|---|
+| Availability | a request that did not fail with a server error | all requests |
+| Latency | a request answered within a threshold, for example 400 ms | all requests |
+| Correctness | a response with the right answer or the right data | all responses checked |
+| Freshness | data updated more recently than a threshold | all reads of the data |
+| Durability | data that is still there when it is read back | all stored items |
+
+The SRE book lists these kinds of SLI and says that all systems "should care about correctness" [1]. The workbook adds freshness, coverage and correctness for data pipelines [3].
+
+The "counted events" column matters. Teams often call them the **valid** events: the ones that should count at all. In the workbook's example SLO document, any status other than 500 to 599 counts as a success [4]. A request rejected with a 400 for bad input is the user's mistake, not an outage. A load test or a penetration test should not count either: the example policy lists budget used "by users out of scope" as a reason to keep working on features [5]. *(The term "valid events" is common practice. The workbook itself says "total number of events" [3].)*
+
+For latency, use percentiles, not the average. A high percentile such as the 99th shows "a plausible worst-case value" [1]. The average hides the slow tail that real users hit.
+
+### SLO: the target, and the window
+
+An SLO (service level objective) is "a target value or range of values" for an SLI [1]. For example: 99.9% of transfer requests succeed, measured over four weeks.
+
+An SLO has two parts: the target and the window.
+
+**The target.** It is never 100%. The SRE book explains that past a certain point, more reliability is worse for the service and its users: it costs more and slows down new features [2]. The workbook starts from "100% is the wrong number" [3]. The SRE book's advice for choosing a target [1]:
+
+- **Avoid absolutes.** "Always available" is not a target.
+- **Have as few SLOs as possible.** If an SLO never wins a discussion about priorities, drop it.
+- **Perfection can wait.** Start with a loose target and tighten it, rather than starting too strict and relaxing it.
+- **Keep a safety margin.** Use a tighter internal SLO than the one you promise users.
+- **Don't overachieve.** Users come to rely on how the service really behaves, not on what you promised.
+
+The workbook's example took its first targets from measured data: four weeks of history, with availability rounded down to the nearest 1% [4]. Measure what you have first, then set the target.
+
+**The window.** An SLO can use a rolling window (the last 28 days, always moving) or a calendar window (this month). Rolling windows are "more closely aligned with user experience" [3]. A big outage on the last day of a month is not forgotten on the 1st. The workbook found "a four-week rolling window" a good general choice [3].
+
+### SLA: the contract
+
+An SLA (service level agreement) is "an explicit or implicit contract" with users, with consequences if the SLOs in it are missed [1]. The consequence is often money: a refund or a penalty.
+
+The SRE book gives a simple test: ask what happens if the SLO is not met. If nothing explicit happens, "you are almost certainly looking at an SLO" [1]. SLAs are business and product decisions. Engineers and testers work with SLOs, and keep the internal SLO tighter than any SLA, so a problem shows up inside the team before it reaches a contract.
+
+| | SLI | SLO | SLA |
+|---|---|---|---|
+| What it is | a measurement | a target for the measurement | a contract with consequences |
+| Example | 99.95% of requests succeeded this week | 99.9% must succeed over four weeks | below 99.5% in a month, customers get a credit |
+| Who owns it | engineering | engineering and product | business and legal |
+
+*(The numbers in the table are illustrations.)*
+
+### Error budget: how much failure is allowed
+
+The error budget is 100% minus the SLO [3]. A 99.9% SLO has a 0.1% error budget. It is the amount of failure the team has agreed it can live with.
+
+Worked numbers:
+
+| SLO | Window | Traffic | Error budget |
+|---|---|---|---|
+| 99.9% | four weeks | 1,000,000 requests | 1,000 failed requests [5] |
+| 99.9% | four weeks | 3,000,000 requests | 3,000 failed requests. One outage with 1,500 errors uses 50% of it [3]. |
+| 97% | four weeks | 1,000,000 requests | 30,000 failed requests [4] |
+| 99.9% | 30 days | if every request fails | 43.2 minutes of full outage (30 × 24 × 60 × 0.001) |
+| 99.99% | 30 days | if every request fails | 4.32 minutes of full outage |
+
+The last two rows are only a way to picture the budget. A request-based SLO does not count minutes. A partial failure, where 5% of requests fail, uses the budget twenty times more slowly than a full outage.
+
+The SRE book calls the error budget "a clear, objective metric" for how unreliable the service may be [2]. It turns the old fight between "ship faster" and "be stable" into one question: is there budget left?
+
+### Error budget policy: when the budget runs out
+
+An error budget alone is a report. It only changes behaviour when the team has agreed in advance what happens when it is spent. The workbook calls this commitment an error budget policy [3]. Without one, SLO compliance becomes "another KPI" [3].
+
+The workbook's example policy, for a game service [5]:
+
+- **Within the SLO:** releases go ahead under the normal release policy.
+- **Budget spent over the last four weeks:** all changes and releases stop, except P0 bugs and security fixes, until the service is back within its SLO.
+- **The team's own bug caused it:** the team must work on reliability, not features.
+- **Another cause, such as a company-wide network problem:** the team may keep working on features.
+- **One incident uses more than 20% of the budget:** a postmortem is required, with at least one P0 action item.
+- **Disagreement about the numbers:** it goes to the CTO.
+
+The policy also states that it is "not intended to serve as a punishment" [5]. It gives the team permission to focus on reliability when the data says so. The workbook adds that getting all stakeholders to agree to the policy is a good test of whether the SLOs are right [3].
+
+### Burn rate: how fast the budget goes
+
+Burn rate is "how fast, relative to the SLO, the service consumes the error budget" [6]. A burn rate of 1 uses exactly the whole budget by the end of the window. For a 99.9% SLO over 30 days [6]:
+
+| Burn rate | Error rate | Budget gone in |
+|---|---|---|
+| 1 | 0.1% | 30 days |
+| 10 | 1% | 3 days |
+| 1,000 | 100% | 43 minutes |
+
+The workbook suggests starting points for alerts: page a person when 2% of the budget burns in one hour (burn rate 14.4) or 5% in six hours, and open a ticket for 10% in three days [6]. Alerting on burn rate is its own topic. The point here: a release that doubles the error rate halves the time left.
+
+### How testers use SLOs
+
+These uses are the author's reasoning, built on the sources above.
+
+- **Test what the SLI measures.** If the SLO is about transfer success and latency, the release tests should cover transfer success and latency. Performance tests should report the same percentile the SLO uses.
+- **Test the SLI itself.** A wrong SLI is worse than none. Check that a 500 is counted as bad, a 400 is not, and that health checks and load tests are excluded. The workbook's example policy names miscategorized errors as a real cause of a wrong budget [5].
+- **Let the budget set the depth of testing.** Plenty of budget left: a normal regression run and a canary may be enough. Budget nearly spent: test the risky change more deeply, roll out slower, or wait. Budget gone: only fixes ship.
+- **Feed misses back into tests.** Every incident that burns budget should leave a regression test behind. [Shift-left and shift-right](/guides/shift-left-and-shift-right) covers that loop.
+
+## What changes with AI
+
+- **Changes are the main cause of outages.** The example policy notes that changes are roughly "70% of our outages" at Google [5]. Coding agents make changes cheap and fast. More changes means more chances to burn the budget. *(Author's reasoning.)*
+- **Faster delivery has not meant more stable delivery.** DORA (DevOps Research and Assessment, Google's research programme, not the EU regulation) found in its Impact of Generative AI report that a 25% increase in AI adoption went with a 7.2% decrease in delivery stability [7]. It points to larger batch sizes, which are "slower to review" [7]. Its 2025 report found that AI improves throughput, but often at the cost of stability when a team's foundations are weak [10].
+- **The budget becomes the brake.** The SRE book describes the error budget as a control loop for release speed: releases continue while the SLO is met, and are "temporarily halted" when the budget is spent [2]. That brake never depended on how fast people write code. When agents remove that limit, the budget is the brake that is left. *(The agent part is the author's reasoning.)*
+- **An SLO is a release gate signal.** The SRE workbook says to use SLOs and error budgets "to measure the impact of releases" [8]. Its canary process feeds a good or bad verdict into the release process [8]. A deploy pipeline can do the same with the remaining budget, and block feature releases when it is spent, as the example policy does by hand [5]. *(Applying this to agent-written changes is the author's reasoning.)*
+- **AI features need quality SLIs.** A chat answer can return 200 OK in 300 ms and still be wrong. Google Cloud's reliability guidance for AI and ML lists "the rate of irrelevant or harmful responses" as a reliability metric, and gives "Rate of harmful output must be below 0.1%" as an example SLO [9]. It also lists the rate of successful task completion by an agent [9]. Measure such an SLI as the share of sampled answers that pass an automated check or a human review. *(How to grade answers reliably is a separate topic.)*
+
+## Pitfalls
+
+- **Measuring what is easy, not what users feel.** CPU load and server uptime are not SLIs. Users feel failed and slow requests.
+- **A 100% target.** It leaves no budget, so every failure is an emergency and nothing can ship.
+- **An SLO with no policy.** If nothing happens when the budget is spent, the SLO is a chart, not a decision.
+- **Counting the wrong events.** Load tests, health checks or client errors in the SLI make the budget wrong in either direction.
+- **Averages for latency.** The mean hides the slow tail. Use a percentile.
+- **Treating the SLA as the SLO.** If the first warning comes from the contract, it is too late.
+- **Using the budget as a weapon.** The example policy says it is not a punishment [5]. Blame makes people hide failures from the SLI.
+
+## Remember
+
+- SLI: good events divided by valid events, for something users feel.
+- SLO: a target for the SLI over a window, never 100%. A four-week rolling window is a good default.
+- SLA: a contract with consequences. Keep the SLO tighter.
+- Error budget: 100% minus the SLO. 99.9% of 1,000,000 requests allows 1,000 failures.
+- An error budget policy, agreed in advance, decides what happens when the budget is spent: usually a freeze on features and work on reliability.
+- With agents shipping more changes, the budget is the brake, and testers help set and check it.
+
+[Set an SLO and an error budget](/guides/set-an-slo-and-error-budget) walks through writing one, step by step.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Google SRE book, chapter 4: Service Level Objectives](https://sre.google/sre-book/service-level-objectives/) | Definitions of SLI, SLO and SLA; kinds of SLI; correctness; percentiles; the SLO vs SLA test; choosing targets |
+| 2 | [Google SRE book, chapter 3: Embracing Risk](https://sre.google/sre-book/embracing-risk/) | 100% is not the goal; decisions not driven by politics, fear or hope; the error budget as an objective metric; the control loop for release speed |
+| 3 | [Google SRE workbook, chapter 2: Implementing SLOs](https://sre.google/workbook/implementing-slos/) | Good events divided by total events; pipeline SLIs; rolling windows; four-week window; error budget is 100% minus the SLO; the 3,000,000 request example; error budget policy as a commitment |
+| 4 | [Google SRE workbook, Appendix A: Example SLO Document](https://sre.google/workbook/slo-document/) | 5xx as failures; 97% example and 30,000 errors; targets from four weeks of data |
+| 5 | [Google SRE workbook, Appendix B: Example Error Budget Policy](https://sre.google/workbook/error-budget-policy/) | The example policy; 1,000,000 requests and 1,000 errors; 70% of outages from changes; not a punishment; miscategorized errors |
+| 6 | [Google SRE workbook, chapter 5: Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/) | Burn rate definition; burn rate table; 2%, 5% and 10% alert starting points |
+| 7 | [DORA: Impact of Generative AI in Software Development](https://dora.dev/ai/gen-ai-report/report/) and [DORA: 2024 Accelerate State of DevOps report](https://dora.dev/research/2024/dora-report/) | 25% more AI adoption with a 7.2% decrease in delivery stability; larger batch sizes; AI negatively impacts delivery stability |
+| 8 | [Google SRE workbook, chapter 16: Canarying Releases](https://sre.google/workbook/canarying-releases/) | SLOs and error budgets measure the impact of releases; canary evaluations feed the release process |
+| 9 | [Google Cloud Architecture Framework: AI and ML perspective, Reliability](https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/reliability) | Irrelevant or harmful responses and agent task completion as reliability metrics; a harmful-output SLO example |
+| 10 | [DORA: 2025 year in review](https://dora.dev/insights/dora-2025-year-in-review/) | 2025 State of AI-assisted Software Development: throughput up, often at the cost of stability |
+
+Related pages: [Shift-left and shift-right](/guides/shift-left-and-shift-right), [Release and branching strategies](/guides/release-strategies), [Risk-based testing](/guides/risk-based-testing), [Smoke tests](/guides/smoke-tests).
