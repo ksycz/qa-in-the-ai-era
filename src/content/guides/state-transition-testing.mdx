@@ -119,11 +119,11 @@ In the `unused` row nothing is kept yet, so any valid request is decided. "Same 
 
 The examples table in the requirement walks the key through these states:
 
-<LabSnippet lab="quality-golden-path" path="requirements/idempotent-transfers.md" lines="18-28" />
+<LabSnippet lab="quality-golden-path" path="requirements/idempotent-transfers.md" lines="20-30" />
 
 The code holds the state in one place. `keys.find(key)` is the state check. A key that was seen gets either the first answer or `KEY_REUSED` (422 in the API):
 
-<LabSnippet lab="quality-golden-path" path="src/send-transfer.ts" lines="37-43" />
+<LabSnippet lab="quality-golden-path" path="src/send-transfer.ts" lines="38-45" />
 
 The requirement leaves "how long a key is kept" out of scope, so there is no transition from `decided` back to `unused` to test.
 

@@ -1,6 +1,6 @@
 - id: quality-golden-path
   repo: https://github.com/ksycz/quality-golden-path
-  commit: 81851dc4e61a95174f230d5517b90559c89323b1
+  commit: cf64fa337d66f0deff1476cf5c2d4d48d65d8818
   description: "Demo: quality standards for teams where coding agents write the code. Tests from the requirement, a mutation-testing gate in CI, and a quality dashboard. Synthetic payment service, made-up data."
 - id: playwright-ai-qa-workflow
   repo: https://github.com/ksycz/playwright-ai-qa-workflow

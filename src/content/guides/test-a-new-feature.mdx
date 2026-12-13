@@ -1,0 +1,180 @@
+---
+title: Test a new feature, start to finish
+description: One small feature followed from the request to the pull request, the way a tester works day to day with AI agents in the loop, with the real record from the golden path lab.
+section: foundations
+order: 12
+gateJobs: []
+format: how-to
+tldr: Write the requirement first, with rules, examples, sources and a risk tier. Add risks. Have an agent generate tests from the requirement before any code, run them red, then review them as a tester. Settle open questions with the requirement's owner, implement, run every gate, and open the pull request for review.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [requirements, test design, ai agents, review, workflow]
+labs:
+  - lab: quality-golden-path
+    label: requirements/payment-reference.md · REQ-TL-11 to REQ-TL-15
+    path: requirements/payment-reference.md
+  - lab: quality-golden-path
+    label: risks.yml · the two reference risks
+    path: risks.yml
+  - lab: quality-golden-path
+    label: tests/payment-reference.property.test.ts · the near-miss generator
+    path: tests/payment-reference.property.test.ts
+  - lab: quality-golden-path
+    label: tests/transfer-api.test.ts · a rejection leaves the day total alone
+    path: tests/transfer-api.test.ts
+  - lab: quality-golden-path
+    label: src/transfer-limit.ts · the reference checks
+    path: src/transfer-limit.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+**Who it's for:** a tester who works next to coding agents and wants to see the whole loop for one feature, not just one technique.
+
+**What you need:** a repo with written requirements, a list of risks, a skill or prompt that tells the agent how to write tests, and the quality gates your team runs on every pull request (PR).
+
+**The example:** [pull request 65](https://github.com/ksycz/quality-golden-path/pull/65) in the golden path lab. A customer can now add a payment reference, such as an invoice number, to a transfer. The owner reviewed and merged it. Every number below comes from its log and its commits, not from a rerun.
+
+For the techniques behind each step, see [tests from requirements](/guides/tests-from-requirements) and [write testable requirements](/guides/write-testable-requirements).
+
+## The steps
+
+### 1. Write the requirement from the request
+
+**What a tester does:** turns the request into rules and examples before anyone writes code. Each rule gets a source, and the requirement gets a risk tier with a reason.
+
+**Why:** the requirement is the test basis, the thing tests are designed from. The ISTQB Foundation syllabus says test analysis includes "analyzing the test basis to identify testable features". It is also where the expected results come from. A test compares actual results with expected results, so the expected result must not come from the code under test.
+
+**In the lab:** the request was to let a customer add a payment reference. The requirement took its limits from the European Payments Council's SEPA documents: 140 characters at most, and only the EPC's basic Latin character set. It is Risk Tier 1, because the reference travels with money to the beneficiary, who uses it to match the payment to an invoice.
+
+<LabSnippet lab="quality-golden-path" path="requirements/payment-reference.md" lines="8-16" />
+
+The examples table turns each rule into rows a test can use: 139, 140 and 141 characters, spaces at the ends, `ü`, `_` and a line break.
+
+### 2. Add the risks
+
+**What a tester does:** names what could go wrong, links each risk to one requirement, and gives a likelihood with a reason.
+
+**Why:** a risk list tells you where to test hardest, and a gate can check that every risk has a test. See [set up risk-based testing](/guides/set-up-risk-based-testing).
+
+**In the lab:** two risks, both "medium" with "no evidence yet": the length is wrong, or a character outside the set gets through.
+
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="35-42" />
+
+The risk file belongs to the QA Guild, so the PR says that the agent added these two.
+
+### 3. Generate tests from the requirement, before any code
+
+**What a tester does:** asks the agent to write tests from the requirement alone, following the repo's `writing-tests` skill, while no code for the feature exists.
+
+**Why:** in TDD, the syllabus says, "Tests are written first, then the code is written to satisfy the tests". Martin Fowler adds that thinking about the test first "forces us to think about the interface to the code first." Tests written before the code can't copy the code's mistakes.
+
+**In the lab:** the agent read the requirement and the existing tests for their call shapes, but no code under `src/`. It wrote 43 new tests: unit tests for every example row, three property tests, and API tests. It tested each length limit from both sides ([boundary values](/guides/boundary-value-testing)) and each class of character ([equivalence partitions](/guides/equivalence-partitioning)). It also wrote down the interface it assumed, because the code did not exist yet.
+
+### 4. Run them and watch them fail
+
+**What a tester does:** runs the new tests against the code as it is, and checks that they fail for the right reason.
+
+**Why:** a test that has never failed has not shown that it can catch anything.
+
+**In the lab:** 29 of the 43 new tests failed. A 141-character reference came back "approved" instead of `REFERENCE_TOO_LONG`, because the old code ignored the field.
+
+**14 passed with no code at all.** Every one of them expected "approved", and code that ignores the reference approves everything. This is fine for most of them: they guard against rejecting too much, such as a check that fails on a missing or empty reference. But on their own they can never go red against code that does nothing. They only count together with the tests that fail.
+
+### 5. Review the generated tests as a QA reviewer
+
+**What a tester does:** reads every generated test against the requirement and asks: does it trace to a rule, can it fail, and what is missing?
+
+**Why:** GitHub's own docs say generated tests "may not cover all scenarios", and that you should always review them and add the missing ones. At Meta, only "57% passed reliably" of the tests one LLM tool generated. See [review agent-written unit tests](/guides/review-agent-written-unit-tests).
+
+**In the lab**, the review found three problems.
+
+**Weak tests.** The order row "`INV-1`, amount 0.00 → `INVALID_AMOUNT`" uses a valid reference, so it can't show whether the reference is checked before the amount. The reviewer kept the requirement's row and added one with an invalid reference, `INV_1`:
+
+<LabSnippet lab="quality-golden-path" path="tests/payment-reference.test.ts" lines="85-92" />
+
+A trimmed `"  INV-1  "` is also approved, so that test alone can't catch trimming. Other tests do.
+
+**A generator that almost never made near misses.** The [property test](/guides/property-based-tests) drew a "bad" character from all of Unicode evenly. About 94% came from outside the Basic Multilingual Plane (emoji and rare scripts), so `_`, `&` or a tab almost never came up. Those near misses are exactly what a loose check lets through. The fix weights the draw towards ASCII:
+
+<LabSnippet lab="quality-golden-path" path="tests/payment-reference.property.test.ts" lines="28-32" />
+
+**A missing test.** The rule says a rejected reference uses none of the daily limit. The tests only read `leftToday` from the rejection itself. Code that adds to the day total and then says "rejected" would pass. The new test sends two bad references and then asks what is left today:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="350-358" />
+
+### 6. Settle the open questions with the requirement's owner
+
+**What a tester does:** lists every point where the requirement is unclear and gets a decision, written into the requirement, before the code.
+
+**Why:** the syllabus says reviews of specifications "often find potential defects, such as ambiguities, incompleteness, and inconsistencies". An agent should not guess the answer, and neither should a tester.
+
+**In the lab**, four questions were decided and written into the requirement. The person running the agents made these decisions, not the requirement's owner, and the PR says so:
+
+- **Whitespace:** not trimmed. A reference of only spaces is allowed.
+- **`null`:** means no reference, the same as `""`. Other non-text values get a 400.
+- **Idempotency:** the reference is part of "the same body". The same key with a different reference gets 422 and nothing is sent.
+- **Order of checks:** characters first, then length, as written.
+
+The owner merged the PR with these decisions; the requirement itself is still marked "proposed" in the lab.
+
+### 7. Implement
+
+**What a tester does:** lets the developer or agent write the code against the reviewed tests, and watches for tests being changed to fit the code.
+
+**In the lab:** the checks went after the amount checks and before the daily limit:
+
+<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="86-93" />
+
+The first attempt added `reference` to an existing result type and broke 8 existing tests. The agent moved the field instead of changing those tests.
+
+### 8. Run every gate
+
+**What a tester does:** runs all the gates locally and reads each result, including the passes.
+
+**In the lab:**
+
+- **[Mutation testing](/guides/mutation-testing):** 96.69%, with 272 mutants killed and 10 survived. Six survivors mattered: the error messages for the two new reasons, so a bad reference would have said "enter an amount in euros". A new test now checks the message. Four other survivors were in older code and were left.
+- **[Payment data scan](/guides/no-real-payment-data):** it failed on the example reference `RF18 5390 0754 7034`. It has 16 digits, so it looked like a card number. It was replaced with `RF18 INV 42 A7`, which tests the same thing: spaces in the set.
+- **[PR size](/guides/pull-request-size):** a warning, 408 changed lines, over the 400 line limit.
+- **[Flaky tests](/guides/flaky-tests):** 10 tests in gate scripts failed in one full run, all in files the change did not touch. They call the npm registry or make scratch git repos under a 5 second timeout. In a clean copy of `main`, 3 of them also failed, all timeouts. In the gates' own full run, all 707 tests passed.
+
+### 9. Open the pull request
+
+**What a tester does:** opens the PR with the requirement, the tests and the code together, and asks the requirement's owner to review the requirement, not only the code.
+
+**In the lab:** [PR 65](https://github.com/ksycz/quality-golden-path/pull/65) ran the same gates in CI, and every stage passed. The owner reviewed the requirement and the decisions in step 6, and merged it.
+
+## Check it works, and its limits
+
+- Every rule has a test, and every risk has a test that names it.
+- The new tests failed before the code and pass after it.
+- The mutation score is above your bar, and you read each surviving mutant.
+- **Limit:** passing gates show the code matches the tests. They don't show the requirement is right. Only its owner can confirm that.
+- **Limit:** in the lab, the mutation run came before the test that kills the message mutants, and Stryker was not run again locally.
+
+## Pitfalls
+
+- **Counting green tests before the code exists.** Tests that pass against no code show nothing yet.
+- **Trusting the generator's spread.** Read what a property test generates. Even sampling of all Unicode almost never makes the near misses that matter.
+- **Testing the answer, not the state.** Check what was stored, not only what the reply says.
+- **Letting the agent decide open questions.** Write each decision into the requirement, and have its owner confirm it.
+- **Blaming the change for every red test.** Run the failing tests on `main` before you decide.
+
+## Sources
+
+Fetched on 2026-12-13. Quotes and claims are listed in the sources file.
+
+| # | Source | Used for |
+|---|---|---|
+| 1 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | The test basis and test analysis, expected results (1.4.1), TDD and tests before the code (2.1.3), reviewing specifications (2.1.5) |
+| 2 | [Martin Fowler, "Test Driven Development"](https://martinfowler.com/bliki/TestDrivenDevelopment.html) | Writing the test first, and thinking about the interface first |
+| 3 | [GitHub Docs, "Writing tests with GitHub Copilot"](https://docs.github.com/en/copilot/tutorials/write-tests) | Generated tests may miss cases and must be reviewed |
+| 4 | [Alshahwan et al., "Automated Unit Test Improvement using Large Language Models at Meta" (2024)](https://arxiv.org/abs/2402.09171) | How many generated tests built, passed reliably and added coverage |
+
+The lab example is [pull request 65](https://github.com/ksycz/quality-golden-path/pull/65) in quality-golden-path, at the commit the snippets link to.
+
+<LabLinks labs={frontmatter.labs} />
