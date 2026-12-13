@@ -71,7 +71,7 @@ In practice: you can start from a known orthogonal array when your factors happe
 
 Pairwise is the case t = 2 of **t-way testing**, also called **n-wise** or **combinatorial testing**. The number t is the **strength**: how many factors must appear together in every combination [2]. 3-way testing covers every triple of values, and so on. If t equals the number of factors, you test every combination.
 
-Higher strength means more tests. In one NIST example, 2-way needed 56 tests, 3-way 112 and 4-way 224, against 448 for every combination [2]. Both tools let you choose. ACTS "generates test sets that ensure t-way coverage" [5]. In PICT, the `/o` option sets the order, and "specifying /o:3" gives all triplets [6]. PICT can also give a group of factors a higher strength than the rest, with sub-models [6].
+Higher strength means more tests. In one NIST example, 2-way needed 56 tests, 3-way 112 and 4-way 224, against 448 for every combination [2]. Both tools let you choose. ACTS "generates test sets that ensure t-way coverage" [5]. In PICT, the `/o` option sets the order, and `/o:3` will "cover all triplets of values" [6]. PICT can also give a group of factors a higher strength than the rest, with sub-models [6].
 
 A sensible default: pairwise for most inputs, and 3-way for the few factors where a fault would be costly. This follows [risk-based testing](/guides/risk-based-testing).
 
@@ -91,7 +91,7 @@ Invalid inputs that the system should **reject** are a different thing. You want
 ### When not to use it
 
 - **When the inputs don't interact.** If each factor affects a different part of the output, test each factor alone with [equivalence partitioning](/guides/equivalence-partitioning).
-- **When the factors are linked by rules.** If the outcome depends on a business rule that combines inputs, such as "amount plus sent today over the limit", use a [decision table](/guides/decision-table-testing). Every rule needs a test, not just every pair.
+- **When the factors are linked by rules.** If the outcome depends on a business rule that combines inputs, such as a limit on the amount plus what was sent today, use a [decision table](/guides/decision-table-testing). Every rule needs a test, not just every pair.
 - **When a fault would be very costly and the number of factors is small.** Test every combination, or use 3-way or higher.
 - **When the order of steps matters.** Use [state transition testing](/guides/state-transition-testing).
 - **When you have only two factors.** All pairs is then all combinations, so there is nothing to save.
