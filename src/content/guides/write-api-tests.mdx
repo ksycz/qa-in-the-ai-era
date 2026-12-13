@@ -52,7 +52,7 @@ Before any code, list the cases for each endpoint. Take the expected values from
 | Normal user, admin action | Ana calls `DELETE /admin/orders/{id}` | `403` |
 | Unknown order | `GET /orders/does-not-exist` | `404`, JSON error |
 
-The last four rows come from the OWASP API Security Top 10 (2023): broken authentication, broken object level authorisation (BOLA) and broken function level authorisation [3]. If an agent writes the tests, give it this table, not just the endpoint.
+The "No token", "Another customer's order" and "admin action" rows come from the OWASP API Security Top 10 (2023): broken authentication, broken object level authorisation (BOLA) and broken function level authorisation [3]. If an agent writes the tests, give it this table, not just the endpoint.
 
 ### 2. Configure the request fixture
 
@@ -218,11 +218,11 @@ Run API tests on every pull request, after the unit tests, against the service t
     needs: fast
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22 }
       - run: npm ci
-      - run: npx playwright test -c playwright.api.config.ts
+      - run: npx playwright test
         env:
           ANA_TOKEN: ${{ secrets.TEST_ANA_TOKEN }}
           BEN_TOKEN: ${{ secrets.TEST_BEN_TOKEN }}

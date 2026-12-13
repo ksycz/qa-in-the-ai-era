@@ -198,7 +198,7 @@ Don't edit pacts, provider states, matchers or openapi.yaml to make it pass.
 
 **Check it works:**
 
-1. In the consumer test, change `status` to `state` in the expected body. Run the provider check. It must fail on `status`.
+1. Change `status` to `state` in the consumer test's expected body, in the client and in the test's `payment.status` assertion. Re-run the consumer test so Pact rewrites the pact. Then run the provider check. It must fail on the missing `state` field.
 2. In the provider, rename the `status` field. Run the provider check. It must fail.
 3. In a pull request, remove a response property from `openapi.yaml`. The oasdiff job must fail.
 4. Run `can-i-deploy` for a consumer version whose pact the provider has never verified. It must say no.

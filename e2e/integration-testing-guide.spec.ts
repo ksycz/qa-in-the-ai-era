@@ -16,6 +16,7 @@ test.describe('integration testing guide', () => {
     await expect(article).toContainText('a test level that focuses on interactions between components or systems');
     await expect(article).toContainText('Narrow integration tests');
     await expect(article).toContainText('No lab has an integration test against a real database yet');
+    await expect(article).toContainText('the only tests that call the API over real HTTP without a browser');
   });
 
   test('links to the how-to', async ({ page }) => {

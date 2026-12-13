@@ -160,8 +160,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -177,7 +177,7 @@ jobs:
 
 1. In `save`, change `amount_cents` to `amountCents`. Run `npm run test:integration`. The first test should fail with a Postgres error about the column. A test with a mocked client would still pass.
 2. Undo it. In `sentToday`, remove `WHERE customer = $1` (and the parameter). The first test should fail, because `ben`'s transfer is now counted.
-3. Remove the `TRUNCATE` line. Run the file twice in watch mode, or reorder the tests: the zero test should now fail. Put the line back.
+3. Remove the `TRUNCATE` line and run the file once: the zero test fails, because it now sees `ana`'s transfers from the first test. Put the line back.
 
 If a broken query still passes, the test is not reaching the real database.
 
