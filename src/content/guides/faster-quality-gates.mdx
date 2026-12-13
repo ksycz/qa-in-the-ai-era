@@ -54,7 +54,7 @@ Playwright browsers are a special case. The Playwright docs say caching browser 
 
 ### Fail fast
 
-Put the cheapest checks first, and let them start at once with no `needs`. A check of the pull request title, size or secrets costs seconds and fails before the expensive jobs even start. Link jobs with `needs` only when one really depends on another, for example end-to-end tests that need a passing build. Every extra `needs` adds its job's time to the critical path.
+Put the cheapest checks first, and let them start at once with no `needs`. A check of the pull request title, size or secrets costs seconds, so the author learns about a problem within seconds, while the expensive jobs are still running. Link jobs with `needs` only when one really depends on another, for example end-to-end tests that need a passing build. Every extra `needs` adds its job's time to the critical path.
 
 ### Run work in parallel
 
