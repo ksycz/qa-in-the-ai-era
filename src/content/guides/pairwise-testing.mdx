@@ -36,7 +36,7 @@ The words first:
 
 - A **factor** (or **parameter**) is one input or setting that can vary, such as currency.
 - A **value** is one choice for a factor, such as EUR. Pick values with [equivalence partitioning](/guides/equivalence-partitioning): one value per group the system treats the same, plus [boundaries](/guides/boundary-value-testing) where they matter.
-- A **pair** is two values from two different factors, such as {EUR, mobile app}.
+- A **pair** is two values from two different factors, such as EUR together with the mobile app channel.
 
 One test covers many pairs at once. A test with four factors covers six pairs: every two of the four. That is why a few tests can cover all pairs. The PICT tool's README puts it simply: "one test case can cover many pairs" [4].
 

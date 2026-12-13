@@ -89,7 +89,7 @@ Use a tool for real work. For this small example, you can also build the table b
 
 The orthogonal array for four factors with three values each has nine rows. Customer type has only two values, so its third value is replaced with one of the other two. That is no longer strictly orthogonal (some pairs now appear twice), but it is still a **covering array**: every pair at least once [1].
 
-Without the constraint, that table has two rows with "personal, API". Don't just delete them. Deleting them loses six valid pairs, such as {USD, over limit} and {GBP, small}, because each appeared only in a deleted row. The PICT documentation gives the same warning [3].
+Without the constraint, that table has two rows with "personal, API". Don't just delete them. Deleting them loses six valid pairs, such as USD with "over limit" and GBP with "small", because each appeared only in a deleted row. The PICT documentation gives the same warning [3].
 
 With the constraint in the model, a valid table still needs only nine rows:
 
