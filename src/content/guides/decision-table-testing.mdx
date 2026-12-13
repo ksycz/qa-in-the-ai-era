@@ -1,0 +1,187 @@
+---
+title: Decision table testing
+description: Conditions, actions and rules, full and collapsed tables, coverage, the order of checks, and why agents invent rules a requirement never stated.
+section: techniques
+order: 22
+format: concept
+pair: write-decision-table-tests
+gateJobs: []
+tldr: A decision table lists the conditions a rule depends on, the actions that follow, and one column for each combination. Test every feasible column. Write the full table first, then collapse it with care, because a collapsed table can hide the order of checks. Agents fill gaps with invented actions; a missing rule is a question for the requirement owner, not a test.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [decision table testing, test design, ISTQB, business rules, requirements]
+labs:
+  - lab: quality-golden-path
+    label: requirements/transfer-maximum.md · REQ-TL-7 states the order of checks
+    path: requirements/transfer-maximum.md
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · REQ-TL-2 and REQ-TL-3
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: src/transfer-limit.ts · the checks in order
+    path: src/transfer-limit.ts
+  - lab: quality-golden-path
+    label: tests/transfer-limit.test.ts · the tests that pin the order
+    path: tests/transfer-limit.test.ts
+  - lab: quality-golden-path
+    label: requirements/idempotent-transfers.md · REQ-TL-9, a small table
+    path: requirements/idempotent-transfers.md
+  - lab: quality-golden-path
+    label: AGENTS.md · ask, don't guess
+    path: AGENTS.md
+status: published
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Why it matters
+
+A transfer can be rejected for three reasons: the amount is not valid, it is over the maximum for one transfer, or it is over what is left of today's limit. Each rule is easy to test alone. The bugs hide in the **combinations**. What should happen to a 12,000.00 EUR transfer when only 1,000.00 is left today? Both the maximum and the daily limit say "no", but with different reasons, and the customer sees a different message.
+
+**Decision table testing** is a test technique for rules like this. The ISTQB Foundation Level syllabus says decision tables are for requirements that describe how "combinations of conditions result in different outcomes" [1]. The table makes you list every combination. So you find the ones nobody thought about, and the ones the requirement doesn't answer. The syllabus says the technique also helps "to find any gaps or contradictions in the requirements" [1].
+
+## How it works
+
+### Conditions, actions and rules
+
+A decision table has three parts [1]:
+
+- **Conditions** are the inputs to the decision, written as questions with a yes or no answer. They are the top rows.
+- **Actions** are what the system does. They are the bottom rows.
+- **Rules** are the columns. Each rule is one combination of condition values, with the actions that follow from it.
+
+In the golden path lab, three requirements decide one transfer. REQ-TL-3 says the amount must be a positive whole number of cents. REQ-TL-7 sets a maximum of 10,000.00 EUR for one transfer. REQ-TL-2 rejects a transfer that would go over what is left of today's limit. REQ-TL-7 also states the order:
+
+<LabSnippet lab="quality-golden-path" path="requirements/transfer-maximum.md" lines="12-14" />
+
+So the conditions are:
+
+- C1: Is the amount valid (a positive whole number of cents)?
+- C2: Is the amount over 10,000.00?
+- C3: Is the amount over what is left today?
+
+And the actions are: approve, or reject with `INVALID_AMOUNT`, `AMOUNT_TOO_LARGE` or `LIMIT_EXCEEDED`.
+
+The syllabus uses T (true) and F (false) for conditions, and X for an action that should happen [1]. A table with only true or false values is a **limited-entry** table. When a condition can take several values, such as ranges, it is an **extended-entry** table [1].
+
+### The full table
+
+A **full** decision table has one column for every combination of conditions [1]. Three yes-or-no conditions give 2 × 2 × 2 = 8 rules:
+
+| | R1 | R2 | R3 | R4 | R5 | R6 | R7 | R8 |
+|---|---|---|---|---|---|---|---|---|
+| C1 Amount valid? | T | T | T | T | F | F | F | F |
+| C2 Over 10,000.00? | F | F | T | T | F | F | T | T |
+| C3 Over what is left? | F | T | F | T | F | T | F | T |
+| approved | X | | | | | | | |
+| `AMOUNT_TOO_LARGE` | | | X | X | | | | |
+| `LIMIT_EXCEEDED` | | X | | | | | | |
+| `INVALID_AMOUNT` | | | | | X | X | X | X |
+
+Read R4: a valid amount that is over the maximum and over the daily limit too. Both rules would reject it. The order of checks in REQ-TL-7 decides the reason: `AMOUNT_TOO_LARGE`. Read R6: an invalid amount, such as half a cent, when nothing is left today. REQ-TL-3 says the validity check comes first, so the reason is `INVALID_AMOUNT`.
+
+The number of rules doubles with each new condition. The syllabus warns that the number of rules "grows exponentially with the number of conditions" [1]. Ten yes-or-no conditions give 1,024 columns.
+
+### Irrelevant and infeasible entries
+
+Two more entries make tables shorter [1]:
+
+- **"–" means irrelevant.** The value of the condition doesn't change the outcome. This is often called a **"don't care"** entry. Once C1 is false, the answer is `INVALID_AMOUNT` whatever C2 and C3 are.
+- **"N/A" means infeasible.** The combination can't happen. With the default daily limit of 5,000.00, an amount over 10,000.00 is always over what is left too. So R3 (over the maximum, not over the daily limit) is only possible for a customer whose limit is above 10,000.00. In the golden path, a customer can have a different limit (REQ-TL-5), so R3 stays.
+
+Mark a combination N/A only when the requirement or the domain makes it impossible. "I can't think of a case" is not enough.
+
+### Full and collapsed tables
+
+The syllabus describes two ways to make a table smaller [1]:
+
+- **Simplify:** delete the columns with infeasible combinations.
+- **Minimize:** merge columns where some conditions don't affect the outcome into one column with "–". People also call this a **collapsed** table.
+
+The collapsed transfer table has four rules. Each column keeps the numbers of the full-table columns it came from:
+
+| | R5–R8 | R3–R4 | R2 | R1 |
+|---|---|---|---|---|
+| C1 Amount valid? | F | T | T | T |
+| C2 Over 10,000.00? | – | T | F | F |
+| C3 Over what is left? | – | – | T | F |
+| Action | `INVALID_AMOUNT` | `AMOUNT_TOO_LARGE` | `LIMIT_EXCEEDED` | approved |
+
+It is shorter and still correct. Read from left to right, it even shows the order of checks. But it is correct only because the columns are in the right order and the "–" entries are in the right places.
+
+### When rules overlap: the order of checks
+
+Some requirements have rules that overlap. An amount can be over the maximum and over the daily limit at the same time. A requirement must then say which rule wins. REQ-TL-7 does this with an order of checks: invalid amount first, then the maximum, then the daily limit.
+
+A collapsed table can hide that order. Look at the collapsed column R3–R4: "valid, over the maximum, – for the daily limit". The "–" says the daily limit doesn't matter. That is true only because the maximum is checked first. Someone who reads the column alone, or sorts the columns, can't see why. If you collapse in a different order, you get a different but equally short table, for example one that puts `LIMIT_EXCEEDED` first with "–" for the maximum. Both look valid. Only one matches the requirement.
+
+That is why you write the full table first. In the full table every overlap is its own column (R4, R6, R7, R8), and each needs an answer. Then collapse, and keep a note of which rule wins.
+
+The code follows the same order. Each check returns before the next one runs:
+
+<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="60-78" />
+
+### Coverage
+
+In decision table testing, each **feasible column** is a coverage item. Coverage is the number of columns tested, divided by the number of feasible columns, as a percentage [1]. 100% coverage means every feasible column has at least one test.
+
+Coverage depends on which table you count. Four tests can cover the collapsed table, one per column. The full table has eight columns, and the overlaps (R4, R6, R7, R8) are where the order of checks shows. For rules with a priority order, count coverage on the full table, or at least test every overlap where two actions compete.
+
+The lab tests the full table: one named row per column, R1 to R8, so all eight columns are covered, R6 included. A failure names the column, such as `R4 (T T T) → AMOUNT_TOO_LARGE`:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="157-173" />
+
+When there are too many conditions to test every column, the syllabus suggests a minimized table or a risk-based choice of rules [1]. See [Risk-based testing](/guides/risk-based-testing).
+
+### A second example: a repeated transfer
+
+Small tables work too. REQ-TL-9 says a `POST /transfers` with the same `Idempotency-Key` (a value the client sends to mark one transfer, so a retry is not sent twice) is decided at most once:
+
+<LabSnippet lab="quality-golden-path" path="requirements/idempotent-transfers.md" lines="10-12" />
+
+With two conditions, "key seen before?" and "same body?", the table has four columns. When the key is new, "same body?" is N/A: there is no first body to compare with. So the two "not seen" columns are one rule, and three rules remain: decide the transfer, return the first answer, or reject with 422. The key length check (1 to 100 characters, else 400) is one more condition that comes before the others. So are the API's input checks: a body that fails them gets 400 before the key is looked at, and a key that already has an answer keeps it.
+
+### Relation to other techniques
+
+- **Equivalence partitioning** gives the values for each condition. "Amount valid?" is two partitions. See [Equivalence partitioning](/guides/equivalence-partitioning).
+- **Boundary value analysis** picks the values inside each column. R3 and R4 are only as good as the amounts you choose for "over 10,000.00": test 10,000.01, not 50,000. See [Boundary value testing](/guides/boundary-value-testing).
+- **State transition testing** is the better fit when the outcome depends on what happened before, not only on the current inputs. See [State transition testing](/guides/state-transition-testing).
+
+## What changes with AI
+
+Agents are fast at building decision tables. Give one a requirement and ask for "a full decision table", and you get every combination in seconds. That saves real time. Three habits need checking.
+
+- **It invents actions for combinations the requirement doesn't cover.** A full table has a cell for every column. If the requirement is silent on one, the agent still fills it in, with a confident guess. The guess goes into a test, the test passes against the code, and now a rule nobody agreed to is "proven". The golden path's `AGENTS.md` says what to do instead: "Ask, don't guess." A missing rule is a question for the requirement owner. It is not a test, and it is not the agent's choice.
+- **It marks too much as N/A.** An agent may call a combination impossible because the code can't reach it. The code is what you are testing. Ask whether the requirement makes it impossible.
+- **It collapses the table and loses the order.** Agents like short tables. A minimized table looks cleaner, and the agent may reorder the columns, merge them in a different order, or drop the overlap columns as "duplicates". The order of checks then lives nowhere: not in the table, and not in the tests. Ask the agent for the full table first, and check every overlap column against the requirement before it collapses anything.
+
+Agents can also take the expected action from the code instead of the requirement. If the code checks the daily limit before the maximum, an agent reading the code writes `LIMIT_EXCEEDED` for R4, and the test agrees with the bug. Take every action from the requirement. See [Tests from requirements](/guides/tests-from-requirements).
+
+The best fix is upstream. A requirement that states the order of checks, as REQ-TL-7 does, leaves nothing to guess. See [Write testable requirements](/guides/write-testable-requirements).
+
+## Pitfalls
+
+- **Testing only the collapsed table.** Four tests can pass while the order of checks is wrong. Test the overlap columns.
+- **Conditions that aren't independent.** "Over 10,000.00" and "over what is left" are linked by the daily limit. Some combinations need a special setup, such as a limit above 10,000.00. Don't mark them N/A just because the default setup can't reach them.
+- **Too many conditions.** Past four or five yes-or-no conditions, split the decision into smaller tables, or choose columns by risk.
+- **Names that don't map back.** A test called "rejects large amount" doesn't say which column it covers. Put the rule number in the test name.
+- **Values on the wrong side of a boundary.** A column is tested only if the test data really meets its conditions. An amount of -1.00 when nothing is left is not "over what is left". Check each row's values against the column.
+- **Filling gaps yourself.** A blank in the requirement is a question, whoever finds it.
+
+## Remember
+
+- Conditions on top, actions below, one rule per column.
+- Write the full table first. It shows every combination, including the gaps.
+- "–" means the condition doesn't matter. "N/A" means the combination can't happen. Both need a reason from the requirement.
+- Coverage is tested feasible columns divided by all feasible columns.
+- When rules overlap, the requirement must say which wins. Test every overlap column, because a collapsed table hides the order.
+- A combination the requirement doesn't answer is a question for its owner, not a test.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level Syllabus v4.0.1 (2024), section 4.2.3](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Conditions, actions and rules; limited and extended entry; T, F, "–" and N/A; full, simplified and minimized tables; coverage; finding gaps in requirements; exponential growth |
+
+Related pages: [Write decision table tests](/guides/write-decision-table-tests), [Equivalence partitioning](/guides/equivalence-partitioning), [Boundary value testing](/guides/boundary-value-testing), [State transition testing](/guides/state-transition-testing), [Tests from requirements](/guides/tests-from-requirements), [Write testable requirements](/guides/write-testable-requirements).

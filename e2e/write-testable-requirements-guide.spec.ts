@@ -26,7 +26,7 @@ test.describe('write testable requirements guide', () => {
     const requirement = page.locator('.snippet', { hasText: 'Inputs from our own system' });
     await expect(requirement).toContainText('REQ-TL-1');
     await expect(requirement.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/requirements\/daily-transfer-limit\.md#L10-L37$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/requirements\/daily-transfer-limit\.md#L10-L40$/,
     );
   });
 
