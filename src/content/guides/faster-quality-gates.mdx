@@ -42,7 +42,7 @@ Don't guess where the time goes. Look at the job durations of a few recent succe
 
 When a new commit lands on a branch, the run for the old commit is wasted work. A `concurrency` group with `cancel-in-progress: true` stops it. GitHub's docs say this cancels "any currently running job or workflow in the same concurrency group". The group key decides what counts as "the same". A key built from the branch or pull request means a new push cancels only the older run of that same branch.
 
-Be careful with `main`. Runs on `main` often deploy, or produce evidence that the merged code passed. Cancelling them can leave a commit on `main` with no result. Give `main` a key that is unique per run, for example the run id, so those runs never cancel each other. The how-to shows the expression.
+Be careful with `main`. Runs on `main` often deploy, or produce evidence that the merged code passed. Cancelling them can leave a commit on `main` with no result. Give `main` a key that is unique per run, for example the run id, so those runs never cancel each other. The golden path does this, and the how-to shows the expression.
 
 ### Cache dependencies
 
@@ -69,7 +69,7 @@ Independent jobs already run side by side. A matrix runs one job many times with
 
 **The trap: required checks and path filters.** If a workflow is skipped by a path filter, GitHub says its checks "will remain in a 'Pending' state", and a pull request that requires them is blocked. The fix is one required job that always runs and reads the results of the others. In the golden path that is the `gate` job: it runs with `if: always()`, counts a skipped job as passed and a failed or cancelled one as failed.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="297-303" lang="yaml" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="327-333" lang="yaml" />
 
 ### Set time limits
 
@@ -77,7 +77,7 @@ A hung job can run for hours. `timeout-minutes` is "the maximum number of minute
 
 ## What changes with AI
 
-- **Agents push more often.** An agent may push many small commits in a few minutes. Without cancellation, each one starts a full run, and the queue grows. With it, only the newest commit runs. In the golden path the comment above the concurrency block says it directly: "Agents push often: a new push cancels the old run."
+- **Agents push more often.** An agent may push many small commits in a few minutes. Without cancellation, each one starts a full run, and the queue grows. With it, only the newest commit runs. In the golden path the comment above the concurrency block says it directly: "Agents push often: on a PR, a new push cancels the PR's older run."
 - **"Make CI faster" can mean "make CI weaker".** An agent asked to speed up the pipeline may delete slow tests, add `skip`, lower the mutation threshold or remove a job. All of those make CI faster. The golden path catches the first ones with its tests-kept check and its no-checks-switched-off check, both in Stage 0. See [No tests removed or skipped](/guides/no-tests-removed). Changes to the workflow itself still need a person to review them.
 - **Agents can measure.** An agent can read `gh run view --json jobs` and find the slowest job on the critical path. Ask it for the numbers before you ask it for a change.
 

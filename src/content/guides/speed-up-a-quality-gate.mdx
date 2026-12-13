@@ -57,35 +57,33 @@ Here are the medians from the golden path lab, from five successful pull request
 
 The job times add up to about 114 s, but each run took about 1 minute 40 seconds from start to end, because the jobs overlap.
 
+Check what each run changed before you trust a median. None of these five pull requests changed a source file, so the mutation step had nothing to mutate and took 0 s. On the next three pull requests that did change source code (runs 49106335460, 49108875038 and 49109286522, also 13 December 2026), the Evidence job took 42-48 s.
+
 ### 2. Find the critical path
 
-Follow `needs` from the last job back to the first, and add up the longest chain. In the lab it is New packages (7 s), Fast (25 s), Smoke (17 s), End to end (35 s) and gate (5 s): about 89 s, plus the time GitHub takes to start each job. Mutation testing (11 s) and Stage 0 (9 s) run beside that chain, so making them faster would not shorten the run at all. End to end is the longest link. Its own comment says most of its time is "installing Chromium and its system libraries", not the tests.
+Follow `needs` from the last job back to the first, and add up the longest chain. In the lab it is New packages (7 s), Fast (25 s), Smoke (17 s), End to end (35 s) and gate (5 s): about 89 s, plus the time GitHub takes to start each job. Stage 0 (9 s) runs beside that chain, so making it faster would not shorten the run at all. End to end is the longest link.
+
+Mutation testing also runs beside the chain, from the end of Fast, and in the five runs above it was short. But the critical path depends on the change. In run 49108875038, a pull request that changed source code, mutation testing took 44 s and finished after End to end, so it was the job the gate waited for. Measure runs that change code, not only docs-only or tests-only ones. Its own comment says most of its time is "installing Chromium and its system libraries", not the tests.
 
 Ask, for every `needs`: does this job really use the other job's result? If not, remove the link. If it does, keep it.
 
 ### 3. Cancel superseded runs on branches, not on `main`
 
-Add a concurrency group. The lab has one:
+Add a concurrency group, with its own key for `main`. The lab has one:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="33-36" lang="yaml" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="33-41" lang="yaml" />
 
-`github.ref` is the branch, so a new push cancels the older run of the same pull request. In the lab's run list you can see it: on 13 December, two runs on one branch were cancelled within seconds when newer commits arrived.
+On a pull request the key is `github.ref`, the branch, so a new push cancels the older run of the same pull request. In the lab's run list you can see it: on 13 December, two runs on one branch were cancelled within seconds when newer commits arrived.
 
-The same key also groups pushes to `main`, so a new merge can cancel the run for the previous merge. To keep every `main` run, give `main` a key that is unique per run:
+On `main` the key is `github.run_id`, which is different for every run. So a new merge never cancels the run for the previous merge, and every commit on `main` gets a result. With `github.ref` alone, all pushes to `main` would share one group, and a quick second merge could cancel the first one's run.
 
-```yaml
-concurrency:
-  group: quality-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
-  cancel-in-progress: true
-```
-
-Setting `cancel-in-progress` to `false` for `main` is not enough on its own. A group holds at most one running and one pending run, so a third push still replaces the pending one.
+Setting `cancel-in-progress` to `false` for `main` is not enough on its own. By default a group holds at most one running and one pending run, so a third push still replaces the pending one. GitHub's `queue: max` setting keeps up to 100 pending runs, but GitHub doesn't allow it together with `cancel-in-progress: true`, which pull requests need.
 
 ### 4. Cache the package manager
 
 Use the cache built into `actions/setup-node`, and install with `npm ci`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="180-181" lang="yaml" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="199-200" lang="yaml" />
 
 `npm ci` is meant for "automated environments such as test platforms, continuous integration, and deployment". It stops with an error if `package.json` and the lock file disagree, and it removes any existing `node_modules` first. The cache holds the downloaded packages, so the install skips the network but still runs clean.
 
@@ -119,7 +117,7 @@ Don't use `on.pull_request.paths` on a workflow whose checks are required. If th
 2. Give each heavy job `if: needs.changes.outputs.code == 'true'`.
 3. Add one job that always runs, needs every other job, and fails if any of them failed or was cancelled. Make only this job required.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="297-303" lang="yaml" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="327-333" lang="yaml" />
 
 Do the same inside a job. The lab's mutation step mutates only the source files the pull request changed, and passes them to Stryker's `--mutate`:
 
@@ -129,13 +127,13 @@ For unit tests, Vitest's `--changed` and `vitest related` do the same for tests.
 
 ### 7. Shard only when tests are long
 
-Playwright splits tests with `--shard=1/4` and so on, and Vitest has `--shard` too. Run the shards as a matrix and merge their blob reports. Each shard repeats checkout, install and browser setup. In the lab the end-to-end tests themselves take 4-6 s, so sharding would add time. Start to think about it when the tests, not the setup, take minutes.
+Playwright splits tests with `--shard=1/4` and so on, and Vitest has `--shard` too. Run the shards as a matrix and merge their blob reports. Each shard repeats checkout, install and browser setup. In the lab the end-to-end tests themselves take 3-6 s, so sharding would add time. Start to think about it when the tests, not the setup, take minutes.
 
 ### 8. Set time limits
 
 Give every job `timeout-minutes`, a few times its normal time. Write the real timing next to it, as the lab does:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="264-268" lang="yaml" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="294-298" lang="yaml" />
 
 Cap the test run itself too, with Playwright's `--global-timeout`. The lab's smoke script uses `--global-timeout=60000` (one minute).
 
@@ -166,6 +164,6 @@ Limits: GitHub-hosted runners vary, so a few seconds of change is noise. Caches 
 - Vitest: [CLI](https://vitest.dev/guide/cli), [Improving performance](https://vitest.dev/guide/improving-performance)
 - Stryker: [Configuration](https://stryker-mutator.io/docs/stryker-js/configuration/), [Incremental](https://stryker-mutator.io/docs/stryker-js/incremental/)
 - npm: [npm ci](https://docs.npmjs.com/cli/commands/npm-ci)
-- Job timings: `gh run view` on the five quality-golden-path runs listed in step 1, read on 13 December 2026.
+- Job timings: `gh run view` on the quality-golden-path runs named in steps 1 and 2, read on 13 December 2026.
 
 Related pages: [Faster quality gates](/guides/faster-quality-gates), [How quality gates work in GitHub Actions](/guides/how-quality-gates-work-in-github-actions), [No tests removed or skipped](/guides/no-tests-removed).

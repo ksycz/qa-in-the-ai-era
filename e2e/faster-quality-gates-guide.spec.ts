@@ -17,6 +17,10 @@ test.describe('faster quality gates guide', () => {
     await expect(article).toContainText(/remain in a .Pending. state/);
   });
 
+  test('quotes the lab concurrency comment at the current pin', async ({ page }) => {
+    await expect(page.locator('article')).toContainText("on a PR, a new push cancels the PR's older run");
+  });
+
   test('links to its how-to and the tests-kept guide', async ({ page }) => {
     await expect(page.locator('article a[href="/guides/speed-up-a-quality-gate"]').first()).toBeVisible();
     await expect(page.locator('article a[href="/guides/no-tests-removed"]').first()).toBeVisible();

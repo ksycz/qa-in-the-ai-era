@@ -17,7 +17,15 @@ test.describe('speed up a quality gate guide', () => {
   });
 
   test('gives main its own concurrency key', async ({ page }) => {
-    await expect(page.locator('article')).toContainText("github.ref == 'refs/heads/main' && github.run_id");
+    const article = page.locator('article');
+    await expect(article).toContainText("github.ref == 'refs/heads/main' && github.run_id");
+    await expect(article).toContainText('By default a group holds at most one running and one pending run');
+  });
+
+  test('shows mutation testing on the critical path when source code changes', async ({ page }) => {
+    const article = page.locator('article');
+    await expect(article).toContainText('the Evidence job took 42-48 s');
+    await expect(article).toContainText(/In run 49108875038.*finished after End to end/);
   });
 
   test('links to its concept page', async ({ page }) => {
