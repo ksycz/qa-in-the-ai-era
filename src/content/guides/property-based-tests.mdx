@@ -28,7 +28,7 @@ Most tests are **example tests**. You pick an input, run the code, and compare t
 
 A **property-based test** turns this around. You state a rule, a **property**, that must be true for every valid input. A library then generates many inputs, often 100 per run, and checks the rule against each one. It tries values a person rarely picks: zero, the largest number, empty lists, and amounts that add up to exactly a limit.
 
-The idea comes from QuickCheck, a Haskell tool that Koen Claessen and John Hughes described in 2000. Today the same idea exists in most languages: fast-check for JavaScript and TypeScript, Hypothesis for Python and jqwik for Java.
+The idea comes from QuickCheck, a Haskell tool that Koen Claessen and John Hughes described in 2000. Today the same idea exists in most languages, for example fast-check for JavaScript and TypeScript and Hypothesis for Python. This site doesn't list jqwik, the best-known Java library, because its site says that from version 1.10 "jqwik comes with an Anti-AI Usage Clause".
 
 For a team that works with coding agents, properties matter for one more reason. A good property comes from the requirement, not from the code. That makes it hard for an agent to write a property that only mirrors what its own code does. See [What changes with AI](#what-changes-with-ai).
 
@@ -54,7 +54,14 @@ Random inputs that fail are often large and noisy, such as a list of 40 numbers.
 
 The inputs are random, but not truly random. They come from a **seed**, a number that fixes the whole sequence of inputs. The same seed and the same generators give the same inputs. When fast-check reports a failure, it prints the seed and a path to the failing case, so you can replay exactly that run. Hypothesis does the same in another way: it saves each failure in a local database so it can replay it on later runs.
 
-This answers the usual worry that random tests are flaky. A property test is only as flaky as its seed policy. If the seed changes on every run, a failure can appear on one run and not the next. If you print the seed on failure, the failure can always be replayed.
+This answers the usual worry that random tests are flaky. A property test is only as flaky as its seed policy. There are two accepted policies:
+
+- **A new random seed on every run, printed on failure.** This is fast-check's default. Every run explores new inputs, so the tests keep finding bugs over time. The cost: a pull request can go red on a bug it didn't cause, because this run happened to find an old one. The printed seed lets anyone replay the failure.
+- **A fixed seed in the required CI check, and random seeds in a scheduled run.** The pull request check gives the same result on every rerun. A nightly run with new seeds keeps exploring, and a failure there becomes an issue, not a blocked pull request. Hypothesis has a `derandomize` setting that its docs say is "designed to enable deterministic CI tests".
+
+Both policies agree on one thing: every failing input that a run finds is kept as a permanent example in the test, with `@example` in Hypothesis or the `examples` option in fast-check. Then the bug stays covered whatever the seed.
+
+The golden path's next change moves to the second policy: a fixed seed in the pull request gate and a nightly run with random seeds. There are two reasons. An unrelated pull request shouldn't go red because of a random input. And an agent that sees a red test it didn't cause tends to "fix" the test rather than report the bug.
 
 ### Kinds of property
 
@@ -97,7 +104,7 @@ Ask an agent for properties by giving it the requirement, not the code, and ask 
 - **A generator that misses the interesting inputs.** A property over "any integer" rarely meets the exact daily limit. Build the boundary into the generator, or add the boundary as an example.
 - **Filtering out too much.** Every precondition and filter removes inputs. Heavy filtering can leave a test that runs 100 times on almost nothing.
 - **Re-implementing the code in the test.** If the test and the code share the same formula, they share the same misreading of the requirement.
-- **A random seed in CI with no way to replay.** Print the seed on failure, and keep a fixed seed for the required check if your team needs the same result on every rerun.
+- **A random seed in CI with no way to replay.** Print the seed on failure. Choose a seed policy on purpose, and keep every failing input as a permanent example.
 - **Too many runs on a slow property.** 100 runs of a test that takes a second is more than a minute and a half. Keep property tests fast, or run a larger count on a schedule instead of on every pull request.
 - **Dropping example tests.** A property says "always". An example says "this case, with this value". Readers and reviewers need both.
 
@@ -122,7 +129,8 @@ All fetched and checked on 2026-12-13.
 | 5 | [fast-check source at v4.3.0: Parameters](https://github.com/dubzzz/fast-check/blob/v4.3.0/packages/fast-check/src/check/runner/configuration/Parameters.ts) | 100 runs by default |
 | 6 | [Hypothesis docs](https://hypothesis.readthedocs.io/en/latest/), [Replaying failed tests](https://hypothesis.readthedocs.io/en/latest/tutorial/replaying-failures.html) and [Configuring test settings](https://hypothesis.readthedocs.io/en/latest/tutorial/settings.html) | Hypothesis for Python; 100 test cases by default; the example database |
 | 7 | [Scott Wlaschin: Choosing properties for property-based testing](https://fsharpforfunandprofit.com/posts/property-based-testing-2/) | The seven patterns for finding properties |
-| 8 | [jqwik](https://jqwik.net/) | Property-based testing on the JVM |
+| 8 | [jqwik](https://jqwik.net/) | Why jqwik isn't listed: its Anti-AI Usage Clause |
+| 9 | [fast-check source at v4.3.0: Parameters](https://github.com/dubzzz/fast-check/blob/v4.3.0/packages/fast-check/src/check/runner/configuration/Parameters.ts) and [Hypothesis API reference](https://hypothesis.readthedocs.io/en/latest/reference/api.html) | The `examples` option; `derandomize` for deterministic CI |
 
 Related pages: [Write property-based tests](/guides/write-property-based-tests), [Property-based test type](/test-types/property-based), [Unit tests](/guides/unit-tests), [Mutation testing](/guides/mutation-testing), [Boundary value testing](/guides/boundary-value-testing), [Tests from requirements](/guides/tests-from-requirements).
 

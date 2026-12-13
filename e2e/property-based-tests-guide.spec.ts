@@ -16,6 +16,7 @@ test.describe('property-based tests guide', () => {
     await expect(article.getByRole('heading', { name: 'Shrinking', level: 3 })).toBeVisible();
     await expect(article.getByRole('heading', { name: 'Seeds and reproducing a failure', level: 3 })).toBeVisible();
     await expect(article).toContainText('can be a tautology');
+    await expect(article).toContainText('a fixed seed in the pull request gate and a nightly run with random seeds');
   });
 
   test('links to its how-to, mutation testing and tests from requirements', async ({ page }) => {

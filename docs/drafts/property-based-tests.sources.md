@@ -13,7 +13,7 @@ Every source was fetched on **2026-12-13**. Each quote below was checked word fo
 | https://v4.fast-check.dev/docs/core-blocks/properties/ | The shape of a property: arbitraries, precondition, predicate | "such that precondition(x, y, ...) holds predicate(x, y, ...) is true" |
 | https://fsharpforfunandprofit.com/posts/property-based-testing-2/ | Wlaschin's patterns for finding properties | "“Different paths, same destination” “There and back again” “Some things never change”"; "“The test oracle”" |
 | https://hypothesis.readthedocs.io/en/latest/ | Hypothesis is the Python library | "Hypothesis is the property-based testing library for Python." |
-| https://jqwik.net/ | jqwik is the JVM library | "The main purpose of jqwik is to bring Property-Based Testing (PBT) to the JVM." |
+| https://jqwik.net/ | jqwik is not listed on the site because of its Anti-AI Usage Clause (from version 1.10) | "Mind that starting with version 1.10 jqwik comes with an Anti-AI Usage Clause"; the page quotes "jqwik comes with an Anti-AI Usage Clause" |
 
 ## Seeds, replay and run counts
 
@@ -22,6 +22,7 @@ Every source was fetched on **2026-12-13**. Each quote below was checked word fo
 | https://v4.fast-check.dev/docs/tutorials/quick-start/read-test-reports/ | The failure report shows the seed, path and shrunk counterexample (example report copied from the docs) | "Property failed after 1 tests { seed: -1819918769, path: \"0:...:3\", endOnFailure: true } Counterexample: [[2,1000000000]] Shrunk 66 time(s)" |
 | same | The report gives what you need to replay the failure | "Whenever it reports a failure, fast-check provides to properly re-run the test." |
 | https://github.com/dubzzz/fast-check/blob/v4.3.0/packages/fast-check/src/check/runner/configuration/Parameters.ts (read from raw.githubusercontent.com at tag v4.3.0) | 100 runs by default | "Number of runs before success: 100 by default" |
+| same | The `examples` option keeps known failing inputs in every run | "It enables users to come with examples they want to test at every run" |
 | same | `endOnFailure` skips shrinking | "It makes the run stop at the first encountered failure without shrinking." |
 | https://v4.fast-check.dev/docs/configuration/global-settings/ | `configureGlobal` shares settings; a Vitest setup file (`setupFiles`) applies it to all spec files | "The recommended way to share settings across runners is to use configureGlobal"; "Main test frameworks provide ways to connect configureGlobal on all the spec files" |
 | https://github.com/dubzzz/fast-check/blob/v4.3.0/packages/vitest/README.md | Install line and `test.prop` | "npm install --save-dev @fast-check/vitest"; "test.prop([fc.string(), fc.string(), fc.string()])" |

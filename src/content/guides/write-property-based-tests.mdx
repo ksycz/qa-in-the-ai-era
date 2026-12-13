@@ -24,7 +24,7 @@ import LabLinks from '../../components/LabLinks.astro';
 
 ## Before you start
 
-This is for a QA engineer or developer who wants tests that check a rule for any input, not only for the examples someone picked. It matters most when an agent wrote the code. You need a TypeScript or JavaScript project with Vitest and a written requirement for the code under test. The steps use fast-check. Hypothesis (Python) and jqwik (Java) work the same way with different names. For what a property is, and why properties catch what agent-written example tests miss, read [Property-based tests](/guides/property-based-tests).
+This is for a QA engineer or developer who wants tests that check a rule for any input, not only for the examples someone picked. It matters most when an agent wrote the code. You need a TypeScript or JavaScript project with Vitest and a written requirement for the code under test. The steps use fast-check. Hypothesis (Python) works the same way with different names. For what a property is, and why properties catch what agent-written example tests miss, read [Property-based tests](/guides/property-based-tests).
 
 ## Write the properties
 
@@ -106,7 +106,11 @@ Shrunk 66 time(s)
 fc.assert(property, { seed: -1819918769, path: '0:...:3', endOnFailure: true });
 ```
 
-Then turn the counterexample into a plain example test, so the bug stays covered whatever the seed. In Hypothesis, the `@example` decorator does the same job.
+Then keep the counterexample for good, so the bug stays covered whatever the seed. Add it to the property's `examples` option, which fast-check tries "at every run", or write it as a plain example test. In Hypothesis, the `@example` decorator does the same job.
+
+```ts
+fc.assert(property, { examples: [[2, 1000000000]] });
+```
 
 ### 4. Set the run count and the seed in CI
 
@@ -123,21 +127,22 @@ fc.configureGlobal({
 });
 ```
 
-Set the seed in the CI job, so the required check uses the same one on every run:
+Then choose one of the two accepted seed policies and write it down:
 
-```yaml
-# .github/workflows/quality.yml, in the job that runs the tests
-env:
-  FC_SEED: '20261213'
-```
+- **A new random seed on every run, printed on failure.** This is fast-check's default: leave `FC_SEED` unset. Every run explores new inputs. The cost is that a pull request can go red on a bug it didn't cause. Make sure the CI log keeps the seed, so anyone can replay the failure.
+- **A fixed seed in the required pull request check, and random seeds on a schedule.** Set `FC_SEED` in the job that runs the required check, so every rerun gives the same result:
 
-Then choose a seed policy and write it down:
+  ```yaml
+  # .github/workflows/quality.yml, in the job that runs the tests
+  env:
+    FC_SEED: '20261213'
+  ```
 
-- **A fixed seed for the required pull request check.** Every rerun gives the same result, so a red check is never "random". The cost is that the check only ever explores one set of inputs.
-- **A changing seed on a schedule.** Run the same tests nightly with a new seed and a higher run count, to keep finding new inputs. A failure there becomes an issue and a new example test, not a blocked pull request.
-- **Always print the seed.** fast-check puts it in the failure report. Make sure your CI log keeps it.
+  Then run the same tests nightly without `FC_SEED` and with a higher run count, to keep finding new inputs. A failure there becomes an issue, not a blocked pull request. The cost is that the pull request check only ever explores one set of inputs. Hypothesis has a `derandomize` setting for this policy, which its docs say is "designed to enable deterministic CI tests".
 
-Hypothesis has a `derandomize` setting for the same choice, which its docs say is "designed to enable deterministic CI tests".
+With either policy, keep every failing input a run finds as a permanent example (step 3).
+
+The golden path's next change moves to the second policy: a fixed seed in the pull request gate and a nightly run with random seeds. An unrelated pull request shouldn't go red because of a random input, and an agent that sees a random red test tends to "fix" the test instead of reporting the bug.
 
 Changing `numRuns`, the seed policy or a generator changes how much the tests check. Treat it like changing a test: a person reviews it.
 
@@ -169,7 +174,7 @@ The golden path lab runs its property tests in Stage 1 · Fast, in the same `npm
 
 - **A predicate that copies the code.** If the test computes the expected decision with the code's own formula, a misreading of the requirement in the code is copied into the test, and the test still passes. Use an invariant, a model or a value from the requirement.
 - **A generator narrowed to make the test pass.** In agent-written changes, look for new `.filter()` calls, smaller ranges, a lower `numRuns` or `endOnFailure` used to skip shrinking.
-- **A seed left in the test after debugging.** It pins that test to one sequence for ever. Remove it, and keep the counterexample as an example test.
+- **A seed left in the test after debugging.** It pins that test to one sequence for ever. Remove it, and keep the counterexample in `examples` or as an example test.
 - **No seed in the CI log.** A failure you can't replay gets marked flaky and ignored.
 
 ## Sources
@@ -180,7 +185,7 @@ All fetched and checked on 2026-12-13.
 |---|---|---|
 | 1 | [fast-check 4.x docs: Read test reports](https://v4.fast-check.dev/docs/tutorials/quick-start/read-test-reports/) | The failure report format; replaying with seed and path |
 | 2 | [fast-check 4.x docs: Global settings](https://v4.fast-check.dev/docs/configuration/global-settings/) | `configureGlobal` as the way to share settings, and a setup file for test frameworks |
-| 3 | [fast-check source at v4.3.0: Parameters](https://github.com/dubzzz/fast-check/blob/v4.3.0/packages/fast-check/src/check/runner/configuration/Parameters.ts) | 100 runs by default |
+| 3 | [fast-check source at v4.3.0: Parameters](https://github.com/dubzzz/fast-check/blob/v4.3.0/packages/fast-check/src/check/runner/configuration/Parameters.ts) | 100 runs by default; the `examples` option |
 | 4 | [@fast-check/vitest README at v4.3.0](https://github.com/dubzzz/fast-check/blob/v4.3.0/packages/vitest/README.md) | The install line and `test.prop` |
 | 5 | [Hypothesis: Configuring test settings](https://hypothesis.readthedocs.io/en/latest/tutorial/settings.html), [Replaying failed tests](https://hypothesis.readthedocs.io/en/latest/tutorial/replaying-failures.html) and [API reference](https://hypothesis.readthedocs.io/en/latest/reference/api.html) | 100 test cases by default; `@example`; `derandomize` for deterministic CI |
 | 6 | [Scott Wlaschin: Choosing properties for property-based testing](https://fsharpforfunandprofit.com/posts/property-based-testing-2/) | Patterns for finding properties |
