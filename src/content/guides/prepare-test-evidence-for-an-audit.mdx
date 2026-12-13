@@ -76,7 +76,7 @@ One table, kept with the process document. An example:
 
 ### 4. Check retention
 
-GitHub keeps workflow logs and artifacts for 90 days by default [2]. For private repositories it can be set "anywhere between 1 day or 400 days" [2]. For public repositories the maximum is 90 days [2]. A single upload can set a shorter `retention-days`. If the audit period is a year, 90 days is not enough. Options *(author's reasoning)*:
+GitHub keeps workflow logs and artifacts for 90 days by default [2]. For private repositories it can be set "anywhere between 1 day or 400 days" [2]. For public repositories the maximum is 90 days [2]. In the lab, one upload sets `retention-days: 14`, shorter still. If the audit period is a year, 90 days is not enough. Options *(author's reasoning)*:
 
 - raise the retention for private repositories, up to 400 days;
 - export the evidence that matters (test reports, mutation reports, provenance reports) to storage your company keeps for the audit period, from the pipeline, at the time;
