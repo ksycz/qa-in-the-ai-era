@@ -20,6 +20,8 @@ Every source was fetched on **2026-12-13**. Each claim below was checked against
 | same | Checklist: at least three evaluations; real usage | "At least three evaluations created"; "Tested with real usage scenarios" |
 | same | Body under 500 lines | "Keep the SKILL.md body under 500 lines for optimal performance." |
 | same | Description in third person | "Always write in third person." |
+| same (re-checked 2026-12-13, for the lab results on the how-to) | Evaluation structure: query, files, expected behaviour; several models | "Evaluation structure:" (JSON example with `"query"`, `"files"`, `"expected_behavior"`); "Tested with Haiku, Sonnet, and Opus" |
+| ksycz/quality-golden-path `ce3c1dbc75a80e5d267597fea24e8604f9a3917c` (lab PR 76) | `evals/writing-tests/README.md` | Three scenarios; results 17 of 18 with the skill, 12 of 17 without; one run each on Sonnet; the worktree pitfall |
 | same | Watch how the agent uses it | "pay attention to how Claude actually uses them in practice" |
 
 ## Claude Code

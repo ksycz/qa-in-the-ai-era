@@ -20,7 +20,10 @@ labs:
   - lab: quality-golden-path
     label: CLAUDE.md · Claude Code loads it as a skill
     path: CLAUDE.md
-status: draft
+  - lab: quality-golden-path
+    label: evals/writing-tests · three evaluations, with and without the skill
+    path: evals/writing-tests/README.md
+status: published
 ---
 import LabSnippet from '../../components/code/LabSnippet.astro';
 import LabLinks from '../../components/LabLinks.astro';
@@ -106,11 +109,24 @@ Use this checklist for any skill you didn't write. It follows Anthropic's securi
 
 Anthropic's checklist asks for at least three evaluations and testing "with real usage scenarios" [2]. Keep the three tasks and re-run them when you change the skill or the model.
 
+**In the lab.** The golden path keeps three evaluations for `writing-tests` in `evals/writing-tests/`, in the shape Anthropic's guide shows: the query, the files and the expected behaviour [2]. They cover writing tests for the transfer maximum, reviewing a weak test file, and a customer's report in plain words. Each was run once with the skill and once without it, on one model:
+
+| Scenario | With the skill | Without the skill |
+|---|---|---|
+| Tests for the transfer maximum | 6 of 6 | 6 of 6 |
+| Review a weak test file | 6 of 6 | 4 of 6 |
+| A customer's report in plain words | 5 of 6 | 2 of 5 |
+
+- **The description alone loaded the skill.** In the plain-words scenario, no file pointed to the skill, and the agent still loaded it first.
+- **The skill helped most on the vague task.** Without it, the agent left the requirement and risk ids out of the `describe` and tested one side of the boundary.
+- **It added little on the precise task,** because the repo's existing tests already show the conventions.
+- **Run copies of the repo, not worktrees.** A first try with `git worktree` copies was wrong: Claude Code found the skill through the main checkout, so the "without" runs still loaded it.
+
 **Limits.**
 
 - A skill is advice. The agent can still skip a step. Rules that must hold need a check in CI, such as the golden path's mutation gate. [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) explains the difference.
 - Three tasks show a direction, not a guarantee. Results can change from run to run.
-- At the pinned commit, the golden path has no saved evaluation for `writing-tests`. The checks above are the ones to add.
+- The lab's results are one run per scenario on one model, graded by hand. Anthropic's checklist also asks to test with several models [2].
 
 ## Pitfalls
 

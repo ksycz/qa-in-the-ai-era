@@ -22,4 +22,14 @@ test.describe('write a QA skill guide', () => {
   test('says to measure the agent without the skill first', async ({ page }) => {
     await expect(page.locator('article')).toContainText(/baseline/);
   });
+
+  test('shows the lab description in the third person, as the page advises', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('Writes and reviews tests that encode the requirement');
+  });
+
+  test("shows the lab's evaluation results with and without the skill", async ({ page }) => {
+    const row = page.locator('article tr', { hasText: /A customer.s report in plain words/ });
+    await expect(row).toContainText('5 of 6');
+    await expect(row).toContainText('2 of 5');
+  });
 });

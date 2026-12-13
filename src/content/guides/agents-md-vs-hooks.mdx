@@ -88,7 +88,7 @@ Before you write a hook, check whether a permission rule does the job. Claude Co
 
 ### Skills and subagents: instructions that load when needed
 
-A skill is a folder with a `SKILL.md`. Claude Code shows the agent only each skill's name and description in every session, and loads the body only when a task needs it. So long, task-specific guidance ("how to write a test in this repo") costs almost nothing until it is used. A subagent is a Markdown file in `.claude/agents/` that runs in its own context window, with its own system prompt and its own tool list. Neither one enforces anything. Like AGENTS.md, both are instructions.
+A skill is a folder with a `SKILL.md`. Claude Code shows the agent only each skill's name and description in every session, and loads the body only when a task needs it. So long, task-specific guidance ("how to write a test in this repo") costs almost nothing until it is used. A subagent is a Markdown file in `.claude/agents/` that runs in its own context window, with its own system prompt and its own tool list. Neither one enforces anything. Like AGENTS.md, both are instructions. [Skills and tools for QA with AI](/guides/skills-and-tools-for-qa-with-ai) covers ready-made QA skills and the risks of installing them, and [Write a QA skill](/guides/write-a-qa-skill) shows how to write and test one.
 
 ### CI gates and branch rules: proof on the server
 
