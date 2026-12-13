@@ -1,0 +1,160 @@
+---
+title: Equivalence partitioning
+description: Split inputs and outputs into groups the code should treat the same, test one value from each group, and test invalid groups one at a time. Why agents test only the valid group.
+section: techniques
+order: 20
+format: concept
+pair: write-equivalence-partition-tests
+gateJobs: []
+tldr: Split each input and output into partitions, groups of values the requirement says should be handled the same way. Test one value from every partition, valid and invalid, and only one invalid partition per test. Agents tend to test only the valid partition, put several bad values in one test and take partitions from the code, so take them from the requirement and have a person review the list.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [equivalence partitioning, test design, ISTQB, each choice coverage, defect masking]
+labs:
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · REQ-TL-3 names the invalid amounts
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: requirements/transfer-maximum.md · REQ-TL-7, the one-transfer maximum
+    path: requirements/transfer-maximum.md
+  - lab: quality-golden-path
+    label: requirements/customer-id.md · REQ-TL-10, the customer id rule
+    path: requirements/customer-id.md
+  - lab: quality-golden-path
+    label: tests/euros.test.ts · amounts with and without cents
+    path: tests/euros.test.ts
+  - lab: quality-golden-path
+    label: tests/transfer-limit.test.ts · one row per invalid amount
+    path: tests/transfer-limit.test.ts
+  - lab: quality-golden-path
+    label: tests/transfer-api.test.ts · one reason to fail per row
+    path: tests/transfer-api.test.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+A transfer amount can be any number. You can't test them all, and you don't need to. The requirement says some amounts are sent, some go over the limit, and some are not amounts at all. Inside each of those groups, the code should do the same thing.
+
+**Equivalence partitioning** (EP) is the technique of finding those groups and testing one value from each. The groups are called **equivalence partitions**. EP gives you a small set of tests that still touches every kind of behaviour the requirement describes.
+
+It is also the first step of other techniques. Boundary values sit at the edges of partitions. Decision tables combine partitions. Property-based generators produce values from a partition. If the partitions are wrong, all of those tests are wrong too.
+
+## How it works
+
+### Partitions
+
+The ISTQB Foundation Level syllabus defines EP as splitting data into partitions where all elements are expected "to be processed in the same way" [1]. The idea: if one value from a partition finds a bug, any other value from it should find the same bug. So "one test for each partition is sufficient" [1].
+
+The rules for partitions [1]:
+
+- They must not overlap: a value belongs to one partition only.
+- None may be empty.
+- They can be found for any data, not only inputs: outputs, configuration, internal values, time-related values and interface parameters too.
+
+A **valid partition** holds values the code should accept and process. An **invalid partition** holds values it should reject or ignore [1]. The syllabus notes that teams define "valid" and "invalid" differently [1], so write down what you mean.
+
+### An example: the transfer amount
+
+The lab's daily limit requirement, REQ-TL-3, says the amount must be a positive whole number of cents. It names the invalid kinds: zero, negative, fractional and not a number.
+
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="20-26" />
+
+From that rule and REQ-TL-1, REQ-TL-2 and REQ-TL-7 (a maximum of 10,000.00 EUR for one transfer), the amount has these partitions:
+
+| ID | Partition | Example | Expected result |
+|---|---|---|---|
+| A1 | Valid: fits today's limit | 25.00 | approved |
+| A2 | Invalid: over today's limit | 5,000.01 with nothing sent | `LIMIT_EXCEEDED` |
+| A3 | Invalid: over the one-transfer maximum | 10,000.01 | `AMOUNT_TOO_LARGE` |
+| A4 | Invalid: zero | 0 | `INVALID_AMOUNT` |
+| A5 | Invalid: negative | -1.00 | `INVALID_AMOUNT` |
+| A6 | Invalid: fraction of a cent | 10.5 cents | `INVALID_AMOUNT` |
+| A7 | Invalid: not a number | `NaN` | `INVALID_AMOUNT` |
+
+A4 to A7 all give the same error. Are they one partition or four? The requirement lists them separately, and the code can fail on each in its own way: a check for `<= 0` catches zero and negative but not `NaN`. Keep them apart.
+
+### Output partitions
+
+Partition the outputs as well. The decision has three kinds of rejection and one approval. A test set where no test produces `AMOUNT_TOO_LARGE` has a gap, even if every input partition looks covered. Output partitions also find inputs you forgot: "which input gives this result?"
+
+### Partitions that hide inside "valid"
+
+A range that looks like one valid partition can hide more. A customer types an amount as text. "25", "25.5" and "25.50" are all valid, but the parser treats them differently: no cents, one digit of cents, two digits. The lab's parser has a test row for each:
+
+<LabSnippet lab="quality-golden-path" path="tests/euros.test.ts" lines="5-19" />
+
+Other places partitions hide: an empty list and a non-empty list; a name with and without non-English letters; a date in winter time and in summer time. Ask: "Does the code take a different path for part of this range?" If the answer is yes, or you don't know, split it.
+
+### When one value is not enough
+
+"One value per partition" rests on an assumption: the code treats every value in the partition the same way. That breaks when:
+
+- **The code has a branch the requirement doesn't.** A special case for amounts over 1,000.00 (for example an extra fraud check) splits the valid partition in two, whether the requirement says so or not.
+- **The partition is ordered and has edges.** One value from the middle won't find a limit that is off by one. That is what [boundary value testing](/guides/boundary-value-testing) is for.
+- **You partitioned too coarsely.** "Invalid customer id" is several partitions: empty, too long, a capital letter, a space. Each one is a separate check in the code.
+
+The syllabus warns that understanding how the code will treat values "is often complicated" [1]. When in doubt, use more partitions.
+
+### Each Choice coverage
+
+EP coverage is the number of partitions tested divided by the number of partitions found. 100% means every partition, invalid ones included, is tested at least once [1].
+
+Most functions have more than one input, so you have several sets of partitions: the amount, the customer id, the total sent today. The syllabus calls the simplest rule for this **Each Choice coverage**: each partition from each set is tested at least once [1]. It does not ask for every combination. Combinations are the job of [decision table testing](/guides/decision-table-testing).
+
+### One invalid partition per test
+
+When a test sends two invalid values at once, the code rejects the first one it checks. The second check never runs. If it is broken, the test still passes. ISTQB calls this **defect masking**: "one defect prevents the detection of another" [1]. The syllabus describes it for state transition testing, and its release notes say v4.0.1 meant to add the same advice to EP [1].
+
+So in each test, make every input valid except one. The lab's API test says this in a comment:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="94-106" />
+
+### How it connects to other techniques
+
+- **[Boundary value testing](/guides/boundary-value-testing).** Find the partitions first. Then test the edges of each ordered partition: 5,000.00 and 5,000.01 sit on the border between A1 and A2.
+- **[Decision table testing](/guides/decision-table-testing).** When the result depends on a combination of partitions (amount valid and customer over the limit and account frozen), each condition in the table is a partition.
+- **[State transition testing](/guides/state-transition-testing).** States and events can be partitioned too, for example events the current state accepts and events it rejects.
+- **[Property-based tests](/guides/property-based-tests).** Write one generator per partition, such as any positive whole number of cents up to the limit for A1. The tool then tries many values from the partition, not just one. That tests the "one value is enough" assumption.
+
+## What changes with AI
+
+A coding agent writes tests fast, and it can list partitions well. It also has habits that make EP coverage look better than it is.
+
+- **It tests only the valid partition.** Ask an agent to "add tests" and you often get several tests that send valid amounts and check they are approved. The invalid partitions, where most bugs in input handling live, get one test or none.
+- **It merges invalid partitions.** An agent writes one test that sends an empty customer id and a zero amount and expects a 400. The test passes because one of the checks works. It says nothing about the other.
+- **It takes partitions from the code, not the requirement.** An agent reads `if (!Number.isInteger(amountCents) || amountCents <= 0)` and sees two partitions. The requirement names four. Tests built from the code agree with the code, including its bugs. See [Tests from requirements](/guides/tests-from-requirements).
+- **It is good at listing partitions, if you ask.** Give an agent the requirement and ask for a partitions table with an ID, an example and the expected result per row. The list is usually a good start. A person should still review it: check every partition traces to a sentence in the requirement, nothing overlaps, and no invalid partition is missing.
+
+A good working split: the agent drafts the partitions table from the requirement, a person reviews it, then the agent writes one test row per partition, named by its ID.
+
+## Pitfalls
+
+- **Only the happy path.** Every invalid partition needs a test too. Count them.
+- **Several invalid values in one test.** One error hides the other. One invalid partition per test, everything else valid.
+- **Partitions from the code.** If you can't point to the sentence in the requirement that creates a partition, ask about it. If the code has a branch the requirement doesn't explain, ask about that too.
+- **Merging partitions that share an error code.** Zero, negative and `NaN` all give `INVALID_AMOUNT`, but they are separate checks.
+- **Forgetting output partitions.** Check every result the requirement lists is produced by at least one test.
+- **Stopping at EP for ordered data.** One value per partition misses off-by-one bugs. Add boundary values.
+
+## Remember
+
+- A partition is a group of values the requirement says should be handled the same way.
+- Test one value from every partition, valid and invalid, inputs and outputs.
+- One invalid partition per test, so one error can't hide another.
+- Split a partition when the code might treat part of it differently.
+- Let an agent draft the partitions from the requirement. Have a person review the list.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level Syllabus v4.0.1 (2024), sections 4.2.1 and 4.2.4, and release notes](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Partitions processed the same way; one test per partition; partitions of outputs and other data; no overlap, not empty; valid and invalid partitions; EP coverage; Each Choice coverage; defect masking |
+
+Related pages: [Write equivalence partition tests](/guides/write-equivalence-partition-tests), [Boundary value testing](/guides/boundary-value-testing), [Decision table testing](/guides/decision-table-testing), [State transition testing](/guides/state-transition-testing), [Property-based tests](/guides/property-based-tests), [Tests from requirements](/guides/tests-from-requirements).
+
+<LabLinks labs={frontmatter.labs} />
