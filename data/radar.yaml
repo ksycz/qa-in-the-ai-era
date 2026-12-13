@@ -52,6 +52,7 @@
   area: ai-agents
   what: A Model Context Protocol server that lets an AI agent drive a real browser through Playwright, reading the page's accessibility tree.
   why: Useful for letting an agent explore a page or draft a test. The tests it writes still need a person to check them against the requirement.
+  pages: [guides/skills-and-tools-for-qa-with-ai]
 - id: oxlint
   name: oxlint
   ring: trial
@@ -94,3 +95,31 @@
   what: A command-line tool that compares two OpenAPI specs and reports breaking changes.
   why: A cheap check that stops an agent from breaking a published API in a pull request. It only sees the spec, so the spec must match the code.
   pages: []
+- id: playwright-test-agents
+  name: Playwright test agents
+  ring: assess
+  area: ai-agents
+  what: Three agent definitions that ship with Playwright since 1.56. A planner writes a Markdown test plan, a generator turns it into tests, and a healer runs failing tests and repairs them.
+  why: A quick way to let an agent draft browser tests. The healer re-runs a test until it passes, so a person must check every change against the requirement.
+  pages: [guides/skills-and-tools-for-qa-with-ai]
+- id: playwright-cli
+  name: Playwright CLI
+  ring: assess
+  area: ai-agents
+  what: A command line for driving a browser with Playwright, with skills that teach coding agents to use it.
+  why: Playwright's own README says coding agents may do better with the CLI and skills than with MCP, because it uses fewer tokens. Try it next to Playwright MCP on a test environment.
+  pages: [guides/skills-and-tools-for-qa-with-ai]
+- id: copilot-code-review
+  name: GitHub Copilot code review
+  ring: trial
+  area: ai-agents
+  what: Copilot reviews a pull request, points out issues and suggests fixes you can apply.
+  why: An extra reviewer on every pull request. By default its reviews don't count toward required approvals, so a person still approves.
+  pages: [guides/skills-and-tools-for-qa-with-ai]
+- id: superpowers
+  name: Superpowers
+  ring: assess
+  area: ai-agents
+  what: An MIT-licensed library of agent skills, including test-driven development, systematic debugging, verification before completion and code review.
+  why: Packages good testing habits for agents. It is third-party code that runs with your agent's access, so read every file and pin the version before you install it.
+  pages: [guides/skills-and-tools-for-qa-with-ai]
