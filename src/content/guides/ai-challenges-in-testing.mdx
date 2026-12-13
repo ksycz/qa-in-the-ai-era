@@ -19,7 +19,7 @@ AI coding agents change what a tester has to worry about. An agent writes a lot 
 
 The risks are not new in kind. People also write large pull requests, skip tests and paste secrets. What changes is the speed and the volume.
 
-Two outside lists help to name the risks. The OWASP Top 10 for LLM Applications (2025) lists the main security risks of systems built on large language models (LLMs). The NIST Generative AI Profile (NIST AI 600-1) lists risks that are "novel to or exacerbated by the use of GAI", where GAI means generative AI. Neither list is written for coding agents, but several of their categories match what testers see.
+Outside lists help to name the risks. The OWASP Top 10 for LLM Applications 2026 lists the main security risks of systems built on large language models (LLMs). The OWASP Top 10 for Agentic Applications 2026 does the same for agents: systems where a model plans and uses tools on its own. The NIST Generative AI Profile (NIST AI 600-1) lists risks that are "novel to or exacerbated by the use of GAI", where GAI means generative AI. None of these lists is written for coding agents, but several of their categories match what testers see.
 
 This page is a map. Each row names a challenge, says in a sentence or two what goes wrong, names the gate or practice that answers it, and links to the page that explains it.
 
@@ -33,7 +33,7 @@ The challenges fall into four groups, by what the agent does.
 |---|---|---|---|
 | Too much to review | An agent writes thousands of lines in minutes. A reviewer reads a few hundred lines well and skims the rest. | A pull request size gate, and splitting work into one reason to change per pull request. | [Pull request size](/guides/pull-request-size) |
 | Code that looks right but isn't | The code compiles and reads well, but contains patterns that are likely bugs. | Linters (tools that read code without running it and flag likely bugs) in the first, cheap stage of the gate, and a static analysis quality gate. | [Linters when agents write the code](/guides/linters), [SonarQube quality gates](/guides/sonarqube-quality-gates) |
-| Made-up packages | Coding models invent package names, and attackers can register those names. OWASP lists "insecure or non-existent code libraries" under misinformation. | A check that every new package exists, and a person who approves each new package. | [New packages](/guides/new-packages) |
+| Made-up packages | Coding models invent package names, and attackers can register those names. OWASP lists these "hallucinated packages" under misinformation (LLM07:2026) and supply chain (LLM04:2026). The agentic list adds the agent's own tools and plug-ins (ASI04). | A check that every new package exists, and a person who approves each new package. | [New packages](/guides/new-packages) |
 | Instructions ignored | An instruction file such as AGENTS.md is advice. The model may not follow it. | Hooks (programs the agent tool runs every time) and permission rules for anything that must never happen, and CI (continuous integration, the checks that run on every pull request) for what must be proven. | [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) |
 
 ### The agent writes tests
@@ -49,15 +49,15 @@ The challenges fall into four groups, by what the agent does.
 
 | Challenge | What goes wrong | What answers it | Page |
 |---|---|---|---|
-| Secrets and customer data | An agent sends what it reads to the model provider. A check on commits comes too late for that. | Design that keeps the agent away from real data, agent guards, and scans for keys and personal data. | [Secrets and customer data](/guides/secrets-and-customer-data) |
+| Secrets and customer data | An agent sends what it reads to the model provider. A check on commits comes too late for that. OWASP counts "tool-call arguments" and logs as places where data leaks (LLM02:2026). | Design that keeps the agent away from real data, agent guards, and scans for keys and personal data. | [Secrets and customer data](/guides/secrets-and-customer-data) |
 | Real payment data | Real card numbers or IBANs end up in tests and fixtures. | A scan that validates check digits, and documented test values. | [No real payment data](/guides/no-real-payment-data) |
-| Too much power | OWASP calls this excessive agency: an agent can take "damaging actions" when its output is wrong. | Permission rules and hooks that limit what the agent can run. | [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) |
+| Too much power | OWASP calls this excessive agency: an agent can take "damaging actions" when its output is wrong (LLM03:2026). The agentic list adds tool misuse, such as passing model output to a shell (ASI02), and agents that reuse credentials to gain more access (ASI03). | Permission rules and hooks that limit what the agent can run. | [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) |
 
 ### The output must be judged
 
 | Challenge | What goes wrong | What answers it | Page |
 |---|---|---|---|
-| Trusting a green build | People accept output that looks finished. NIST calls this automation bias. | A written Definition of tested that says what evidence counts and who checks it. | [Definition of tested](/guides/definition-of-tested) |
+| Trusting a green build | People accept output that looks finished. NIST calls this automation bias. OWASP warns about people "approving actions without independent validation" (ASI09). | A written Definition of tested that says what evidence counts and who checks it. | [Definition of tested](/guides/definition-of-tested) |
 | Same checks for every change | A change to payments gets the same checks as a change to a help page. | Risk-based testing, so the gate asks more of the riskiest services. | [Risk-based testing and service tiers](/guides/risk-based-testing) |
 
 ### Not covered yet
@@ -65,9 +65,9 @@ The challenges fall into four groups, by what the agent does.
 These challenges are real but have no page on this site yet:
 
 - **Provenance.** Recording which changes an agent wrote, so a reviewer knows what to read more closely. NIST names provenance data tracking as a way to learn "the origin and history of content".
-- **Prompt injection.** Text in a file, issue or web page that changes what an agent does. OWASP lists it first (LLM01:2025).
+- **Prompt injection.** Text in a file, issue or web page that changes what an agent does. OWASP lists it first (LLM01:2026).
 - **Testing an AI feature.** When the product itself calls a model, the same input can give different outputs, so exact-match assertions don't work.
-- **The cost of agents in CI.** Agents that run in a pipeline spend money on every call. OWASP lists unbounded consumption (LLM10:2025), including cost, as a risk.
+- **The cost of agents in CI.** Agents that run in a pipeline spend money on every call. OWASP lists unbounded consumption (LLM06:2026), including cost, as a risk.
 
 ## What changes with AI
 
@@ -80,7 +80,7 @@ These challenges are real but have no page on this site yet:
 
 - **Treating this list as complete.** It covers what the site has pages for. Check the "not covered yet" list, and the OWASP and NIST lists, for your own context.
 - **Adding every gate at once.** Each check has a cost in time and noise. Start with the challenges that match your risks, using [risk-based testing](/guides/risk-based-testing).
-- **Copying security lists as test plans.** OWASP and NIST describe applications built on LLMs in general. Use them to name risks, then decide what each one means for your code and your pipeline.
+- **Copying security lists as test plans.** OWASP and NIST describe applications and agents built on LLMs in general. Use them to name risks, then decide what each one means for your code and your pipeline.
 - **Letting the agent change the gate.** A gate the agent can edit is advice too. Protect the gate config and the tests with code owners.
 
 ## Remember
@@ -97,11 +97,18 @@ All fetched and checked on 2026-12-13.
 
 | # | Source | What it supports |
 |---|---|---|
-| 1 | [OWASP Gen AI Security Project: LLM Top 10 for 2025](https://genai.owasp.org/llm-top-10/) | The list of risks for LLM applications |
-| 2 | [OWASP: LLM01:2025 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) | Prompt injection, including from files and websites |
-| 3 | [OWASP: LLM06:2025 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) | Damaging actions from unexpected or manipulated output |
-| 4 | [OWASP: LLM09:2025 Misinformation](https://genai.owasp.org/llmrisk/llm092025-misinformation/) | Non-existent code libraries; overreliance |
-| 5 | [OWASP: LLM10:2025 Unbounded Consumption](https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/) | Cost of pay-per-use AI services as a risk |
-| 6 | [NIST AI 600-1: Artificial Intelligence Risk Management Framework, Generative Artificial Intelligence Profile (2024)](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence) | Risks novel to or made worse by generative AI; automation bias; provenance data tracking |
+| 1 | [OWASP Gen AI Security Project: Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/) | The list of risks for LLM applications |
+| 2 | [OWASP: LLM01:2026 Prompt Injection](https://genai.owasp.org/llm2026/llm012026-prompt-injection/) | Prompt injection, including from retrieved content and tool output |
+| 3 | [OWASP: LLM02:2026 Sensitive Information Disclosure](https://genai.owasp.org/llm2026/llm022026-sensitive-information-disclosure/) | Tool-call arguments and logs as places where data leaks |
+| 4 | [OWASP: LLM03:2026 Excessive Agency](https://genai.owasp.org/llm2026/llm032026-excessive-agency/) | Damaging actions from unexpected or manipulated output |
+| 5 | [OWASP: LLM04:2026 Supply Chain](https://genai.owasp.org/llm2026/llm042026-supply-chain/) | Made-up package names registered by attackers |
+| 6 | [OWASP: LLM06:2026 Unbounded Consumption](https://genai.owasp.org/llm2026/llm062026-unbounded-consumption/) | Cost as a risk |
+| 7 | [OWASP: LLM07:2026 Misinformation](https://genai.owasp.org/llm2026/llm072026-misinformation/) | Hallucinated packages |
+| 8 | [OWASP Gen AI Security Project: Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/) | The list of risks for agentic applications |
+| 9 | [OWASP: ASI02 Tool Misuse and Exploitation](https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/) | Model output passed to a shell |
+| 10 | [OWASP: ASI03 Identity and Privilege Abuse](https://genai.owasp.org/agentic-applications-2026/asi03-identity-and-privilege-abuse/) | Inherited credentials used to escalate access |
+| 11 | [OWASP: ASI04 Agentic Supply Chain Vulnerabilities](https://genai.owasp.org/agentic-applications-2026/asi04-agentic-supply-chain-vulnerabilities/) | Third-party tools, plug-ins and Model Context Protocol (MCP) servers |
+| 12 | [OWASP: ASI09 Human-Agent Trust Exploitation](https://genai.owasp.org/agentic-applications-2026/asi09-human-agent-trust-exploitation/) | Approving actions without independent validation |
+| 13 | [NIST AI 600-1: Artificial Intelligence Risk Management Framework, Generative Artificial Intelligence Profile (2024)](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence) | Risks novel to or made worse by generative AI; automation bias; provenance data tracking |
 
 Related pages: [AGENTS.md vs hooks](/guides/agents-md-vs-hooks), [Mutation testing](/guides/mutation-testing), [No tests removed or skipped](/guides/no-tests-removed), [Secrets and customer data](/guides/secrets-and-customer-data).
