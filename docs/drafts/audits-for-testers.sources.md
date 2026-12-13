@@ -1,6 +1,6 @@
 # Sources for "Audits for testers" and "Prepare test evidence for an audit"
 
-Every source was fetched on **2026-12-12**. Each claim below was checked against the fetched page text. Quotes are short and exact.
+Every source was fetched on **2026-12-13**, and every quote was checked again word for word that day (PDF text through PDFKit; EUR-Lex in a browser, because it refuses automated fetches). Each claim below was checked against the fetched page text. Quotes are short and exact.
 
 ## Auditing terms
 
@@ -9,7 +9,7 @@ Every source was fetched on **2026-12-12**. Each claim below was checked against
 | https://committee.iso.org/home/tc176/iso-9001-auditing-practices-group.html | The APG publishes free papers on auditing; its guidance is not definitive | "established in 2003 as an on-line source of papers on auditing"; "Guidance on these papers is not definitive." |
 | https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-EvidenceCollection.pdf | What an audit is | "process for obtaining audit evidence and evaluating it" |
 | same | Evidence should be verifiable | "Audit evidence should be verifiable." |
-| https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-DocumentNonconformity.pdf | Definition of nonconformity | "a nonconformity is "non-fulfillment of a requirement"." |
+| https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-DocumentNonconformity.pdf | Definition of nonconformity | "a nonconformity is non-fulfillment of a requirement" |
 | same | No evidence, no nonconformity | "If there is no audit evidence – there is no nonconformity." |
 | https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-ReviewNonconformity.pdf | Correction and corrective action | "Correction: action to eliminate a detected nonconformity"; "Corrective action: action to eliminate the cause of a nonconformity and to" |
 | same | Cause first | "Corrective action cannot be taken without first making a determination of the cause" |
