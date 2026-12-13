@@ -1,6 +1,6 @@
 # Sources for "DORA for testers" and "Prepare for DORA resilience testing"
 
-Every source was fetched on **2026-12-12**. The regulation was read in a real browser (EUR-Lex refuses curl), from `document.body.innerText`, and each quote below was compared word for word. Quotes are short and exact.
+Every source was fetched on **2026-12-13**. The regulation was read in a real browser (EUR-Lex refuses curl), from `document.body.innerText`, and each quote below was compared word for word. Quotes are short and exact.
 
 ## Regulation (EU) 2022/2554 (DORA), https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng
 
