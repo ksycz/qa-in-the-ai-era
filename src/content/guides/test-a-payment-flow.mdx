@@ -40,11 +40,11 @@ import LabLinks from '../../components/LabLinks.astro';
 
 ### 1. Amounts: whole minor units at every limit
 
-- [ ] The code stores and compares amounts as integers in the smallest unit, such as cents. No floats anywhere, tests included.
-- [ ] Text becomes cents without a float: "0.29" is exactly 29.
-- [ ] For each limit, test one cent under, exactly at, and one cent over ([boundary values](/guides/boundary-value-testing)).
-- [ ] Test the invalid partitions: zero, negative, three decimals, not a number ([equivalence partitions](/guides/equivalence-partitioning)).
-- [ ] If fees or conversions make fractions, the requirement says how to round, and a test shows it.
+- The code stores and compares amounts as integers in the smallest unit, such as cents. No floats anywhere, tests included.
+- Text becomes cents without a float: "0.29" is exactly 29.
+- For each limit, test one cent under, exactly at, and one cent over ([boundary values](/guides/boundary-value-testing)).
+- Test the invalid partitions: zero, negative, three decimals, not a number ([equivalence partitions](/guides/equivalence-partitioning)).
+- If fees or conversions make fractions, the requirement says how to round, and a test shows it.
 
 The lab parses euros as text, never through a float:
 
@@ -52,7 +52,7 @@ The lab parses euros as text, never through a float:
 
 ### 2. Inputs that identify the customer
 
-- [ ] Every field that picks an account or customer has written rules and partition tests. Run the same partitions on every endpoint that takes the field.
+- Every field that picks an account or customer has written rules and partition tests. Run the same partitions on every endpoint that takes the field.
 
 The lab's REQ-TL-10 runs the same customer id cases on both endpoints:
 
@@ -60,31 +60,31 @@ The lab's REQ-TL-10 runs the same customer id cases on both endpoints:
 
 ### 3. Idempotency: send it twice
 
-- [ ] A repeat with the same key and the same body gets the first answer, and moves no money.
-- [ ] The same key with a different body is refused (the IETF draft suggests 422).
-- [ ] A retry while the first request is still running is handled (the draft suggests 409).
-- [ ] A request that fails input checks doesn't keep its key.
-- [ ] A double click in the UI sends one request, or two with the same key.
-- [ ] Webhooks and queue messages delivered twice are processed once.
-- [ ] You know how long keys are kept, and what happens after. Stripe removes keys after at least 24 hours; Adyen keeps them 7 to 14 days.
+- A repeat with the same key and the same body gets the first answer, and moves no money.
+- The same key with a different body is refused (the IETF draft suggests 422).
+- A retry while the first request is still running is handled (the draft suggests 409).
+- A request that fails input checks doesn't keep its key.
+- A double click in the UI sends one request, or two with the same key.
+- Webhooks and queue messages delivered twice are processed once.
+- You know how long keys are kept, and what happens after. Stripe removes keys after at least 24 hours; Adyen keeps them 7 to 14 days.
 
 ### 4. Ledger invariant and reconciliation
 
-- [ ] Write the invariant down, for example: "left today = limit minus approved transfers, and never negative".
-- [ ] Test it as a [property](/guides/property-based-tests) over random sequences of operations.
-- [ ] Add a reconciliation check that compares your ledger with the provider's report and lists every difference.
+- Write the invariant down, for example: "left today = limit minus approved transfers, and never negative".
+- Test it as a [property](/guides/property-based-tests) over random sequences of operations.
+- Add a reconciliation check that compares your ledger with the provider's report and lists every difference.
 
 ### 5. Concurrency
 
-- [ ] Send two or more requests in parallel that together go over a limit. At most one may pass.
-- [ ] Run it against the real database, not an in-memory fake, and check the invariant afterwards.
+- Send two or more requests in parallel that together go over a limit. At most one may pass.
+- Run it against the real database, not an in-memory fake, and check the invariant afterwards.
 
 ### 6. Payment states
 
-- [ ] Draw the states and the allowed transitions ([state transitions](/guides/state-transition-testing)).
-- [ ] Test every valid transition and the important invalid ones, such as a refund before capture.
-- [ ] Test a webhook that arrives late or out of order.
-- [ ] Where several conditions decide the outcome, write a [decision table](/guides/decision-table-testing).
+- Draw the states and the allowed transitions ([state transitions](/guides/state-transition-testing)).
+- Test every valid transition and the important invalid ones, such as a refund before capture.
+- Test a webhook that arrives late or out of order.
+- Where several conditions decide the outcome, write a [decision table](/guides/decision-table-testing).
 
 The lab checks the states of an idempotency key with a model-based property:
 
@@ -92,21 +92,21 @@ The lab checks the states of an idempotency key with a model-based property:
 
 ### 7. Time: cut-offs, business days and time zones
 
-- [ ] The requirement names the time zone and the start of "today".
-- [ ] Tests use a fake clock at 23:59:59, 00:00:00, the cut-off and one second after.
-- [ ] Both daylight-saving days are tested.
-- [ ] A transfer on a weekend or public holiday moves to the next business day, if the rule says so.
+- The requirement names the time zone and the start of "today".
+- Tests use a fake clock at 23:59:59, 00:00:00, the cut-off and one second after.
+- Both daylight-saving days are tested.
+- A transfer on a weekend or public holiday moves to the next business day, if the rule says so.
 
 ### 8. Contract with the provider
 
-- [ ] Your requests and the responses you rely on are checked against the provider's API description ([contract testing](/guides/contract-testing)).
-- [ ] Error responses and webhooks are in the contract, not only success.
+- Your requests and the responses you rely on are checked against the provider's API description ([contract testing](/guides/contract-testing)).
+- Error responses and webhooks are in the contract, not only success.
 
 ### 9. Test data and the payment data scan
 
-- [ ] Only the provider's published test values, such as Stripe's `4242 4242 4242 4242`.
-- [ ] No copies of production data.
-- [ ] A [payment data scan](/guides/set-up-a-payment-data-scan) runs in CI and fails on real-looking card numbers and IBANs.
+- Only the provider's published test values, such as Stripe's `4242 4242 4242 4242`.
+- No copies of production data.
+- A [payment data scan](/guides/set-up-a-payment-data-scan) runs in CI and fails on real-looking card numbers and IBANs.
 
 The lab's scan checks the Luhn checksum, so ordinary long numbers aren't flagged:
 
