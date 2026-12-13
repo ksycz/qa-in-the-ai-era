@@ -98,7 +98,7 @@ The repo also has a Renovate configuration. Renovate is a tool that opens pull r
 
 Nothing merges on its own. A person merges each update, as with any other pull request:
 
-<LabSnippet lab="quality-golden-path" path="renovate.json" lines="34-40" />
+<LabSnippet lab="quality-golden-path" path="renovate.json" lines="44-50" />
 
 **Built at this commit:** the check above, in its own job that every install waits for and run from the base branch's copy, `npm ci --ignore-scripts` in CI, exact versions and the lockfile, the `AGENTS.md` rule, and the Renovate configuration with its 3-day wait.
 
