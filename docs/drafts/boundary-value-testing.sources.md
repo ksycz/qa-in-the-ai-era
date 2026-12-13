@@ -4,7 +4,7 @@ Every source was fetched on **2026-12-13**. Each quote below was checked word fo
 
 ## ISTQB Certified Tester Foundation Level Syllabus v4.0.1
 
-URL: https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf (v4.0.1, dated 2024-09-15, 78 pages). This is the current published file of the v4.0 syllabus; the brief asked for v4.0.
+URL: https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf (v4.0.1, dated 2024-09-15, 78 pages). This is the current published file of the v4.0 syllabus, with corrections.
 
 | Section | Claim in the draft | What the source says |
 |---|---|---|
@@ -41,6 +41,8 @@ Not used: the syllabus's release notes say "in 4.2.1 added that invalid equivale
 
 The three AI habits (testing the middle of a range, copying the code's constants, missing the invalid side) and the "moving the expected value" behaviour are stated as practice, with links to the site's own pages (Tests from requirements, No tests removed or skipped, Write testable requirements). No outside source was fetched for them.
 
+Also stated as practice, not from a fetched source: the places boundaries hide (amounts in cents, string lengths, list sizes, dates, time zones, limits that reset each day), and the advice to use 2-value BVA by default and 3-value BVA where risk is high. The syllabus only says 3-value BVA "is more rigorous than 2-value BVA".
+
 ## Lab examples
 
-quality-golden-path at the pinned commit 4bb973d3bc0eb6254530e387d13c1c81927db833: `requirements/daily-transfer-limit.md` (lines 20-37), `requirements/transfer-maximum.md`, `tests/transfer-limit.test.ts` (lines 11-30), `tests/transfer-api.test.ts` (lines 178-202), `src/transfer-limit.ts` (lines 70-74), `tests/money.ts`, `e2e/transfer-day.e2e.ts` (lines 31-40).
+quality-golden-path at the pinned commit 4bb973d3bc0eb6254530e387d13c1c81927db833: `requirements/daily-transfer-limit.md` (lines 20-37), `requirements/transfer-maximum.md` (lines 16-22), `tests/transfer-limit.test.ts` (lines 11-30), `tests/transfer-api.test.ts` (lines 178-202), `src/transfer-limit.ts` (lines 70-74), `tests/money.ts`, `e2e/transfer-day.e2e.ts` (lines 31-40).

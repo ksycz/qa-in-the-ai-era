@@ -68,7 +68,7 @@ The syllabus covers two versions [1]:
 - **2-value BVA.** For each boundary value, test it and its closest neighbour in the next partition. For the limit: 5,000.00 and 5,000.01.
 - **3-value BVA.** For each boundary value, test it and both its neighbours. For the limit: 4,999.99, 5,000.00 and 5,000.01 around the largest valid value, plus 5,000.02 around the smallest invalid one.
 
-3-value BVA is stricter. The syllabus's example: a check meant as `x ≤ 10` is written as `x = 10`. The 2-value tests, 10 and 11, both pass. Only 9, from 3-value BVA, catches it [1]. Use 2-value BVA by default, and 3-value BVA where the risk is high, such as money.
+3-value BVA is stricter. The syllabus's example: a check meant as `x ≤ 10` is written as `x = 10`. The 2-value tests, 10 and 11, can't detect it. The value 9, from 3-value BVA, is likely to [1]. Use 2-value BVA by default, and 3-value BVA where the risk is high, such as money.
 
 ### Where boundaries hide
 
@@ -93,9 +93,17 @@ In the golden path the daily transfer limit is a requirement with an examples ta
 
 <LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="28-37" />
 
-The idempotency key must be 1 to 100 characters. The tests check both valid edges and both invalid neighbours:
+The unit tests turn those rows into one test each, so a failure names the edge. The idempotency key must be 1 to 100 characters, and the tests check both valid edges and both invalid neighbours:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="17-29" />
+
+The key lengths:
 
 <LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="178-202" />
+
+The end-to-end test checks one edge the customer sees: one cent over is not sent, and the last cent still goes.
+
+<LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="31-40" />
 
 ## What changes with AI
 

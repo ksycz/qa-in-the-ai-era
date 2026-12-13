@@ -49,4 +49,6 @@ The end-to-end tests check one edge the customer sees: one cent over the limit i
 
 <LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="31-40" />
 
+The API tests check the idempotency key at 0, 1, 100 and 101 characters: both valid edges and both invalid neighbours.
+
 Read [Boundary value testing](/guides/boundary-value-testing) for the technique and [Write boundary value tests](/guides/write-boundary-value-tests) for the steps.
