@@ -114,7 +114,7 @@ The step in CI, in the PR checks job. It runs the base branch's copy of the guar
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="120-129" mark="7" />
 
-The workflow re-runs when the PR description is edited, so adding the line clears the failure:
+The workflow re-runs when the PR description is edited. In CI, adding the line clears the failure only if the login it names has already approved the PR. The workflow doesn't run on a review, so after the approval, re-run the job or edit the description. Any login with an approving review counts; the script doesn't check that it is a code owner (`scripts/review-approval.mjs`, lines 12 to 17):
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="16-20" />
 
@@ -148,7 +148,7 @@ The Playwright lint rules cover the browser and smoke tests:
 
 <LabSnippet lab="quality-golden-path" path="eslint.config.js" lines="17-22" lang="js" />
 
-In the demo, nothing makes GitHub wait for the code owner. The ruleset file in the repo is a copy of the team version. The live ruleset has no required review, because one account can't approve its own pull request:
+In the demo, nothing makes GitHub wait for the code owner on an ordinary pull request. A waiver line is different: in CI it needs a real approving review, so the sole owner can't waive a test on their own pull request. The ruleset file in the repo is a copy of the team version. The live ruleset has no required review, because one account can't approve its own pull request:
 
 <LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="2-2" />
 
@@ -171,9 +171,9 @@ The test runners add a third layer for one form. Vitest by default doesn't allow
 
 Lint rules add a fourth. They read the syntax tree, so they can spot commented-out tests and tests with no assertion. `eslint-plugin-jest` and the Vitest ESLint plugin both have `no-disabled-tests`, `no-focused-tests`, `no-commented-out-tests` and `expect-expect` [4][5]. `eslint-plugin-playwright` has `no-skipped-test`, which also flags `test.describe.skip`, `no-focused-test` and `expect-expect` [6]. It also ships `no-commented-out-tests` [7]. In the Playwright plugin's recommended config, `no-focused-test` is an error but `no-skipped-test` and `expect-expect` are only warnings [7]. ESLint exits with success when it finds only warnings, unless `--max-warnings` sets a limit [10].
 
-### What the check misses, tried at the pinned commit
+### What the check misses, tried at an earlier pin
 
-Each change below was made in a clone of the lab at the pinned commit (`1964acb`) and checked with `BASE_REF=HEAD PR_BODY="No approval line." node scripts/test-guard.mjs`. The baseline is 228 tests and 348 `expect()` calls. The first two rows are controls:
+Each change below was made in a clone of the lab at commit `1964acb`, an earlier pin, and checked with `BASE_REF=HEAD PR_BODY="No approval line." node scripts/test-guard.mjs`. The baseline is 228 tests and 348 `expect()` calls. The first two rows are controls:
 
 | Change | Guard result |
 |---|---|
