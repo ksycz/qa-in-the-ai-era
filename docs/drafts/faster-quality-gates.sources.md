@@ -91,11 +91,11 @@ From `gh run view <id> --repo ksycz/quality-golden-path --json jobs` (completedA
 | Stage 3 · End to end | 58, 29, 32, 36, 35 | 35 |
 | gate | 4, 3, 5, 5, 5 | 5 |
 
-In all five runs the step "Mutation testing on changed code" took 0 s: none of the pull requests changed a source file (from `gh api repos/ksycz/quality-golden-path/actions/runs/<id>/jobs`, step started_at and completed_at).
+In all five runs the step "Mutation testing on changed code" took 0 s: none of the pull requests changed a source file (from `gh api repos/ksycz/quality-golden-path/actions/runs/<id>/jobs`, step started_at and completed_at). Each run's log (`gh run view <id> --log`) has the line "No source files changed: mutation gate not needed".
 
 ### Re-check on 2026-12-13, after the PR 64 and PR 65 merges
 
-The latest successful `pull_request` runs that changed source code, read on 2026-12-13 the same way. Only Evidence is clearly different from the table above.
+The latest successful `pull_request` runs that changed source code (three runs from two pull requests), read on 2026-12-13 the same way. Only Evidence is clearly different from the table above.
 
 | Run | Branch | Fast | Evidence (mutation step) | Smoke | End to end | Whole run |
 |---|---|---|---|---|---|---|
