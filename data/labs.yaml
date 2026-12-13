@@ -28,3 +28,9 @@
   description: "Pull request 9, closed without merging, its branch kept: a coding agent's single transfer maximum with a < where the rule needs <=."
   listed: false
   followsBranch: false
+- id: quality-golden-path-pr65
+  repo: https://github.com/ksycz/quality-golden-path
+  commit: 5ad461be80154374b94c7e4cb9822610131af9ad
+  description: "Pull request 65, open for the owner's review: a payment reference on transfers, from the requirement and generated tests to the code and the gates."
+  listed: false
+  followsBranch: false
