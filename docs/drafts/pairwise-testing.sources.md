@@ -1,6 +1,6 @@
 # Sources for "Pairwise testing" and "Design pairwise tests"
 
-Every source was fetched on **2026-12-12**. Each quote below was checked word for word against the fetched text with a script (the PDFs were converted to text with pypdf and whitespace normalised; the web pages were fetched with curl and the tags stripped; the GitHub files were fetched raw from the `main` branch). Quotes are short and exact.
+Every source was fetched on **2026-12-13**. Each quote below was checked word for word against the fetched text with a script (the PDFs were converted to text with pypdf and whitespace normalised; the web pages were fetched with curl and the tags stripped; the GitHub files were fetched raw from the `main` branch). Quotes are short and exact.
 
 ## ISTQB Certified Tester Foundation Level Syllabus v4.0.1
 
@@ -10,7 +10,7 @@ URL: https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf
 |---|---|
 | Combinations grow exponentially (stated for decision table rules) | "the number of rules grows exponentially with the number of conditions" |
 
-Note: the Foundation syllabus v4.0.1 has no section on pairwise or combinatorial testing. A search of the text for "pairwise", "combinatorial", "orthogonal" and "all-pairs" finds nothing. So it is cited only for the growth of combinations.
+Note: the Foundation syllabus v4.0.1 has no section on pairwise or combinatorial testing. A search of the text, with all whitespace removed and lowercased (pypdf splits some words), for "pairwise", "combinatorial", "orthogonal" and "allpairs" finds nothing. So it is cited only for the growth of combinations.
 
 ## NIST SP 800-142, Practical Combinatorial Testing
 
@@ -54,7 +54,7 @@ URL: https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-142.p
 
 ## Worked example
 
-The transfer example (currency, amount band, customer type, channel; constraint "API only for business") is made up. The golden path lab at d7390c67 has no multi-factor input of this kind: `requirements/daily-transfer-limit.md` lists "Currency conversion" as out of scope (lines 42-44), and its rules link amount, sent today and limit in one sum.
+The transfer example (currency, amount band, customer type, channel; constraint "API only for business") is made up. The golden path lab at d7390c67 has no multi-factor input of this kind. All four requirements files were read: `daily-transfer-limit.md` lists "Currency conversion" as out of scope (lines 42-44) and its rules link amount, sent today and limit in one sum; `transfer-maximum.md` adds one more limit to the same sum; `idempotent-transfers.md` is about repeated keys (state, not independent factors); `customer-id.md` is one input's format.
 
 The tables were checked with a script (the one shown on the how-to page, run with Python 3):
 

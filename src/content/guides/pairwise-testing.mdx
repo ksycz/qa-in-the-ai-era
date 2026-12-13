@@ -61,7 +61,7 @@ So a fault that shows up only for "GBP and business customers" is found. A fault
 
 There are two ways to build a pairwise set.
 
-An **orthogonal array** is a table from mathematics and statistics. In it, every pair of values appears the **same number of times**, often exactly once. NIST defines it with "each t-tuple occurs exactly λ times" [2]. They are elegant, but they exist only for some shapes: certain numbers of factors and values. Real factors rarely have the same number of values each. NIST notes that it "can be very challenging" to fit every combination in the same number of times [2].
+An **orthogonal array** is a table from mathematics and statistics. In it, every pair of values appears the **same number of times**, often exactly once. In NIST's definition, each combination of values occurs "exactly" the same number of times [2]. They are elegant, but they exist only for some shapes: certain numbers of factors and values. Real factors rarely have the same number of values each. NIST notes that it "can be very challenging" to fit every combination in the same number of times [2].
 
 A **covering array** relaxes this. Every pair appears **at least once** [2]. Some pairs appear more often. That freedom means a covering array exists for any shape, and is usually smaller. Tools such as NIST's ACTS and Microsoft's PICT generate covering arrays, not orthogonal arrays. NIST describes ACTS as "the covering array generator" [3].
 
@@ -96,7 +96,7 @@ Invalid inputs that the system should **reject** are a different thing. You want
 - **When the order of steps matters.** Use [state transition testing](/guides/state-transition-testing).
 - **When you have only two factors.** All pairs is then all combinations, so there is nothing to save.
 
-The golden path lab is an example of the second case. Its transfer rules link the amount, the total sent today and the daily limit in one sum, and other currencies are out of scope:
+The golden path lab is an example of the second case. Its transfer rules link the amount, the total sent today and the daily limit in one sum, and currency conversion is out of scope:
 
 <LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="42-44" />
 
@@ -135,7 +135,7 @@ Ask the agent to show its model as a short table, with a source for each factor,
 
 ## Sources
 
-All fetched and checked on 2026-12-12.
+All fetched and checked on 2026-12-13.
 
 | # | Source | What it supports |
 |---|---|---|
