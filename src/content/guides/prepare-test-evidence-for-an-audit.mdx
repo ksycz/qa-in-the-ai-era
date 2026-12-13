@@ -20,16 +20,19 @@ labs:
     label: tests/send-transfer.test.ts · describe names the IDs
     path: tests/send-transfer.test.ts
   - lab: quality-golden-path
-    label: .github/pull_request_template.md · Tier 1 section
+    label: .github/pull_request_template.md · Tier 1 section and the approval lines
     path: .github/pull_request_template.md
   - lab: quality-golden-path
-    label: .github/workflows/quality.yml · the evidence and gate jobs
+    label: .github/workflows/quality.yml · the evidence and gate jobs, the mutation evidence artifact
     path: .github/workflows/quality.yml
   - lab: quality-golden-path
     label: .github/CODEOWNERS · tests need a code owner
     path: .github/CODEOWNERS
   - lab: quality-golden-path
-    label: scripts/test-guard.mjs · reads the "Test removed" line
+    label: .github/rulesets/main.json · the team ruleset requires the review
+    path: .github/rulesets/main.json
+  - lab: quality-golden-path
+    label: scripts/test-guard.mjs · reads the "Test removed" line and checks the approver
     path: scripts/test-guard.mjs
   - lab: ai-provenance-action
     label: README · what the Action records
@@ -70,19 +73,21 @@ One table, kept with the process document. An example:
 | Which tests cover requirement X? | Test names that hold the requirement ID | Test files, risk list | Forever (Git) | Testers |
 | Did the tests pass for this release? | CI run of the merge commit | GitHub Actions run | 90 days by default [2] | Platform team |
 | Who approved the change? | Pull request reviews | GitHub pull request | Life of the repository | Code owners |
-| Who approved a removed test? | Code owner review, plus the reason line | Pull request | Life of the repository | Code owners |
+| Who approved a removed test? | Approving review, plus the reason line that names the approver | Pull request | Life of the repository | Code owners |
 | Which changes were AI-assisted? | Commit trailers, provenance report | Git history, workflow artifact | Trailers: forever; artifact: retention period | Team lead |
 | Does test data hold personal data? | Data scan in CI, test data policy | CI run, docs | As CI run | Testers |
 
 ### 4. Check retention
 
-GitHub keeps workflow logs and artifacts for 90 days by default [2]. For private repositories it can be set "anywhere between 1 day or 400 days" [2]. For public repositories the maximum is 90 days [2]. In the lab, one upload sets `retention-days: 14`, shorter still. If the audit period is a year, 90 days is not enough. Options *(author's reasoning)*:
+GitHub keeps workflow logs and artifacts for 90 days by default [2]. Since October 1, 2026, the same retention also covers checks, workflow runs and commit statuses [2]. Check runs are included, so the result of the required check on a merged pull request expires too. For private repositories the period can be set "anywhere between 1 day or 400 days" [2]. For public repositories the maximum is 90 days [2].
 
-- raise the retention for private repositories, up to 400 days;
-- export the evidence that matters (test reports, mutation reports, provenance reports) to storage your company keeps for the audit period, from the pipeline, at the time;
-- rely on what GitHub keeps longer: Git history, pull requests and reviews.
+The lab keeps two uploads. The mutation evidence (the score and the surviving mutants) is kept for 90 days. The report and traces of failed end-to-end tests are kept for 14 days. If the audit period is a year, 90 days is not enough. Options *(author's reasoning)*:
 
-GitHub's docs also note that from October 1, 2026 these retention policies apply to checks, workflow runs and commit statuses too [2]. Check the current page before you decide.
+- raise the retention for private repositories, up to 400 days. A new period "only applies to new" records [2], so it helps the next audit, not the one about last year;
+- export the evidence that matters (test reports, mutation reports, provenance reports, and the result of the required check) to storage your company keeps for the audit period, from the pipeline, at the time;
+- rely on what GitHub keeps longer: Git history, pull requests and reviews. The check results on a pull request are not part of that.
+
+The same limit applies to provenance reports. In the lab `ai-provenance-action`, the `report-retention-days` input sets how long the report artifact is kept, from 1 to 400 days. Its README says the input "can only shorten retention": the repository's setting is the upper limit. For an audit period longer than the retention, the README says to export the report "to storage your team controls".
 
 ### 5. Practise sampling: trace one change end to end
 
@@ -106,23 +111,35 @@ Auditors rarely read everything. They pick a few changes and follow each one fro
 
 **The CI run.** The evidence job runs mutation testing on the changed code. Mutation testing makes small changes to the code and checks that a test fails for each one:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="203-207" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="222-226" />
+
+Pass or fail, the job keeps the score and the surviving mutants as an artifact for 90 days. The comment says that anything needed for longer, such as for an audit, must be exported first:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="245-255" />
 
 The `gate` job is the single required check. It passes only when every gate that applies passed:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="297-302" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="327-332" />
 
-**The approval.** Tests need a code owner's review, so GitHub records who approved:
+**The approval.** `CODEOWNERS` asks for a code owner's review when tests change:
 
 <LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="6-8" lang="txt" />
 
-**The exception.** A removed or weakened test needs a code owner's review and a reason line in the pull request:
+`CODEOWNERS` only requests the review. A ruleset has to require it, or nothing waits for it. The lab keeps the team version of its ruleset in `.github/rulesets/main.json`, which requires one approval and a code owner's review:
 
-<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="30-30" />
+<LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="14-16" lang="json" />
 
-The check reads that line:
+The live demo is run by one person, and GitHub doesn't let an author approve their own pull request. So, as the file's own comment says, the live ruleset requires no approvals and no code owner review. In the demo, this link of the trace is missing. Finding a gap like this is what the trace is for.
 
-<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="318-318" lang="js" />
+**The exception.** A removed or weakened test, or a comment that switches a check off, needs a reason line in the pull request that names who approved it:
+
+<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="30-31" />
+
+In CI, the check reads the `Test removed:` line, then asks GitHub whether the named login has an approving review on the pull request. If not, the check fails. The check for `Suppression added:` works the same way:
+
+<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="321-326" lang="js" />
+
+So the text line is tied to a review that the platform records. Three limits. The workflow doesn't run when a review is submitted, so someone re-runs the check after the approval. On a laptop, the name isn't checked. And the check accepts an approving review from any login: making it a code owner's review is left to the ruleset.
 
 **AI provenance.** If the change was AI-assisted, `ai-provenance-action` can add a record. Its README says what it reads and keeps:
 
@@ -166,6 +183,6 @@ All fetched and checked on 2026-12-13.
 | # | Source | What it supports |
 |---|---|---|
 | 1 | [ISO 9001 Auditing Practices Group: Evidence collection (2016)](https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-EvidenceCollection.pdf) | Audit evidence should be verifiable |
-| 2 | [GitHub Docs: Configuring the retention period for artifacts and logs](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) | 90 days by default; 1 to 90 days public, 1 to 400 days private; the October 2026 note |
+| 2 | [GitHub Docs: Configuring the retention period for checks, workflow runs, commit statuses, artifacts, and logs in your organization](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) | 90 days by default; 1 to 90 days public, 1 to 400 days private; checks, workflow runs and commit statuses since October 1, 2026; a new period applies only to new records |
 
 <LabLinks labs={frontmatter.labs} />
