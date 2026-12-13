@@ -1,0 +1,173 @@
+---
+title: "Read and write a GitHub Actions workflow"
+description: Walk through a real quality gate workflow line by line, then add a parallel job, a job that waits with needs, and a small matrix, and read the run in the Actions tab.
+section: foundations
+order: 0.15
+format: how-to
+pair: github-actions-basics
+gateJobs: []
+tldr: "Read a real workflow top to bottom: name, on, permissions, concurrency, jobs and steps. Then add a second job, which runs in parallel; a third with needs, which waits; and a two-value matrix, which runs one job twice. Push, and read the graph and the logs in the Actions tab."
+author: Katarzyna Vaňous
+reviewed: 2026-12-13
+tags: [github actions, ci, workflows, needs, matrix, foundations]
+labs:
+  - lab: quality-golden-path
+    label: .github/workflows/quality.yml · the golden path's quality gate
+    path: .github/workflows/quality.yml
+  - lab: playwright-test-ai-inspector
+    label: .github/workflows/playwright.yml · a matrix of test suites
+    path: .github/workflows/playwright.yml
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Before you start
+
+This is for a QA engineer or lead who has never written a workflow. You need a GitHub repository where you can push a branch and open a pull request, and a project whose tests run with one command (the examples use `npm test`). For what workflows, jobs, runners and tokens are, read [GitHub Actions basics](/guides/github-actions-basics) first.
+
+The first step reads a real file: the quality gate of the golden path lab, at a pinned commit. The other steps are small examples to adapt in your own repository. Each one is marked as an example.
+
+## Read, then change a workflow
+
+### 1. Read a real workflow, line by line
+
+Open the golden path's `quality.yml`. It is long, but it starts the same way as every workflow.
+
+**The name and the events.** `name:` is what the Actions tab shows. `on:` lists the events that start a run: here, activity on a pull request, and a push to `main`. `types:` narrows the pull request activity to four kinds. `run-name:` sets the title of each run, with an expression inside `${{ }}`.
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="9-22" lang="yaml" />
+
+**The token.** `permissions:` at the top applies to every job. `contents: read` lets the token read the code and nothing else, because every permission not listed is set to `none` [2].
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="25-26" lang="yaml" />
+
+**One run at a time per pull request.** Runs in the same `group` share one slot. `cancel-in-progress: true` cancels the older run when a new push arrives [2]. The expression gives each run on `main` its own group, so no run on `main` is cancelled. The comment above it, lines 33-38, explains why.
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="39-41" lang="yaml" />
+
+**The first job.** Under `jobs:`, each key is a job id (`changes`). `name:` is the check name people see. `runs-on: ubuntu-latest` picks a GitHub-hosted Linux runner. `outputs:` passes a value to later jobs. Then the steps: a `uses:` step checks out the code with an action pinned to a commit SHA, and a `run:` step runs a script. `id:` lets later steps and jobs read this step's outputs.
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="43-59" lang="yaml" />
+
+**A job that waits.** `fast` has `needs: [changes, packages]`, so it starts only after both succeed [2]. Its `if:` reads the `changes` job's output, so docs-only changes skip it. The last step has `if: always()`, so it writes the summary even when a test step failed.
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="188-218" lang="yaml" />
+
+Jobs in this file that don't name each other in `needs` run at the same time. The [quality gate how-to](/guides/quality-gate-github-actions) explains the rest of the file: the stages and the one summary job that branch rules require.
+
+### 2. Add a second job that runs in parallel
+
+Start from a workflow with one `test` job, such as the one in [Your first quality gate](/guides/first-quality-gate). Add a `lint` job beside it. Neither job has `needs`, so they run at the same time, each on its own runner [1].
+
+Example to adapt (replace `<sha>` with the full commit SHA of the release you choose, as the golden path does):
+
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<sha> # vX.Y.Z
+      - run: npm ci
+      - run: npm test
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<sha> # vX.Y.Z
+      - run: npm ci
+      - run: npm run lint
+```
+
+Each job checks out the code and installs again, because each runner starts empty.
+
+### 3. Make a third job wait with `needs`
+
+Add a job that runs only when both checks pass, for example a build. `needs:` lists the jobs it waits for [2].
+
+Example to adapt:
+
+```yaml
+  build:
+    needs: [test, lint]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<sha> # vX.Y.Z
+      - run: npm ci
+      - run: npm run build
+```
+
+If `test` or `lint` fails, `build` is skipped, not failed [2]. That matters when `build` is a required check: see [How quality gates work in GitHub Actions](/guides/how-quality-gates-work-in-github-actions).
+
+### 4. Add a small matrix
+
+A matrix runs one job once for each value [2]. The inspector lab runs three Playwright suites as one matrix job. `fail-fast: false` lets the other suites finish when one fails:
+
+<LabSnippet lab="playwright-test-ai-inspector" path=".github/workflows/playwright.yml" lines="214-217" lang="yaml" />
+
+Each copy reads its value as `matrix.suite`:
+
+<LabSnippet lab="playwright-test-ai-inspector" path=".github/workflows/playwright.yml" lines="236-237" lang="yaml" />
+
+In your own `test` job, try two Node.js versions. Example to adapt:
+
+```yaml
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@<sha> # vX.Y.Z
+      - uses: actions/setup-node@<sha> # vX.Y.Z
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm test
+```
+
+`max-parallel: 2` is the most copies that run at once. Without it, GitHub runs as many as runners allow [2]. Keep matrices small: every value is a full job, and on a private repo every job's minutes count [4].
+
+### 5. Read the run in the Actions tab
+
+Push the branch and open a pull request. Then:
+
+1. Open the **Actions** tab of the repository and click the newest run.
+2. Look at the graph. `test` (twice, once per Node.js version) and `lint` sit side by side; `build` sits after them, joined by a line. That is `needs`.
+3. Click a job "under **Jobs** or in the visualization graph" [5] to open its log. Each step is a section you can expand. A failed step is marked red.
+4. Go back to the pull request. Each job shows as its own check at the bottom.
+
+## Check it works, and its limits
+
+### Check it works
+
+- `test` and `lint` start at the same time; their start times in the log match.
+- Break a test on purpose. `test` fails, `lint` still passes, and `build` is **skipped**.
+- The matrix shows two `test` jobs, one per Node.js version, each named with its value.
+- Push again quickly. With `concurrency` and `cancel-in-progress: true`, the older run shows as cancelled.
+
+### Its limits
+
+- Nothing here blocks a merge yet. A check blocks only when a ruleset or branch protection rule requires it. [Your first quality gate](/guides/first-quality-gate) shows how.
+- Parallel jobs save time, not minutes. Two 3-minute jobs cost 6 minutes [4].
+
+## Pitfalls
+
+- **Indentation.** YAML uses spaces, not tabs. A job indented one level too far becomes part of the job above it.
+- **Copying a tag instead of a SHA.** Examples online use `@v4`. Pin to a full commit SHA and keep the version in a comment [3].
+- **`needs` on a job that is sometimes skipped.** The waiting job is skipped too. Use `if:` with a status function such as `always()` when it must run anyway [2].
+- **A matrix that grows.** Three operating systems times three versions is nine jobs on every push.
+- **No `permissions:` key.** The token then gets the repository's default, which may include `write` [2]. Add `permissions: contents: read` at the top.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [GitHub Docs: Understanding GitHub Actions](https://docs.github.com/en/actions/get-started/understand-github-actions) | Jobs run in parallel by default |
+| 2 | [GitHub Docs: Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) | `permissions`, `cancel-in-progress`, `needs`, matrix, `max-parallel`, `if` |
+| 3 | [GitHub Docs: Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) | Pin actions to a full-length commit SHA |
+| 4 | [GitHub Docs: Actions runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing) | Each job is billed by the minute |
+| 5 | [GitHub Docs: Using workflow run logs](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) | Open a job from the list or the graph; step logs |
