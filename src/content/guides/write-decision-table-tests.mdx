@@ -136,42 +136,17 @@ Write one test row per feasible column of the **full** table. The feasible colum
 
 For each row, choose values that really meet the column's conditions. "Over 10,000.00" means 10,000.01, the first value over the boundary. "Over what is left" with an invalid amount needs an invalid amount that is still larger than what is left, such as half a cent when nothing is left.
 
-```ts
-import { describe, expect, it } from 'vitest';
-import { decideTransfer } from '../src/transfer-limit';
-import { eur } from './money';
+The lab has this test. It has one row per column of the full table, with the conditions in the row:
 
-// Full decision table for REQ-TL-3, REQ-TL-7 and REQ-TL-2.
-// C1 amount valid? C2 over €10,000? C3 over what is left today?
-// Order of checks (REQ-TL-7): invalid amount, then the maximum, then the daily limit.
-const halfCent = 0.5;
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="149-173" />
 
-describe('REQ-TL-3, REQ-TL-7, REQ-TL-2: decision table for one transfer', () => {
-  it.each([
-    // rule  C1 C2 C3         expected            daily limit  sent today  amount in cents
-    ['R1', 'T F F', 'approved',          eur(5000),  0,         eur(5000)],
-    ['R2', 'T F T', 'LIMIT_EXCEEDED',    eur(5000),  0,         eur(5000.01)],
-    ['R3', 'T T F', 'AMOUNT_TOO_LARGE',  eur(20000), 0,         eur(10000.01)],
-    ['R4', 'T T T', 'AMOUNT_TOO_LARGE',  eur(5000),  0,         eur(10000.01)],
-    ['R5', 'F F F', 'INVALID_AMOUNT',    eur(5000),  eur(1000), 0],
-    ['R6', 'F F T', 'INVALID_AMOUNT',    eur(5000),  eur(5000), halfCent],
-    ['R7', 'F T F', 'INVALID_AMOUNT',    eur(20000), 0,         eur(10000.01) + halfCent],
-    ['R8', 'F T T', 'INVALID_AMOUNT',    eur(5000),  0,         eur(10000.01) + halfCent],
-  ])('%s (%s) → %s', (_rule, _conditions, expected, dailyLimitCents, sentTodayCents, amountCents) => {
-    const decision = decideTransfer({ dailyLimitCents, sentTodayCents, amountCents });
-
-    expect(decision.status === 'approved' ? 'approved' : decision.reason).toBe(expected);
-  });
-});
-```
-
-A failure then reads `R4 (T T T) → AMOUNT_TOO_LARGE`, and you know which column broke and which conditions it had. `eur()` is the lab's helper that turns euros into whole cents:
+Every column now has a named row, R6 included: half a cent when nothing is left today. A failure then reads `R4 (T T T) → AMOUNT_TOO_LARGE`, and you know which column broke and which conditions it had. `eur()` is the lab's helper that turns euros into whole cents:
 
 <LabSnippet lab="quality-golden-path" path="tests/money.ts" lines="1-5" />
 
 The values come from the requirement, written as literals. Don't import the code's `MAX_TRANSFER_CENTS` into the test: if the constant is wrong, the test agrees with it. See [Tests from requirements](/guides/tests-from-requirements).
 
-This eight-row test is written for this guide; it is not in the lab. You don't have to use one table test. The lab tests the overlaps in separately named tests, such as "gives `AMOUNT_TOO_LARGE`, not `LIMIT_EXCEEDED`, when the amount is also over the daily limit":
+You don't have to use one table test. The lab also tests some overlaps in separately named tests, such as "gives `AMOUNT_TOO_LARGE`, not `LIMIT_EXCEEDED`, when the amount is also over the daily limit":
 
 <LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="132-146" />
 
@@ -185,13 +160,13 @@ The lab's code checks in this order:
 
 <LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="60-78" />
 
-We ran the eight-row test above against three swaps:
+We ran the lab's eight-row test against three swaps. These tests failed:
 
-| Swap | Rows that fail |
+| Swap | Tests that fail |
 |---|---|
-| The maximum check before the invalid-amount check | R7, R8 |
-| A daily-limit rejection before the maximum check | R4 |
-| A daily-limit rejection before the invalid-amount check | R4, R6, R8 |
+| The maximum check before the invalid-amount check | `R7 (F T F) → INVALID_AMOUNT`, `R8 (F T T) → INVALID_AMOUNT` |
+| A daily-limit rejection before the maximum check | `R4 (T T T) → AMOUNT_TOO_LARGE` |
+| A daily-limit rejection before the invalid-amount check | `R4 (T T T) → AMOUNT_TOO_LARGE`, `R6 (F F T) → INVALID_AMOUNT`, `R8 (F T T) → INVALID_AMOUNT` |
 
 Every swap fails at least one row, and each failure is an overlap column. Then we ran a four-row test, one row per column of the collapsed table, with "–" filled by the easiest values (an amount of 0 with room left; 10,000.01 with a 20,000.00 limit). **All four rows passed with every swap.** A test of the collapsed table can't see the order of checks.
 

@@ -126,9 +126,9 @@ In decision table testing, each **feasible column** is a coverage item. Coverage
 
 Coverage depends on which table you count. Four tests can cover the collapsed table, one per column. The full table has eight columns, and the overlaps (R4, R6, R7, R8) are where the order of checks shows. For rules with a priority order, count coverage on the full table, or at least test every overlap where two actions compete.
 
-In the lab, tests name the overlap they check. "Gives `AMOUNT_TOO_LARGE`, not `LIMIT_EXCEEDED`" is full-table R4:
+The lab tests the full table: one named row per column, R1 to R8, so all eight columns are covered, R6 included. A failure names the column, such as `R4 (T T T) → AMOUNT_TOO_LARGE`:
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="132-146" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="157-173" />
 
 When there are too many conditions to test every column, the syllabus suggests a minimized table or a risk-based choice of rules [1]. See [Risk-based testing](/guides/risk-based-testing).
 
@@ -138,7 +138,7 @@ Small tables work too. REQ-TL-9 says a `POST /transfers` with the same `Idempote
 
 <LabSnippet lab="quality-golden-path" path="requirements/idempotent-transfers.md" lines="10-12" />
 
-With two conditions, "key seen before?" and "same body?", the table has four columns. When the key is new, "same body?" is N/A: there is no first body to compare with. So the two "not seen" columns are one rule, and three rules remain: decide the transfer, return the first answer, or reject with 422. The key length check (1 to 100 characters, else 400) is one more condition that comes before the others.
+With two conditions, "key seen before?" and "same body?", the table has four columns. When the key is new, "same body?" is N/A: there is no first body to compare with. So the two "not seen" columns are one rule, and three rules remain: decide the transfer, return the first answer, or reject with 422. The key length check (1 to 100 characters, else 400) is one more condition that comes before the others. So are the API's input checks: a body that fails them gets 400 before the key is looked at, and a key that already has an answer keeps it.
 
 ### Relation to other techniques
 

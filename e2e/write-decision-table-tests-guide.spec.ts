@@ -15,6 +15,7 @@ test.describe('write decision table tests guide', () => {
     await expect(page.locator('article h3', { hasText: 'Check it by swapping two checks in the code' })).toBeVisible();
     await expect(page.locator('article')).toContainText('All four rows passed with every swap.');
     await expect(page.locator('article')).toContainText("'%s (%s) → %s'");
+    await expect(page.locator('article')).toContainText('R6 (F F T) → INVALID_AMOUNT');
   });
 
   test('links back to the concept page', async ({ page }) => {

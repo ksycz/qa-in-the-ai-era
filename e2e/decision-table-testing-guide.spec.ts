@@ -15,6 +15,7 @@ test.describe('decision table testing guide', () => {
     await expect(page.locator('article h3', { hasText: 'When rules overlap: the order of checks' })).toBeVisible();
     await expect(page.locator('article')).toContainText('2 × 2 × 2 = 8 rules');
     await expect(page.locator('article')).toContainText('feasible column');
+    await expect(page.locator('article')).toContainText('all eight columns are covered, R6 included');
   });
 
   test('links to the how-to and to the requirements guides', async ({ page }) => {
