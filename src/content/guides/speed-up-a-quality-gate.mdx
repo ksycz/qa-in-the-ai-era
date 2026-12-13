@@ -1,0 +1,171 @@
+---
+title: Speed up a quality gate
+description: Steps to measure a GitHub Actions quality gate, find its critical path and make it faster without weakening it, with real job timings from the golden path lab.
+section: quality-gates
+order: 8.5
+format: how-to
+pair: faster-quality-gates
+gateJobs: []
+tldr: Pull job durations with gh, find the critical path through needs, then cancel superseded runs (not on main), cache npm through setup-node, start cheap checks at once, skip heavy gates only through one always-running required job, and set timeouts. Check the gate still fails on a broken change.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [quality gates, CI, GitHub Actions, performance, caching]
+labs:
+  - lab: quality-golden-path
+    label: .github/workflows/quality.yml · concurrency, cache, docs-only gates, the single gate job, timeouts
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: scripts/changes.mjs · which gates a change needs
+    path: scripts/changes.mjs
+  - lab: quality-golden-path
+    label: scripts/mutation-changed.mjs · mutation testing on changed files only
+    path: scripts/mutation-changed.mjs
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Before you start
+
+This is for a QA engineer or lead whose pull request checks in GitHub Actions feel slow. You need a workflow that runs on pull requests, the `gh` command line tool, and rights to edit the workflow file. For why each step keeps the gate as strict as before, read [Faster quality gates](/guides/faster-quality-gates). For how the gate is built in the first place, read [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions).
+
+## Make the gate faster
+
+### 1. Measure where the time goes
+
+List recent runs, pick a few successful pull request runs, and read their job durations:
+
+```bash
+gh run list --workflow quality.yml --limit 20 --json databaseId,conclusion,event,createdAt,updatedAt
+gh run view <run-id> --json jobs \
+  -q '.jobs[] | "\(.name)  \((.completedAt|fromdate) - (.startedAt|fromdate)) s"'
+```
+
+Use the median of several runs, not one run. A single run can hit a cold cache or a slow runner.
+
+Here are the medians from the golden path lab, from five successful pull request runs on 13 December 2026 (run ids 49083336807, 49084100712, 49084258491, 49088849962 and 49089796587):
+
+| Job | Needs | Median | Range |
+|---|---|---|---|
+| Which gates apply | none | 5 s | 3-8 s |
+| Stage 0 · PR checks | none | 9 s | 7-20 s |
+| Stage 0 · New packages | none | 7 s | 5-7 s |
+| Stage 1 · Fast (lint, types, tests, risks) | changes, packages | 25 s | 19-27 s |
+| Evidence · mutation testing on changed code | changes, packages, fast | 11 s | 9-13 s |
+| Stage 2 · Smoke | changes, packages, fast | 17 s | 13-23 s |
+| Stage 3 · End to end | changes, packages, fast, smoke | 35 s | 29-58 s |
+| gate | all of the above | 5 s | 3-5 s |
+
+The job times add up to about 114 s, but each run took about 1 minute 40 seconds from start to end, because the jobs overlap.
+
+### 2. Find the critical path
+
+Follow `needs` from the last job back to the first, and add up the longest chain. In the lab it is New packages (7 s), Fast (25 s), Smoke (17 s), End to end (35 s) and gate (5 s): about 89 s, plus the time GitHub takes to start each job. Mutation testing (11 s) and Stage 0 (9 s) run beside that chain, so making them faster would not shorten the run at all. End to end is the longest link. Its own comment says most of its time is "installing Chromium and its system libraries", not the tests.
+
+Ask, for every `needs`: does this job really use the other job's result? If not, remove the link. If it does, keep it.
+
+### 3. Cancel superseded runs on branches, not on `main`
+
+Add a concurrency group. The lab has one:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="33-36" lang="yaml" />
+
+`github.ref` is the branch, so a new push cancels the older run of the same pull request. In the lab's run list you can see it: on 13 December, two runs on one branch were cancelled within seconds when newer commits arrived.
+
+The same key also groups pushes to `main`, so a new merge can cancel the run for the previous merge. To keep every `main` run, give `main` a key that is unique per run:
+
+```yaml
+concurrency:
+  group: quality-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+```
+
+Setting `cancel-in-progress` to `false` for `main` is not enough on its own. A group holds at most one running and one pending run, so a third push still replaces the pending one.
+
+### 4. Cache the package manager
+
+Use the cache built into `actions/setup-node`, and install with `npm ci`:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="180-181" lang="yaml" />
+
+`npm ci` is meant for "automated environments such as test platforms, continuous integration, and deployment". It stops with an error if `package.json` and the lock file disagree, and it removes any existing `node_modules` first. The cache holds the downloaded packages, so the install skips the network but still runs clean.
+
+For other folders, use `actions/cache` with a `key` built from a hash of the files that change the content, and `restore-keys` as a fallback prefix:
+
+```yaml
+- uses: actions/cache@v4
+  with:
+    path: .cache/my-tool
+    key: my-tool-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+    restore-keys: my-tool-${{ runner.os }}-
+```
+
+Pin the action to a commit SHA, as the lab does for every action. Don't cache:
+
+- secrets or anything with tokens in it;
+- test results, coverage or reports, which belong to one commit;
+- `node_modules`, when you use `npm ci`, since `npm ci` deletes it anyway.
+
+Playwright browsers: the Playwright docs advise against caching them, because a restore takes about as long as a download. Measure before you try it. In the lab, the browser install is the biggest single cost on the critical path.
+
+### 5. Start cheap checks at once
+
+Give Stage 0 checks no `needs`, so they start with the first job. In the lab, Stage 0 has no `needs` and runs on every change, docs included. A wrong PR title or a removed test fails in about 10 seconds, while the heavier stages are still running.
+
+### 6. Skip heavy gates for docs-only changes, through one required job
+
+Don't use `on.pull_request.paths` on a workflow whose checks are required. If the filter skips the workflow, its checks stay "Pending" and the pull request is blocked. Instead:
+
+1. Add a first job that reads the changed files and sets an output, `code=true` or `code=false`. The lab's `changes` job runs `scripts/changes.mjs`, which looks at the files, "never at the PR title".
+2. Give each heavy job `if: needs.changes.outputs.code == 'true'`.
+3. Add one job that always runs, needs every other job, and fails if any of them failed or was cancelled. Make only this job required.
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="297-303" lang="yaml" />
+
+Do the same inside a job. The lab's mutation step mutates only the source files the pull request changed, and passes them to Stryker's `--mutate`:
+
+<LabSnippet lab="quality-golden-path" path="scripts/mutation-changed.mjs" lines="15-22" lang="js" />
+
+For unit tests, Vitest's `--changed` and `vitest related` do the same for tests. Use them on pull requests only. Keep the full suite and the full mutation run on `main` and on a schedule.
+
+### 7. Shard only when tests are long
+
+Playwright splits tests with `--shard=1/4` and so on, and Vitest has `--shard` too. Run the shards as a matrix and merge their blob reports. Each shard repeats checkout, install and browser setup. In the lab the end-to-end tests themselves take 4-6 s, so sharding would add time. Start to think about it when the tests, not the setup, take minutes.
+
+### 8. Set time limits
+
+Give every job `timeout-minutes`, a few times its normal time. Write the real timing next to it, as the lab does:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="264-268" lang="yaml" />
+
+Cap the test run itself too, with Playwright's `--global-timeout`. The lab's smoke script uses `--global-timeout=60000` (one minute).
+
+## Check it works, and its limits
+
+- **Compare medians.** Pull durations for five runs after the change and compare them with the table from step 1.
+- **Check the gate still fails.** Open a test pull request that breaks a test, and one that removes a test. Both must turn `gate` red. Faster is worthless if it passes broken code.
+- **Check a docs-only pull request.** The heavy jobs must show as skipped, and `gate` must pass and say why.
+- **Check `main`.** Merge two pull requests quickly and confirm both `main` runs finish.
+
+Limits: GitHub-hosted runners vary, so a few seconds of change is noise. Caches can be evicted (the default limit is 10 GB per repository), so plan for a cold run. Selecting tests by change is a guess; only the full runs on `main` and nightly prove the whole suite still passes.
+
+## Pitfalls
+
+- **Asking an agent to "make CI faster" with no limits.** It may delete tests or jobs. Say what must not change: the checks, the thresholds, the required job. Let the tests-kept and no-checks-switched-off checks catch what slips through, and review workflow changes yourself.
+- **Retries as a speed fix.** A retry hides a slow or flaky test and doubles its time when it fires.
+- **Caching results.** Cache inputs, never outputs that belong to one commit.
+- **Tuning jobs off the critical path.** It changes nothing for the person waiting.
+- **One cancel rule for every branch.** `main` needs its own key.
+
+## Sources
+
+- GitHub Docs: [Control the concurrency of workflows and jobs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+- GitHub Docs: [Workflow syntax for GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
+- GitHub Docs: [Dependency caching reference](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
+- [actions/setup-node](https://github.com/actions/setup-node) and [actions/cache](https://github.com/actions/cache)
+- Playwright: [Sharding](https://playwright.dev/docs/test-sharding), [Command line](https://playwright.dev/docs/test-cli), [Continuous Integration](https://playwright.dev/docs/ci)
+- Vitest: [CLI](https://vitest.dev/guide/cli), [Improving performance](https://vitest.dev/guide/improving-performance)
+- Stryker: [Configuration](https://stryker-mutator.io/docs/stryker-js/configuration/), [Incremental](https://stryker-mutator.io/docs/stryker-js/incremental/)
+- npm: [npm ci](https://docs.npmjs.com/cli/commands/npm-ci)
+- Job timings: `gh run view` on the five quality-golden-path runs listed in step 1, read on 13 December 2026.
+
+Related pages: [Faster quality gates](/guides/faster-quality-gates), [How quality gates work in GitHub Actions](/guides/how-quality-gates-work-in-github-actions), [No tests removed or skipped](/guides/no-tests-removed).
