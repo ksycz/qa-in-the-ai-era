@@ -15,6 +15,7 @@ test.describe('write state transition tests guide', () => {
     await expect(page.locator('article h3', { hasText: '2. Draw the state table, every cell filled or invalid' })).toBeVisible();
     await expect(page.locator('article h3', { hasText: 'Check the tests catch a forbidden transition' })).toBeVisible();
     await expect(page.locator('article')).toContainText('422, nothing sent');
+    await expect(page.locator('article')).toContainText('decided / 400, nothing sent, the first answer kept');
   });
 
   test('links back to the concept page', async ({ page }) => {

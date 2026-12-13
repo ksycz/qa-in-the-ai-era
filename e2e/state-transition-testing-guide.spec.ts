@@ -15,6 +15,7 @@ test.describe('state transition testing guide', () => {
     await expect(page.locator('article h3', { hasText: 'Coverage: three levels' })).toBeVisible();
     await expect(page.locator('article')).toContainText('(also called 0-switch)');
     await expect(page.locator('article')).toContainText('one invalid transition per test case');
+    await expect(page.locator('article')).toContainText('decided / 400, nothing sent, the first answer kept');
   });
 
   test('links to the how-to and to tests from requirements', async ({ page }) => {

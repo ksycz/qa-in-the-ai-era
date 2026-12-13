@@ -20,6 +20,9 @@ labs:
   - lab: quality-golden-path
     label: tests/transfer-api.test.ts · Idempotency-Key tests over HTTP
     path: tests/transfer-api.test.ts
+  - lab: quality-golden-path
+    label: tests/send-transfer.test.ts · a model-based property for REQ-TL-9
+    path: tests/send-transfer.test.ts
 status: draft
 ---
 import LabSnippet from '../../components/code/LabSnippet.astro';
@@ -107,22 +110,30 @@ Each key has two states:
 
 The event is "a request with this key arrives". Guards on the event decide what happens:
 
-| State \ Event | request, same body as the kept one | request, different body |
-|---|---|---|
-| unused | decided / decide, send if approved, 200 | decided / decide, send if approved, 200 |
-| decided | decided / the first answer again, no limit used | **invalid** / 422, nothing sent |
+| State \ Event | request, same body as the kept one | request, different body | request that fails the input checks |
+|---|---|---|---|
+| unused | decided / decide, send if approved, 200 | decided / decide, send if approved, 200 | unused / 400, nothing sent |
+| decided | decided / the first answer again, no limit used | **invalid** / 422, nothing sent | decided / 400, nothing sent, the first answer kept |
 
-In the `unused` row nothing is kept yet, so any valid request is decided. "Same body" means the same customer and the same amount in cents. A request that fails its input checks gets 400 and does not reach a decision, so an `unused` key stays `unused`.
+In the `unused` row nothing is kept yet, so any valid request is decided. "Same body" means the same customer and the same amount in cents. REQ-TL-9 also says a request that fails the API's input checks gets 400 "before its key is looked at". So an `unused` key stays `unused`, and a `decided` key keeps its first answer.
 
 The examples table in the requirement walks the key through these states:
 
-<LabSnippet lab="quality-golden-path" path="requirements/idempotent-transfers.md" lines="18-26" />
+<LabSnippet lab="quality-golden-path" path="requirements/idempotent-transfers.md" lines="18-28" />
 
 The code holds the state in one place. `keys.find(key)` is the state check. A key that was seen gets either the first answer or `KEY_REUSED` (422 in the API):
 
 <LabSnippet lab="quality-golden-path" path="src/send-transfer.ts" lines="37-43" />
 
 The requirement leaves "how long a key is kept" out of scope, so there is no transition from `decided` back to `unused` to test.
+
+Every cell of the table has at least one test over HTTP in `tests/transfer-api.test.ts`. The `decided` row's third cell is the newest. A decided key sent with a bad body gets 400, nothing is sent, and a repeat still gets the first answer:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="264-274" />
+
+The lab also has a model-based property for REQ-TL-9 in `tests/send-transfer.test.ts`. Its model holds only each key's first amount and answer, and what was sent today. It does not decide the limit; it takes the first answer from the real code. It uses three keys and four amounts, so keys come back often:
+
+<LabSnippet lab="quality-golden-path" path="tests/send-transfer.test.ts" lines="252-274" />
 
 ## What changes with AI
 

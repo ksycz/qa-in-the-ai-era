@@ -118,9 +118,9 @@ Its smoke tests then send real HTTP requests to the started server with Playwrig
 
 <LabSnippet lab="quality-golden-path" path="smoke/transfer-api.smoke.ts" lines="12-23" />
 
-The golden path's transfer API takes an optional `Idempotency-Key` header on `POST /transfers` (REQ-TL-9). A repeat with the same key and body gets the first answer back and uses none of the daily limit. Amounts are compared in cents, so `4000` and `4000.00` are the same. The same key with a different body gets a 422, and a key that is too long or empty gets a 400. The transfer page sends one key per submission, so a double click is sent once. The unit tests take their expected answers from the requirement's examples:
+The golden path's transfer API takes an optional `Idempotency-Key` header on `POST /transfers` (REQ-TL-9). A repeat with the same key and body gets the first answer back and uses none of the daily limit. Amounts are compared in cents, so `4000` and `4000.00` are the same. The same key with a different body gets a 422, and a key that is too long or empty gets a 400. A body that fails the API's input checks gets a 400 before the key is looked at, and a key that already has an answer keeps it. The transfer page sends one key per submission, so a double click is sent once. The unit tests take their expected answers from the requirement's examples:
 
-<LabSnippet lab="quality-golden-path" path="requirements/idempotent-transfers.md" lines="18-26" />
+<LabSnippet lab="quality-golden-path" path="requirements/idempotent-transfers.md" lines="18-28" />
 
 The inspector lab has eight `@api` tests, run with `npm run test:api`. Its "API" is read-only JSON files that the dev server serves, with no backend process, so these tests check the HTTP responses and the data's shape, not business logic. They check each product against `tests/api/product.schema.json` with Ajv at runtime, and one test checks that the schema check names a missing or wrongly typed field. One checks that an unknown API path answers with a JSON error, not the single-page app's HTML:
 
