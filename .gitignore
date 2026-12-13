@@ -1,5 +1,5 @@
-# Dependencies
-node_modules/
+# Dependencies (no slash: a symlinked node_modules in a worktree is a file, not a folder)
+node_modules
 
 # Build output and caches
 dist/
@@ -7,7 +7,8 @@ dist/
 .cache/
 .wrangler/
 
-# Test output
+# Test output, and a local Playwright config for a worktree's own port
+playwright.local.config.ts
 test-results/
 playwright-report/
 blob-report/
