@@ -10,19 +10,19 @@ author: Katarzyna Vaňous
 reviewed: 2026-12-12
 tags: [requirements, test design, ai agents, review, workflow]
 labs:
-  - lab: quality-golden-path-pr65
+  - lab: quality-golden-path
     label: requirements/payment-reference.md · REQ-TL-11 to REQ-TL-15
     path: requirements/payment-reference.md
-  - lab: quality-golden-path-pr65
+  - lab: quality-golden-path
     label: risks.yml · the two reference risks
     path: risks.yml
-  - lab: quality-golden-path-pr65
+  - lab: quality-golden-path
     label: tests/payment-reference.property.test.ts · the near-miss generator
     path: tests/payment-reference.property.test.ts
-  - lab: quality-golden-path-pr65
+  - lab: quality-golden-path
     label: tests/transfer-api.test.ts · a rejection leaves the day total alone
     path: tests/transfer-api.test.ts
-  - lab: quality-golden-path-pr65
+  - lab: quality-golden-path
     label: src/transfer-limit.ts · the reference checks
     path: src/transfer-limit.ts
 status: draft
@@ -36,7 +36,7 @@ import LabLinks from '../../components/LabLinks.astro';
 
 **What you need:** a repo with written requirements, a list of risks, a skill or prompt that tells the agent how to write tests, and the quality gates your team runs on every pull request (PR).
 
-**The example:** [pull request 65](https://github.com/ksycz/quality-golden-path/pull/65) in the golden path lab. A customer can now add a payment reference, such as an invoice number, to a transfer. The PR is open for the owner's review. Every number below comes from its log and its commits, not from a rerun.
+**The example:** [pull request 65](https://github.com/ksycz/quality-golden-path/pull/65) in the golden path lab. A customer can now add a payment reference, such as an invoice number, to a transfer. The owner reviewed and merged it. Every number below comes from its log and its commits, not from a rerun.
 
 For the techniques behind each step, see [tests from requirements](/guides/tests-from-requirements) and [write testable requirements](/guides/write-testable-requirements).
 
@@ -50,7 +50,7 @@ For the techniques behind each step, see [tests from requirements](/guides/tests
 
 **In the lab:** the request was to let a customer add a payment reference. The requirement took its limits from the European Payments Council's SEPA documents: 140 characters at most, and only the EPC's basic Latin character set. It is Risk Tier 1, because the reference travels with money to the beneficiary, who uses it to match the payment to an invoice.
 
-<LabSnippet lab="quality-golden-path-pr65" path="requirements/payment-reference.md" lines="8-16" />
+<LabSnippet lab="quality-golden-path" path="requirements/payment-reference.md" lines="8-16" />
 
 The examples table turns each rule into rows a test can use: 139, 140 and 141 characters, spaces at the ends, `ü`, `_` and a line break.
 
@@ -62,7 +62,7 @@ The examples table turns each rule into rows a test can use: 139, 140 and 141 ch
 
 **In the lab:** two risks, both "medium" with "no evidence yet": the length is wrong, or a character outside the set gets through.
 
-<LabSnippet lab="quality-golden-path-pr65" path="risks.yml" lines="35-42" />
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="35-42" />
 
 The risk file belongs to the QA Guild, so the PR says that the agent added these two.
 
@@ -94,17 +94,17 @@ The risk file belongs to the QA Guild, so the PR says that the agent added these
 
 **Weak tests.** The order row "`INV-1`, amount 0.00 → `INVALID_AMOUNT`" uses a valid reference, so it can't show whether the reference is checked before the amount. The reviewer kept the requirement's row and added one with an invalid reference, `INV_1`:
 
-<LabSnippet lab="quality-golden-path-pr65" path="tests/payment-reference.test.ts" lines="85-92" />
+<LabSnippet lab="quality-golden-path" path="tests/payment-reference.test.ts" lines="85-92" />
 
 A trimmed `"  INV-1  "` is also approved, so that test alone can't catch trimming. Other tests do.
 
 **A generator that almost never made near misses.** The [property test](/guides/property-based-tests) drew a "bad" character from all of Unicode evenly. About 94% came from outside the Basic Multilingual Plane (emoji and rare scripts), so `_`, `&` or a tab almost never came up. Those near misses are exactly what a loose check lets through. The fix weights the draw towards ASCII:
 
-<LabSnippet lab="quality-golden-path-pr65" path="tests/payment-reference.property.test.ts" lines="28-32" />
+<LabSnippet lab="quality-golden-path" path="tests/payment-reference.property.test.ts" lines="28-32" />
 
 **A missing test.** The rule says a rejected reference uses none of the daily limit. The tests only read `leftToday` from the rejection itself. Code that adds to the day total and then says "rejected" would pass. The new test sends two bad references and then asks what is left today:
 
-<LabSnippet lab="quality-golden-path-pr65" path="tests/transfer-api.test.ts" lines="350-358" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="350-358" />
 
 ### 6. Settle the open questions with the requirement's owner
 
@@ -119,7 +119,7 @@ A trimmed `"  INV-1  "` is also approved, so that test alone can't catch trimmin
 - **Idempotency:** the reference is part of "the same body". The same key with a different reference gets 422 and nothing is sent.
 - **Order of checks:** characters first, then length, as written.
 
-The requirement stays "proposed" until its owner reviews these decisions in the PR.
+The owner merged the PR with these decisions; the requirement itself is still marked "proposed" in the lab.
 
 ### 7. Implement
 
@@ -127,7 +127,7 @@ The requirement stays "proposed" until its owner reviews these decisions in the 
 
 **In the lab:** the checks went after the amount checks and before the daily limit:
 
-<LabSnippet lab="quality-golden-path-pr65" path="src/transfer-limit.ts" lines="86-93" />
+<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="86-93" />
 
 The first attempt added `reference` to an existing result type and broke 8 existing tests. The agent moved the field instead of changing those tests.
 
@@ -146,7 +146,7 @@ The first attempt added `reference` to an existing result type and broke 8 exist
 
 **What a tester does:** opens the PR with the requirement, the tests and the code together, and asks the requirement's owner to review the requirement, not only the code.
 
-**In the lab:** PR 65 runs the same gates in CI, and every check passed at the pinned commit. It stays open until the owner reviews the requirement and the decisions in step 6.
+**In the lab:** [PR 65](https://github.com/ksycz/quality-golden-path/pull/65) ran the same gates in CI, and every stage passed. The owner reviewed the requirement and the decisions in step 6, and merged it.
 
 ## Check it works, and its limits
 

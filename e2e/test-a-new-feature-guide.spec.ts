@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const PIN = 'https://github.com/ksycz/quality-golden-path/blob/5ad461be80154374b94c7e4cb9822610131af9ad/';
+const PIN = 'https://github.com/ksycz/quality-golden-path/blob/cf64fa337d66f0deff1476cf5c2d4d48d65d8818/';
 
 test.describe('test a new feature guide', () => {
   test.beforeEach(async ({ page }) => {
@@ -28,7 +28,7 @@ test.describe('test a new feature guide', () => {
     ]);
   });
 
-  test('lab snippets link to the PR 65 pin', async ({ page }) => {
+  test('lab snippets link to the lab pin after PR 65 merged', async ({ page }) => {
     const views = page.locator('article a.view');
     await expect(views.first()).toHaveAttribute('href', new RegExp(`^${PIN.replace(/[.]/g, '\\.')}`));
     await expect(page.locator(`article a.view[href^="${PIN}tests/transfer-api.test.ts"]`)).toHaveCount(1);

@@ -148,7 +148,7 @@ Change the code so it allows one invalid transition, run the tests, and check th
 
 For REQ-TL-9, the invalid cell is "decided, different body". In `sendTransferOnce`, the line that checks the key's state is:
 
-<LabSnippet lab="quality-golden-path" path="src/send-transfer.ts" lines="39-40" />
+<LabSnippet lab="quality-golden-path" path="src/send-transfer.ts" lines="41-42" />
 
 Change it so a different body falls through and is decided again:
 

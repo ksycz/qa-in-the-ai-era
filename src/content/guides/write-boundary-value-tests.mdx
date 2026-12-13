@@ -77,7 +77,7 @@ For **2-value** BVA, test each boundary value and its neighbour across the edge:
 
 The maximum is checked before the daily limit (REQ-TL-7). With the default limit, 10,000.00 is rejected with `LIMIT_EXCEEDED` and 10,000.01 with `AMOUNT_TOO_LARGE`: the edge changes the reason, not the decision. To see 10,000.00 approved you need a daily limit above 10,000.00. A boundary can depend on another input, so list the setup each row needs. The lab's maximum requirement does this with a 20,000.00 limit, from one cent under the maximum to one cent over:
 
-<LabSnippet lab="quality-golden-path" path="requirements/transfer-maximum.md" lines="16-23" mark="5-7" />
+<LabSnippet lab="quality-golden-path" path="requirements/transfer-maximum.md" lines="18-25" mark="5-7" />
 
 ### 3. Write a table-driven test
 
@@ -128,7 +128,7 @@ A boundary test is only useful if it fails when the boundary moves. Check it in 
 
 **By hand.** Change the comparison in the code, run the tests, then undo the change:
 
-<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="70-74" />
+<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="94-98" />
 
 Change `<=` to `<`. The row at exactly 5,000.00 should fail. Then try `<=` to `===`, the syllabus's example of a bug only 3-value BVA catches [1]. A row just under the limit should fail: in the lab, that is the 4,999.99 test. If no test fails, add the missing row.
 
