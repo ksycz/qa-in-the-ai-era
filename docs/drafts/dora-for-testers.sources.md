@@ -30,6 +30,7 @@ Every source was fetched on **2026-12-12**. The regulation was read in a real br
 - `.github/workflows/quality.yml`: stages 0 to 3 (PR checks, fast tests and risks, smoke, end to end), the mutation evidence job, and the single `gate` job.
 - `risks.yml`: the risk list, each risk tied to a requirement with a likelihood.
 - `.github/CODEOWNERS`: the quality configuration and tests need a code owner's review.
+- `.github/rulesets/main.json` line 2: the file is the team version (1 approval, code owner review, the gate required); "The live demo ruleset uses 0 required approvals and no code-owner review"
 - Searched the repo for performance or load tests (k6, load, latency, performance): none found.
 
 ## Dropped
