@@ -21,6 +21,7 @@ test('Audits has its own page with the planned areas', async ({ page }) => {
   await expect(page.locator('main')).toContainText('ISO 9001');
   await expect(page.locator('main')).toContainText('ISO/IEC 42001');
   await expect(page.locator('main')).toContainText('DORA');
+  await expect(page.locator('main')).toContainText('Fintech audits for QA');
   await expect(page.locator('main')).toContainText('ai-provenance-action');
 });
 

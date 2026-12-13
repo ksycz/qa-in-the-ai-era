@@ -31,6 +31,7 @@ export const AUDIT_AREAS: AuditArea[] = [
     text: 'Laws that bring their own testing duties.',
     topics: [
       { title: 'DORA, the EU Digital Operational Resilience Act', text: 'Who it applies to and what it means for testers in financial firms.' },
+      { title: 'Fintech audits for QA', text: 'The audits a payments or banking team meets, from PCI DSS and SOC 2 to PSD2 and card scheme certification, and what each asks of testing.' },
     ],
   },
   {
