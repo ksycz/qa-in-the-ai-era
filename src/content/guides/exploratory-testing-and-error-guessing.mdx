@@ -1,0 +1,157 @@
+---
+title: Exploratory testing and error guessing
+description: Learn, design and run tests at the same time, in time-boxed sessions with a charter, and aim tests at the mistakes people and agents tend to make.
+section: techniques
+order: 26
+format: concept
+pair: run-an-exploratory-session
+gateJobs: []
+tldr: In exploratory testing you design, run and judge tests while you learn about the product. Session-based testing gives it structure, with a charter, a time box, notes and a debrief. Error guessing aims tests at likely mistakes, from experience or from a list of past defects. Both complement scripted tests; they don't replace them. An agent can suggest charters and risky areas, but the value of exploring is a person's learning and judgment, and an agent's findings must be checked before anyone acts on them.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [exploratory testing, error guessing, fault attacks, session-based testing, test charter, experience-based testing, ISTQB]
+labs:
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · REQ-TL-1 to REQ-TL-5 and the examples
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: risks.yml · the risk list, with likelihood from past defects
+    path: risks.yml
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+The techniques earlier in this section, such as [equivalence partitioning](/guides/equivalence-partitioning) and [state transition testing](/guides/state-transition-testing), start from a model: a requirement, a table, a diagram. They find the bugs the model can see. They don't find what nobody wrote down.
+
+**Experience-based techniques** fill that gap. The ISTQB Foundation Level syllabus lists three in section 4.4: error guessing, exploratory testing and checklist-based testing [1]. This page covers the first two.
+
+They matter more when agents write the code. An agent writes code and tests from the same prompt. Its tests check what the prompt said. A person who explores the running product asks what the prompt left out.
+
+## How it works
+
+### Exploratory testing: learn, design and run at once
+
+In exploratory testing, tests are "simultaneously designed, executed, and evaluated" while the tester learns about the product [1]. You don't write all the tests first and run them later. Each result changes what you try next.
+
+James Bach, a long-time writer on the practice, puts it more simply: exploratory testing means "performing tests while learning things that may influence the testing" [2].
+
+The syllabus names three uses [1]:
+
+- to learn more about the product;
+- to explore an area more deeply with focused tests;
+- to create tests for areas that have none.
+
+Exploring is not the same as random clicking. It can use the other techniques, such as equivalence partitioning, inside a session [1]. The difference is when you design the test: during the run, not before it.
+
+### Session-based testing: charter, time box, notes, debrief
+
+Free exploration is hard to plan and hard to report. **Session-based testing** gives it a structure. The syllabus describes it in four parts [1]:
+
+- A **time box**: the session has a fixed length, agreed before it starts.
+- A **test charter**: a short mission with the test objectives for the session. It says what to explore, not how.
+- **Session sheets**: the tester's notes on "the steps followed and the discoveries made" [1].
+- A **debriefing**: after the session, the tester talks with the people who care about the results [1].
+
+The charter keeps the session focused. The time box makes sessions countable, so a lead can plan "six sessions on transfers this sprint". The notes and the debrief turn what one person learned into something the team can use. This page writes charters in one shape: "Explore *target*, with *resources*, to discover *information*". For much more on charters, see Elisabeth Hendrickson's book *Explore It!*, which the syllabus lists [3].
+
+### Heuristics and tours
+
+A **heuristic** is a rule of thumb: a quick way to find ideas that often works but can fail. Exploratory testers use them to decide what to try next. Some common ones:
+
+- **Boundaries and zero**: try the edges, zero, one, and one past the edge.
+- **Order and timing**: do the steps in a different order, twice, or at the same time.
+- **Interruptions**: stop half way, go back, refresh, lose the network.
+- **Wrong kind of input**: text in a number field, a very long value, a value in another format.
+
+A **tour** is a heuristic for a whole session: walk the product with one theme in mind, such as "follow the money" or "visit every error message". James Whittaker's book on exploratory testing, which the syllabus cites, has tours in its title [1].
+
+### Error guessing and fault attacks
+
+**Error guessing** is a technique "used to anticipate the occurrence of errors, defects, and failures" [1]. The guesses come from the tester's knowledge of [1]:
+
+- how the application has worked in the past;
+- the kinds of mistakes its developers tend to make;
+- the failures seen in other, similar applications.
+
+The syllabus groups likely problems by area: input, output, logic, computation, interfaces and data. Its examples include "missing cases, wrong operator" under logic [1].
+
+A **fault attack** makes error guessing systematic. You build or get a list of possible errors, defects and failures, and design tests aimed at each one [1]. The list can come from "experience, defect and failure data, or from common knowledge about why software fails" [1].
+
+### Scripted or exploratory: when each fits
+
+| | Scripted tests | Exploratory testing |
+|---|---|---|
+| Designed | before the run, from a model or requirement | during the run, from what you learn |
+| Repeatable | yes, and can be automated | no; the notes are the record |
+| Best at | known rules, regression, gates in CI | unknown risks, unclear specs, new features |
+| Depends on | the quality of the model | the skill of the tester |
+
+The syllabus says exploratory testing is useful when specifications are few or inadequate, when there is "significant time pressure", and to complement more formal techniques [1]. It works best when the tester is experienced and has domain knowledge [1].
+
+Use both. Scripted tests guard what you already know. Exploration finds what you don't know yet, and its best findings become new scripted tests.
+
+### In the lab: a charter for transfer limits
+
+The golden path lab has a daily transfer limit. Its requirement has an examples table, and the lab's tests cover each row:
+
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="28-40" />
+
+The table is a model, so it has edges. It says nothing about two transfers that arrive at the same moment, a limit changed during the day, or an amount written as `"5000"` instead of `5000`. Those are charter ideas. An example charter (an illustration, not a session that was run):
+
+> Explore the daily limit on `POST /transfers`, with two clients sending at the same time, to discover whether the day's total can go over the limit.
+
+The lab's risk list is also a fault-attack list. Each risk has a likelihood, and "high" means a defect was seen in this repo:
+
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="11-14" />
+
+That line records a real mistake an agent made in a demo pull request: `<` where the rule needs `<=`. The syllabus calls this kind of error a "wrong operator" [1]. An error-guessing session on any new limit would try the exact boundary first.
+
+## What changes with AI
+
+**An agent can suggest charters and risky areas.** Give it the requirement, the risk list and the recent changes, and ask for five charters in the "Explore, with, to discover" shape from above. It is quick, and it may name an area you missed. A person still picks which charters to run.
+
+**An agent can run a guided exploration with a browser.** With a browser tool, an agent can click through a flow, try odd inputs and write notes. This is useful for wide, shallow coverage, such as "visit every error message".
+
+**But the value of exploring is a person's learning.** The syllabus ties exploratory testing to the tester's skill, curiosity and domain knowledge [1]. When an agent explores, the agent "learns" and then forgets. The team only gets a report. Nobody on the team now understands the product better.
+
+**An agent's findings may not be real.** It can report a bug that isn't there, or a step it didn't take. Treat each agent finding as a claim. Reproduce it yourself before you file it, and keep the agent's notes and screenshots as evidence.
+
+**An agent explores what it was told to.** A person notices a strange delay or an odd label and follows it. An agent with a narrow charter tends to stay inside it. So the gaps in the charter become the gaps in the testing. Read the charter as critically as the results.
+
+**Agent mistakes are a new source for error guessing.** Agents make their own kinds of mistakes, such as an off-by-one in a comparison, or a test changed to pass. Add them to your list of past defects, as the lab's `risks.yml` does.
+
+## Pitfalls
+
+- **No charter.** Without a mission, a session drifts and the debrief has nothing to compare against.
+- **No notes.** If nothing is written down, nobody can tell what was covered, and the same ground is explored again.
+- **Exploration instead of regression tests.** A finding that matters should become an automated test. Exploration is not repeatable.
+- **Error guessing only from memory.** Write the list down and keep it up to date from real defects. A list in one person's head leaves with them.
+- **Accepting an agent's findings without reproducing them.** A false bug report costs a developer's time and trust.
+- **Counting sessions as quality.** Ten sessions say nothing about the product. The debriefs and the findings do.
+
+## Remember
+
+- Exploratory testing designs, runs and judges tests at the same time, while you learn.
+- Session-based testing adds a charter, a time box, notes and a debrief.
+- Error guessing and fault attacks aim tests at likely mistakes, from experience and a list of past defects.
+- Use exploration next to scripted tests, not instead of them. Turn findings into tests or risks.
+- An agent can suggest charters and explore wide. A person learns, judges and checks every finding.
+
+Related techniques: [Equivalence partitioning](/guides/equivalence-partitioning), [Boundary value testing](/guides/boundary-value-testing), [State transition testing](/guides/state-transition-testing), [Risk-based testing](/guides/risk-based-testing). To run a session, see [Run an exploratory session](/guides/run-an-exploratory-session).
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level Syllabus v4.0.1 (2024), section 4.4](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | The three experience-based techniques; error guessing and its sources; fault attacks and defect lists; exploratory testing, session-based testing, charters, time boxes, session sheets and debriefing; when exploration is useful; the Whittaker (2009) and Hendrickson (2013) references |
+| 2 | [James Bach, Satisfice: Exploratory Testing](https://www.satisfice.com/exploratory-testing) | A short definition of exploratory testing |
+| 3 | Elisabeth Hendrickson, *Explore It!* (The Pragmatic Programmers, 2013), cited in the ISTQB syllabus [1] | Further reading on charters and exploration; not quoted |
+
+Related pages: [Run an exploratory session](/guides/run-an-exploratory-session), [Risk-based testing](/guides/risk-based-testing).
+
+<LabLinks labs={frontmatter.labs} />
