@@ -28,6 +28,7 @@ labs:
 status: draft
 ---
 import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
 
 ## Before you start
 
@@ -47,7 +48,7 @@ For the techniques behind each step, see [tests from requirements](/guides/tests
 
 **Why:** the requirement is the test basis, the thing tests are designed from. The ISTQB Foundation syllabus says test analysis includes "analyzing the test basis to identify testable features". It is also where the expected results come from. A test compares actual results with expected results, so the expected result must not come from the code under test.
 
-**In the lab:** the request was "add a payment reference". The requirement took its limits from the European Payments Council's SEPA documents: 140 characters at most, and only the EPC's basic Latin character set. It is Risk Tier 1, because the reference travels with money to the beneficiary, who uses it to match the payment to an invoice.
+**In the lab:** the request was to let a customer add a payment reference. The requirement took its limits from the European Payments Council's SEPA documents: 140 characters at most, and only the EPC's basic Latin character set. It is Risk Tier 1, because the reference travels with money to the beneficiary, who uses it to match the payment to an invoice.
 
 <LabSnippet lab="quality-golden-path-pr65" path="requirements/payment-reference.md" lines="8-16" />
 
@@ -97,7 +98,7 @@ The risk file belongs to the QA Guild, so the PR says that the agent added these
 
 A trimmed `"  INV-1  "` is also approved, so that test alone can't catch trimming. Other tests do.
 
-**A generator that almost never made near misses.** The [property test](/guides/property-based-tests) drew a "bad" character from all of Unicode evenly. About 94% came from outside the Basic Multilingual Plane (emoji and rare scripts), so `_`, `&` or a tab came up roughly once in 9,000 runs. Those near misses are exactly what a loose check lets through. The fix weights the draw towards ASCII:
+**A generator that almost never made near misses.** The [property test](/guides/property-based-tests) drew a "bad" character from all of Unicode evenly. About 94% came from outside the Basic Multilingual Plane (emoji and rare scripts), so `_`, `&` or a tab almost never came up. Those near misses are exactly what a loose check lets through. The fix weights the draw towards ASCII:
 
 <LabSnippet lab="quality-golden-path-pr65" path="tests/payment-reference.property.test.ts" lines="28-32" />
 
@@ -111,14 +112,14 @@ A trimmed `"  INV-1  "` is also approved, so that test alone can't catch trimmin
 
 **Why:** the syllabus says reviews of specifications "often find potential defects, such as ambiguities, incompleteness, and inconsistencies". An agent should not guess the answer, and neither should a tester.
 
-**In the lab**, four questions were decided and written into the requirement:
+**In the lab**, four questions were decided and written into the requirement. The person running the agents made these decisions, not the requirement's owner, and the PR says so:
 
 - **Whitespace:** not trimmed. A reference of only spaces is allowed.
 - **`null`:** means no reference, the same as `""`. Other non-text values get a 400.
 - **Idempotency:** the reference is part of "the same body". The same key with a different reference gets 422 and nothing is sent.
 - **Order of checks:** characters first, then length, as written.
 
-The requirement stays "proposed" until its owner approves it in the PR.
+The requirement stays "proposed" until its owner reviews these decisions in the PR.
 
 ### 7. Implement
 
@@ -169,9 +170,11 @@ Fetched on 2026-12-13. Quotes and claims are listed in the sources file.
 
 | # | Source | Used for |
 |---|---|---|
-| 1 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | The test basis and test analysis (1.4.1), expected results (1.4.1), early testing (1.3, 2.1.2), TDD and tests before the code (2.1.3), reviewing specifications (2.1.5) |
+| 1 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | The test basis and test analysis, expected results (1.4.1), TDD and tests before the code (2.1.3), reviewing specifications (2.1.5) |
 | 2 | [Martin Fowler, "Test Driven Development"](https://martinfowler.com/bliki/TestDrivenDevelopment.html) | Writing the test first, and thinking about the interface first |
 | 3 | [GitHub Docs, "Writing tests with GitHub Copilot"](https://docs.github.com/en/copilot/tutorials/write-tests) | Generated tests may miss cases and must be reviewed |
 | 4 | [Alshahwan et al., "Automated Unit Test Improvement using Large Language Models at Meta" (2024)](https://arxiv.org/abs/2402.09171) | How many generated tests built, passed reliably and added coverage |
 
 The lab example is [pull request 65](https://github.com/ksycz/quality-golden-path/pull/65) in quality-golden-path, at the commit the snippets link to.
+
+<LabLinks labs={frontmatter.labs} />
