@@ -1,0 +1,158 @@
+---
+title: Write boundary value tests
+description: Read the limits from a requirement, list partitions and boundaries in a table, write one test row per boundary, and prove the tests catch an off-by-one.
+section: foundations
+order: 11.5
+format: how-to
+pair: boundary-value-testing
+gateJobs: []
+tldr: Read each limit and whether it is inclusive from the requirement. List the partitions and boundary values in a table. Turn the table into a table-driven test, one named row per boundary, with the requirement ID. Then change <= to < in the code, or run mutation testing, and check a row fails.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [boundary value analysis, equivalence partitioning, vitest, playwright, mutation testing]
+labs:
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · the limit and its examples
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: requirements/transfer-maximum.md · the €10,000 maximum
+    path: requirements/transfer-maximum.md
+  - lab: quality-golden-path
+    label: tests/transfer-limit.test.ts · the examples table as it.each
+    path: tests/transfer-limit.test.ts
+  - lab: quality-golden-path
+    label: src/transfer-limit.ts · the <= the mutation gate guards
+    path: src/transfer-limit.ts
+  - lab: quality-golden-path
+    label: tests/money.ts · euros to whole cents
+    path: tests/money.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This is for a QA engineer, or a developer who reviews an agent's tests, who wants tests that pin down a limit. You need:
+
+- a requirement that states the limit, or someone who can answer what it is;
+- a test runner with table-driven tests, such as Vitest's `test.each` or a loop in Playwright;
+- if you have it, a mutation testing tool such as Stryker.
+
+For why boundaries matter, and the difference between 2-value and 3-value boundary value analysis, read [Boundary value testing](/guides/boundary-value-testing).
+
+## Write the tests
+
+### 1. Read the limits from the requirement
+
+Find every number that changes the result: a maximum, a minimum, a length, a date. For each one, write down:
+
+- **the value**, with its unit (cents, characters, seconds);
+- **inclusive or exclusive**: is the limit itself allowed?
+- **the step size**: one cent, one character, one second;
+- **the result on each side**, with the error code.
+
+If the requirement doesn't answer one of these, ask before you write a test. Don't take the answer from the code. The code is what you are testing.
+
+In the lab, the daily limit requirement answers all four. "Less than or equal to" makes it inclusive, amounts are whole cents, and the examples table shows both sides:
+
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="20-37" />
+
+### 2. List partitions and boundaries in a table
+
+Before any code, write a table. One row per partition, valid and invalid, then the boundary values between them. For the daily limit of 5,000.00 EUR with nothing sent today:
+
+| Partition | Range (EUR) | Boundary values | Expected |
+|---|---|---|---|
+| Invalid: zero or less | up to 0.00 | 0.00 | `INVALID_AMOUNT` |
+| Valid: fits the limit | 0.01 to 5,000.00 | 0.01 and 5,000.00 | approved |
+| Invalid: over the limit | 5,000.01 to 10,000.00 | 5,000.01 and 10,000.00 | `LIMIT_EXCEEDED` |
+| Invalid: over the maximum for one transfer | from 10,000.01 | 10,000.01 | `AMOUNT_TOO_LARGE` |
+| Invalid: not whole cents | 0.005, NaN | none (unordered) | `INVALID_AMOUNT` |
+
+For **2-value** BVA, test each boundary value and its neighbour across the edge: 0.00 and 0.01, 5,000.00 and 5,000.01, 10,000.00 and 10,000.01. For **3-value** BVA on the money rule, add the neighbour on the other side: 4,999.99 and 0.02.
+
+Note that the 10,000.00 boundary only shows up with a limit above 10,000.00. With the default limit, the daily limit rejects first. A boundary can depend on another input, so list the setup each row needs.
+
+### 3. Write a table-driven test
+
+Turn each row into one test case. Vitest's `test.each` (alias `it.each`) runs "the same test with different variables" [2] and puts the row's values into the test name. Put the requirement ID in the `describe` or the name, so a failure says which rule and which edge broke.
+
+The lab's examples table, as a test:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="11-30" />
+
+A failure reads as "sent €0 today, sends €5000.01 → LIMIT_EXCEEDED, €5000 left". You know the edge without opening the file.
+
+A pattern you can copy, one row per boundary:
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { decideTransfer } from '../src/transfer-limit';
+
+// REQ-TL-7: one transfer is at most 10,000.00 EUR, inclusive.
+// The limit is written here as a number from the requirement, not imported from src.
+describe('REQ-TL-7: maximum for one transfer', () => {
+  const roomy = { dailyLimitCents: 2_000_000, sentTodayCents: 0 };
+
+  it.each`
+    edge                          | amountCents  | expected
+    ${'one cent under the max'}   | ${999_999}   | ${'approved'}
+    ${'exactly the max'}          | ${1_000_000} | ${'approved'}
+    ${'one cent over the max'}    | ${1_000_001} | ${'AMOUNT_TOO_LARGE'}
+  `('$edge ($amountCents cents) → $expected', ({ amountCents, expected }) => {
+    const decision = decideTransfer({ ...roomy, amountCents });
+    expect(decision.status === 'approved' ? 'approved' : decision.reason).toBe(expected);
+  });
+});
+```
+
+In Playwright, loop over the rows and give each test a unique name. The Playwright docs allow this "as long the test name is unique" [3]. Keep e2e boundary tests few: one at the edge that matters most to the user, such as "one cent over is not sent". Test the rest at unit level, where they are fast.
+
+### 4. Check the tests catch an off-by-one
+
+A boundary test is only useful if it fails when the boundary moves. Check it in one of two ways.
+
+**By hand.** Change the comparison in the code, run the tests, then undo the change:
+
+<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="70-74" />
+
+Change `<=` to `<`. The row at exactly 5,000.00 should fail. Then try `<=` to `===`, the syllabus's example of a bug only 3-value BVA catches [1]. A row just under the limit should fail. If no test fails, add the missing row.
+
+**With mutation testing.** Stryker makes these changes for you. Its equality operator mutators include `a <= b` to `a < b` and `a < b` to `a <= b` [4]. Run it on the changed code. A surviving mutant on a comparison is a boundary with no test. See [Mutation](/test-types/mutation).
+
+## Check it works, and its limits
+
+- Every boundary in your table has a test row, on both sides.
+- Every row name says which edge it tests.
+- Every limit in the tests is a literal value from the requirement, not a constant imported from the code.
+- Changing `<=` to `<` in the code makes at least one test fail.
+
+**Limits.** BVA only finds bugs at boundaries someone wrote down. It can't tell you the requirement's limit is wrong, or that a limit is missing. It applies to ordered values only: a currency code or a status has partitions but no boundaries [1]. And it tests one input at a time. Two inputs that meet at a boundary together, like the 10,000.00 maximum and a daily limit above it, need a row of their own.
+
+## Pitfalls
+
+- **Inclusive or exclusive wording.** "Up to 5,000" or "under 100 characters" can be read both ways. Ask, then write the answer into the requirement as "less than or equal to" with an example on each side. See [Write testable requirements](/guides/write-testable-requirements).
+- **Money rounding.** In JavaScript, `1.15 * 100` is `114.99999999999999`, not 115. Convert euros to cents in one helper that rounds, like the lab's `eur()`, and keep all amounts in whole cents:
+
+  <LabSnippet lab="quality-golden-path" path="tests/money.ts" />
+
+- **Dates and time zones.** A daily limit resets at midnight, but whose midnight? Test one second before and one second after the reset, in the time zone the requirement names. Control the clock in the test. The lab leaves time zones and "when today starts" out of scope, so it has no reset test.
+- **An agent moves the expected value.** If a boundary test fails and the fix changes the test's expected result, stop and check the requirement. See [No tests removed or skipped](/guides/no-tests-removed).
+- **An agent imports the limit from the code.** A test that uses `MAX_TRANSFER_CENTS` from `src` agrees with any value it holds. Write the number. See [Tests from requirements](/guides/tests-from-requirements).
+- **Several invalid values in one row.** The first rejection hides the others. One invalid value per row.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level Syllabus v4.0.1 (2024), section 4.2.2](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | BVA only for ordered partitions; 2-value and 3-value BVA; the `x ≤ 10` example |
+| 2 | [Vitest: test.each](https://vitest.dev/api/test) | Same test with different variables, values in the test name |
+| 3 | [Playwright: Parameterize tests](https://playwright.dev/docs/test-parameterize) | One test per row, with a unique name |
+| 4 | [Stryker: Supported mutators](https://stryker-mutator.io/docs/mutation-testing-elements/supported-mutators/) | `<=` to `<` and `<` to `<=` mutants |
+
+Related pages: [Boundary value testing](/guides/boundary-value-testing), [Boundary value](/test-types/boundary-value), [Write property-based tests](/guides/write-property-based-tests), [Risk-based testing](/guides/risk-based-testing).
+
+<LabLinks labs={frontmatter.labs} />
