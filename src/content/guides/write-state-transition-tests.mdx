@@ -1,0 +1,222 @@
+---
+title: Write state transition tests
+description: Find the states and events in a requirement, fill a state table with every cell valid or invalid, write one test per transition, and prove the tests catch a forbidden transition.
+section: techniques
+order: 23.5
+format: how-to
+pair: state-transition-testing
+gateJobs: []
+tldr: List the states and events from the requirement. Fill a state table where every state and event cell has a target state or says "invalid", and turn the cells you can't fill into questions. Write one test per valid transition and one per invalid transition, checking both the answer and that nothing happened. For long sequences, add a model-based property. Then let the code allow one forbidden transition and check a test fails.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [state transition testing, state table, vitest, fast-check, model-based testing, idempotency]
+labs:
+  - lab: quality-golden-path
+    label: requirements/idempotent-transfers.md · REQ-TL-9, the Idempotency-Key rule
+    path: requirements/idempotent-transfers.md
+  - lab: quality-golden-path
+    label: tests/transfer-api.test.ts · one test per key transition
+    path: tests/transfer-api.test.ts
+  - lab: quality-golden-path
+    label: tests/send-transfer.test.ts · the same transitions without HTTP
+    path: tests/send-transfer.test.ts
+  - lab: quality-golden-path
+    label: src/send-transfer.ts · where the key's state is checked
+    path: src/send-transfer.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This is for a QA engineer, or a developer who reviews an agent's tests, when the right answer depends on what happened before: a payment lifecycle, an order status, a retry with an idempotency key. You need:
+
+- a requirement that describes the behaviour, or someone who can answer questions about it;
+- a test runner, such as Vitest;
+- for step 5, a property-based testing library with model-based testing, such as fast-check.
+
+For why this works and how the coverage levels compare, read [State transition testing](/guides/state-transition-testing) first.
+
+The examples use rule REQ-TL-9 from the golden path lab: a `POST /transfers` with an `Idempotency-Key` header is decided at most once per key.
+
+## Write the tests
+
+### 1. Find the states and events in the requirement
+
+Read the requirement and mark three kinds of words:
+
+- **States**: words for a situation that changes the answer to the next request. Look for "after", "once", "already", "still", and status names.
+- **Events**: things that happen to the system: a request, a button click, a webhook, a timeout.
+- **Guards**: conditions on an event: "with the same body", "if the amount is less than".
+
+Here is REQ-TL-9:
+
+<LabSnippet lab="quality-golden-path" path="requirements/idempotent-transfers.md" lines="12" />
+
+From this rule:
+
+- **States** of one key: `unused` and `decided`. "Decided at most once per key" and "only a request that reached a decision ... keeps its key" tell you a key remembers one thing: whether it was decided.
+- **Event**: a `POST /transfers` with this key arrives.
+- **Guards**: "the same body" or "a different body". Also "reached a decision (status 200)" against a request that failed its input checks.
+
+"Repeat" and "reuse" sound like states, but they are the same event with different guards. Getting this right keeps the table small.
+
+An agent can do this step well. Give it the requirement and ask for states, events and guards, each with the sentence it came from. A state or event with no sentence behind it is a guess.
+
+### 2. Draw the state table, every cell filled or invalid
+
+Rows are states. Columns are events, split by guard. Write a target state and an action in each cell, or write **invalid** and what the system must do instead (reject, ignore, return an error code).
+
+| State \ Event | request, same body as kept | request, different body |
+|---|---|---|
+| unused | decided / decide, send if approved, 200 | decided / decide, send if approved, 200 |
+| decided | decided / the first answer, no limit used | **invalid** / 422, nothing sent |
+
+The guard "reached a decision" adds one more transition: in the `unused` row, a request that fails its input checks gets 400 and the key stays `unused`. Add a column for it, and fill its `decided` cell from the requirement too.
+
+Three rules for the table:
+
+- **No empty cells.** The ISTQB syllabus shows invalid transitions as empty cells [1]. In practice, an empty cell can also mean "nobody thought about it". Write "invalid" so a reader knows it was decided.
+- **A cell the requirement doesn't answer gets a "?"** and goes to the product owner as a question. Don't fill it from what the code does. The code is what you are testing.
+- **Count the cells.** Each cell is one coverage item for all transitions coverage [1], so the count tells you how many tests you need.
+
+If an agent filled the table, check every cell against a sentence in the requirement. Pay most attention to the cells it marked valid in a row that should be closed, and to cells it filled where the requirement says nothing.
+
+### 3. Write one test per valid transition
+
+Each valid cell is one test. The test is a sequence of events: first get the system into the row's state, then send the column's event, then check the target state and the action [1].
+
+For `decided` with the same body, the test sends once to reach `decided`, then repeats:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="137-143" />
+
+The last line checks the action, not only the answer: the limit was used once. A repeat that returns the right answer but sends the money again would fail here.
+
+Name each test after its cell, and put the requirement ID in the `describe`. A failure then tells you which transition broke.
+
+### 4. Write one test per invalid transition
+
+Each invalid cell is one test too. Check two things:
+
+1. the system refuses in the way the requirement says (a status code, an error);
+2. **nothing happened**: no money moved, no state changed.
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="145-153" />
+
+Try **one invalid transition per test** [1]. If a test tries two, the first refusal can hide a bug in the second. The syllabus calls this "defect masking" [1].
+
+Final states, such as a refunded or voided payment, have a whole row of invalid cells. Each one still needs a test. A loop or `it.each` over the events keeps that short.
+
+### 5. For longer sequences, add a model-based property
+
+Single-transition tests cover each cell. Bugs can also come from a sequence: key A, key B, then key A again with a new amount. A model-based property generates many such sequences.
+
+In fast-check, each action is a command with `check(model)` and `run(model, real)` [2]. `fc.commands` builds random sequences of commands, and `fc.modelRun` runs each one against a fresh system and model [2]. The model holds only what the requirement talks about: each key's first body and answer. It does not copy the limit logic, because a model should be "a simplified representation" of the system [2].
+
+A sketch for REQ-TL-9 (not in the lab):
+
+```ts
+type Model = { kept: Map<string, { cents: number; answer: SendResult }>; sentCents: number };
+type Real = { ledger: DayLedger; keys: IdempotencyKeys<SendResult> };
+
+class Send implements fc.Command<Model, Real> {
+  readonly key: string;
+  readonly cents: number;
+  constructor(key: string, cents: number) {
+    this.key = key;
+    this.cents = cents;
+  }
+  check = () => true; // a request can arrive in any state
+  run(m: Model, r: Real): void {
+    const amount = formatEuros(this.cents).replace(/[€,]/g, '');
+    const answer = sendTransferOnce(r.ledger, r.keys, this.key, 'ana', amount);
+    const kept = m.kept.get(this.key);
+    if (kept === undefined) {
+      // unused -> decided
+      expect(answer).not.toBe('KEY_REUSED');
+      const first = answer as SendResult;
+      m.kept.set(this.key, { cents: this.cents, answer: first });
+      if (first.status === 'approved') m.sentCents += this.cents;
+    } else if (kept.cents === this.cents) {
+      expect(answer).toEqual(kept.answer); // decided, same body
+    } else {
+      expect(answer).toBe('KEY_REUSED'); // decided, different body: invalid
+    }
+    expect(r.ledger.sentToday('ana')).toBe(m.sentCents);
+  }
+  toString = () => `send(${this.key}, ${this.cents})`;
+}
+
+it('REQ-TL-9: any sequence of requests follows the key state table', () => {
+  const send = fc
+    .tuple(fc.constantFrom('k1', 'k2', 'k3'), fc.constantFrom(100, 100_000, 400_000, 400_001))
+    .map(([key, cents]) => new Send(key, cents));
+  fc.assert(
+    fc.property(fc.commands([send]), (cmds) => {
+      fc.modelRun(
+        () => ({
+          model: { kept: new Map(), sentCents: 0 },
+          real: { ledger: createDayLedger(), keys: createIdempotencyKeys<SendResult>() },
+        }),
+        cmds,
+      );
+    }),
+  );
+});
+```
+
+Pick a few keys and a few amounts, so the same key comes back often. With random strings, keys would almost never repeat, and the `decided` row would hardly be tested. The amounts 400,000 and 400,001 cents differ by one cent, a boundary value inside the guard "same body".
+
+Keep the cell tests from steps 3 and 4. They document each transition by name. The property looks for sequences you didn't think of. For more on writing properties, see [Write property-based tests](/guides/write-property-based-tests).
+
+## Check it works, and its limits
+
+### Check the tests catch a forbidden transition
+
+Change the code so it allows one invalid transition, run the tests, and check that a test fails. Then undo the change.
+
+For REQ-TL-9, the invalid cell is "decided, different body". In `sendTransferOnce`, the line that checks the key's state is:
+
+<LabSnippet lab="quality-golden-path" path="src/send-transfer.ts" lines="39-40" />
+
+Change it so a different body falls through and is decided again:
+
+```ts
+if (seen && seen.request === request) return seen.answer;
+```
+
+Run the tests. In a copy of the lab at the pinned commit, this change made 6 tests fail in `tests/send-transfer.test.ts` and `tests/transfer-api.test.ts`, including "the same key with a different body is rejected with 422 and nothing is sent". The model-based sketch from step 5 failed too. In one run, fast-check shrank the failure to two commands: `send(k2, 100)`, then `send(k2, 400001)`.
+
+If no test fails, the invalid cell has no test. Add one. Mutation testing tools can make this kind of change for you across the code, see [Mutation testing](/guides/mutation-testing).
+
+### Limits
+
+- **The table is only as good as the requirement.** Tests can't find a state nobody wrote down. Cells marked "?" are open until someone answers them.
+- **One transition at a time.** Valid transitions (0-switch) coverage tests each transition alone. A bug that needs two transitions in a row can slip through. The model-based property helps here, but it only tries the events and values you give it.
+- **Time-based transitions.** Expiry, such as a key that is forgotten after 24 hours, needs a clock you can control in tests. REQ-TL-9 leaves how long a key is kept out of scope, so the lab has no such transition.
+- **Concurrency.** Two requests with the same key at the same moment are a different problem: a race. fast-check has a separate runner for scheduled, asynchronous commands, `scheduledModelRun`, aimed at race conditions [2]. REQ-TL-9 leaves concurrent requests out of scope.
+
+## Pitfalls
+
+- **Only the happy path.** Authorize, capture, refund passes, and every invalid cell is untested. Count your tests against the cells.
+- **Checking the status, not the effect.** A 422 with the money sent anyway is still a bug. Check the ledger, the balance or the stored state after each invalid event.
+- **Filling "?" cells from the code.** Then the tests confirm whatever the code does. Ask the product owner.
+- **"Fixing" a failing invalid-transition test by allowing the transition.** If an agent changes a test from "expect 422" to "expect 200", the requirement changed. Ask who agreed to it.
+- **A model that copies the code.** If the model computes the daily limit the same way the code does, it shares the code's bugs. Keep it to what the requirement states.
+- **Random keys in a model-based test.** Keys that never repeat leave the `decided` row untested.
+
+Related techniques: [Equivalence partitioning](/guides/write-equivalence-partition-tests), [Boundary values](/guides/write-boundary-value-tests), [Decision tables](/guides/write-decision-table-tests). To turn a requirement into test cases in general, see [Tests from requirements](/guides/tests-from-requirements).
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level Syllabus v4.0.1 (2024), section 4.2.4](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | The state table and invalid transitions as empty cells; test cases as event sequences; all transitions coverage; one invalid transition per test |
+| 2 | [fast-check 4.x: Model based testing](https://v4.fast-check.dev/docs/advanced/model-based-testing/) | Commands with `check` and `run`; `fc.commands` and `fc.modelRun`; a model simpler than the system; `scheduledModelRun` for race conditions |
+
+Related pages: [State transition testing](/guides/state-transition-testing), [Property-based tests](/guides/property-based-tests).
+
+<LabLinks labs={frontmatter.labs} />

@@ -107,12 +107,12 @@ Each key has two states:
 
 The event is "a request with this key arrives". Guards on the event decide what happens:
 
-| State \ Event | valid request, same body as the kept one | valid request, different body | request that fails input checks |
-|---|---|---|---|
-| unused | decided / decide and send, 200 | decided / decide and send, 200 | unused / 400, key not kept |
-| decided | decided / the first answer again, no limit used | decided / 422, nothing sent | not stated in the requirement |
+| State \ Event | request, same body as the kept one | request, different body |
+|---|---|---|
+| unused | decided / decide and send, 200 | decided / decide and send, 200 |
+| decided | decided / the first answer again, no limit used | decided / 422, nothing sent |
 
-In the `unused` row nothing is kept yet, so any valid request is decided. "Same body" means the same customer and the same amount in cents.
+In the `unused` row nothing is kept yet, so any valid request is decided. "Same body" means the same customer and the same amount in cents. A request that fails its input checks gets 400 and does not reach a decision, so an `unused` key stays `unused`.
 
 The examples table in the requirement walks the key through these states:
 
@@ -122,7 +122,7 @@ The code holds the state in one place. `keys.find(key)` is the state check. A ke
 
 <LabSnippet lab="quality-golden-path" path="src/send-transfer.ts" lines="37-43" />
 
-The last cell of the table is the useful one. The requirement does not say what a `decided` key does with a request that fails its input checks. Filling the table found that question before anyone wrote a test. The requirement also leaves "how long a key is kept" out of scope, so there is no transition from `decided` back to `unused` to test.
+The requirement leaves "how long a key is kept" out of scope, so there is no transition from `decided` back to `unused` to test.
 
 ## What changes with AI
 
