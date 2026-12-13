@@ -36,7 +36,7 @@ This page is for testers and leads who want a quality gate in GitHub Actions tha
 
 ## Step by step
 
-The worked example is the golden path lab, `ksycz/quality-golden-path`, pinned at commit `3655218`. Its workflow is `.github/workflows/quality.yml`:
+The worked example is the golden path lab, `ksycz/quality-golden-path`, pinned at commit `81851dc`. Its workflow is `.github/workflows/quality.yml`:
 
 1. `changes` decides from the changed files whether the PR is code or docs-only.
 2. Stage 0 · PR checks: the PR title and description, names, no real payment data, size, removed tests, switched-off checks and secrets. It runs at once, beside the rest. Stage 0 · New packages checks every package the PR adds, and every job that installs packages waits for it.
@@ -306,6 +306,6 @@ All fetched and checked on 2026-12-11.
 | 15 | [GitHub Docs: Workflow commands, "Adding a job summary"](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) | `$GITHUB_STEP_SUMMARY`; step summaries grouped per job |
 | 16 | [GitHub Docs: Store and share data with workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data) | `retention-days` on `upload-artifact` |
 
-Worked example: [quality-golden-path](https://github.com/ksycz/quality-golden-path) at the pinned commit `3655218`, files `.github/workflows/quality.yml`, `.github/rulesets/main.json`, `.github/CODEOWNERS`, `scripts/changes.mjs`, `scripts/ci-summary.mjs` and `README.md`. Second example: this site's own `.github/workflows/ci.yml`. The `integration_id` 15368 was checked against GitHub's API for the GitHub Actions app.
+Worked example: [quality-golden-path](https://github.com/ksycz/quality-golden-path) at the pinned commit `81851dc`, files `.github/workflows/quality.yml`, `.github/rulesets/main.json`, `.github/CODEOWNERS`, `scripts/changes.mjs`, `scripts/ci-summary.mjs` and `README.md`. Second example: this site's own `.github/workflows/ci.yml`. The `integration_id` 15368 was checked against GitHub's API for the GitHub Actions app.
 
 <LabLinks labs={frontmatter.labs} />

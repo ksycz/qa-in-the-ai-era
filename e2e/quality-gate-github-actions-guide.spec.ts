@@ -32,7 +32,7 @@ test.describe('quality gate in GitHub Actions guide', () => {
   });
 
   test('names the pinned commit and quotes the gate job lines at that pin', async ({ page }) => {
-    const pin = '36552189088c0e4a31a3048a1c2336ee44521229';
+    const pin = '81851dc4e61a95174f230d5517b90559c89323b1';
     await expect(page.locator('article')).toContainText(`pinned at commit ${pin.slice(0, 7)}`);
     await expect(page.locator('article')).toContainText('(lines 338-351)');
     await expect(page.locator('article')).toContainText('(lines 328-329)');
