@@ -3,7 +3,7 @@ title: Regression
 description: Rerun the tests you already have on every change, so what worked keeps working.
 layer: across
 kind: functional
-gateJobs: [cheap, fast, smoke, e2e]
+gateJobs: [fast, smoke, e2e]
 what: A regression run is not a new kind of test. It reruns the tests you already have, from unit to end to end, after every change, so a fix or a feature doesn't break something that used to work. It protects you only as long as nobody deletes, skips or "heals" the tests in it.
 question: Does everything that worked before still work after this change?
 whenYes:

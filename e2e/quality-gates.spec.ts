@@ -93,6 +93,13 @@ test('the gate reads as a pipeline: stages in running order, each saying when it
   expect(await color(fitsLink)).toBe(await color(runsLink));
 });
 
+test('no test type is listed under Stage 0, where no tests run', async ({ page }) => {
+  await page.goto('/quality-gates');
+  for (const title of ['Stage 0 · PR checks', 'Stage 0 · New packages']) {
+    await expect(card(page, title).getByRole('list', { name: 'Runs in this stage' })).toHaveCount(0);
+  }
+});
+
 test.describe('the pipeline on a wide screen', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
   test('runs left to right, with the two Stage 0 jobs in one column', async ({ page }) => {
