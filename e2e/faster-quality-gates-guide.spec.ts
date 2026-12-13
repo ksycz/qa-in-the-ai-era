@@ -18,7 +18,7 @@ test.describe('faster quality gates guide', () => {
   });
 
   test('quotes the lab concurrency comment at the current pin', async ({ page }) => {
-    await expect(page.locator('article')).toContainText("on a PR, a new push cancels the PR's older run");
+    await expect(page.locator('article')).toContainText(/on a PR, a new push cancels the PR['’]s older run/);
   });
 
   test('links to its how-to and the tests-kept guide', async ({ page }) => {
