@@ -107,7 +107,7 @@ Most providers don't run your consumer contracts. So check your side against the
 
 Real card numbers and IBANs (International Bank Account Numbers) don't belong in tests, fixtures, logs or screenshots. Providers publish test values for this. Stripe's docs say: "Don't use real card details." [6] They give test numbers such as `4242 4242 4242 4242` [6].
 
-A **payment data scan** in CI catches real-looking numbers before they are merged. By then they are already in the branch's git history, so to stop them before a commit, run the same scan as a pre-commit hook too. It checks the Luhn checksum for card numbers and the mod 97 check for IBANs, so most ordinary long numbers aren't flagged (about one in ten random digit strings still passes Luhn). See [no real payment data](/guides/no-real-payment-data) and [set up a payment data scan](/guides/set-up-a-payment-data-scan).
+A **payment data scan** in CI catches real-looking numbers before they are merged. By then they are already in the branch's git history. The scan checks the Luhn checksum for card numbers and the mod 97 check for IBANs, so most ordinary long numbers aren't flagged (about one in ten random digit strings still passes Luhn). See [no real payment data](/guides/no-real-payment-data) and [set up a payment data scan](/guides/set-up-a-payment-data-scan).
 
 ## What changes with AI
 
