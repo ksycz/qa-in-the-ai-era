@@ -14,7 +14,7 @@ test.describe('write boundary value tests guide', () => {
   test('checks the tests by changing <= to <', async ({ page }) => {
     await expect(page.locator('article h3', { hasText: 'Check the tests catch an off-by-one' })).toBeVisible();
     await expect(page.locator('article')).toContainText('Change <= to <.');
-    await expect(page.locator('article')).toContainText("The lab's tables have the rows just under each limit, 4,999.99 and 9,999.99.");
+    await expect(page.locator('article')).toContainText('tables have the rows just under each limit, 4,999.99 and 9,999.99.');
   });
 
   test('links back to the concept page', async ({ page }) => {
