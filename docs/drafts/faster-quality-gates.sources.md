@@ -7,6 +7,7 @@ Every source was fetched on **2026-12-12**. Each claim below was checked against
 | URL | Claim in the draft | What the source says |
 |---|---|---|
 | https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency | `cancel-in-progress: true` cancels the older run in the same group | "To also cancel any currently running job or workflow in the same concurrency group, specify `cancel-in-progress: true`." |
+| https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations | A matrix runs one job definition many times, once per combination of values | "A matrix strategy lets you use variables in a single job definition to automatically create multiple job runs that are based on the combinations of the variables." (fetched 2026-12-13 from the docs article API, checked word for word) |
 | same | At most one running and one pending run per group | "there can be at most one running job or workflow in a concurrency group at any time"; "At most one job or workflow run can be `pending` in the concurrency group." |
 | same | `github.run_id` as a per-run key | Section "Example: Using a fallback value": `group: ${{ github.head_ref \|\| github.run_id }}` |
 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax (curl + text search) | Jobs run in parallel by default | "A workflow run is made up of one or more jobs, which run in parallel by default." |
