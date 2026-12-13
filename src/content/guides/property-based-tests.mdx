@@ -17,6 +17,12 @@ labs:
   - lab: quality-golden-path
     label: tests/send-transfer.test.ts · REQ-TL-9, one key uses the limit once
     path: tests/send-transfer.test.ts
+  - lab: quality-golden-path
+    label: tests/fast-check.setup.ts · fixed seed and 100 runs on the PR gate
+    path: tests/fast-check.setup.ts
+  - lab: quality-golden-path
+    label: .github/workflows/nightly-properties.yml · random seeds each night
+    path: .github/workflows/nightly-properties.yml
 status: draft
 ---
 import LabSnippet from '../../components/code/LabSnippet.astro';
@@ -61,7 +67,13 @@ This answers the usual worry that random tests are flaky. A property test is onl
 
 Both policies agree on one thing: every failing input that a run finds is kept as a permanent example in the test, with `@example` in Hypothesis or the `examples` option in fast-check. Then the bug stays covered whatever the seed.
 
-The golden path's next change moves to the second policy: a fixed seed in the pull request gate and a nightly run with random seeds. There are two reasons. An unrelated pull request shouldn't go red because of a random input. And an agent that sees a red test it didn't cause tends to "fix" the test rather than report the bug.
+The golden path lab uses the second policy. There are two reasons. An unrelated pull request shouldn't go red because of a random input. And an agent that sees a red test it didn't cause tends to "fix" the test rather than report the bug. One setup file fixes the seed and the run count for every property on the pull request gate:
+
+<LabSnippet lab="quality-golden-path" path="tests/fast-check.setup.ts" lines="9-26" />
+
+A nightly workflow runs the same properties with a random seed and 20,000 runs each. It is not a pull request check. Its README states the rule for what it finds:
+
+<LabSnippet lab="quality-golden-path" path="README.md" lines="127-127" lang="md" />
 
 ### Kinds of property
 
@@ -82,7 +94,7 @@ The hardest part is finding a property. Scott Wlaschin's article "Choosing prope
 
 In the golden path lab, random amounts almost never add up to exactly the daily limit. So one property builds the boundary on purpose from the requirement REQ-TL-1: send exactly what is left, then one cent more.
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="30-41" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="40-51" />
 
 ### Where it fits with other tests
 
@@ -96,6 +108,10 @@ In the golden path lab, random amounts almost never add up to exactly the daily 
 - **Properties come from the requirement.** "Reaching the limit exactly is allowed, one cent more is not" is a sentence from the requirement, true for any amount. A property written from that sentence checks the code against the rule, not against itself.
 - **Agents may weaken a generator to make a test pass.** The forms to look for in review: a `.filter()` or precondition that removes exactly the failing inputs, a range narrowed so the bug is out of reach, `numRuns` set very low, or shrinking turned off. All of these turn a red test green without fixing anything. Treat a changed generator like a removed test: a person approves it.
 - **An agent-written property can be a tautology.** If the property computes its expected result with the same expression as the code, for example `sent + amount <= limit` in both, it re-implements the code. If the agent misread the requirement, the test and the code share the same misreading, and the test passes. A real property uses a different route to the answer: an invariant, a round trip, a simpler model, or a value written in the requirement.
+
+The golden path lab had this problem and fixed it. Its first property for REQ-TL-1 computed `sent + amount <= limit`, the code's own check. The rewrite builds each case on one side of the limit, so the answer is known before the code is asked. It also writes the €10,000.00 maximum from the requirement instead of importing it from the code:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="23-38" />
 
 Ask an agent for properties by giving it the requirement, not the code, and ask it to name the rule each property comes from.
 

@@ -17,6 +17,12 @@ labs:
   - lab: quality-golden-path
     label: tests/send-transfer.test.ts · REQ-TL-9, one key uses the limit once
     path: tests/send-transfer.test.ts
+  - lab: quality-golden-path
+    label: tests/fast-check.setup.ts · fixed seed and 100 runs on the PR gate
+    path: tests/fast-check.setup.ts
+  - lab: quality-golden-path
+    label: .github/workflows/nightly-properties.yml · random seeds each night
+    path: .github/workflows/nightly-properties.yml
 status: draft
 ---
 import LabSnippet from '../../components/code/LabSnippet.astro';
@@ -142,7 +148,17 @@ Then choose one of the two accepted seed policies and write it down:
 
 With either policy, keep every failing input a run finds as a permanent example (step 3).
 
-The golden path's next change moves to the second policy: a fixed seed in the pull request gate and a nightly run with random seeds. An unrelated pull request shouldn't go red because of a random input, and an agent that sees a random red test tends to "fix" the test instead of reporting the bug.
+The golden path lab uses the second policy. An unrelated pull request shouldn't go red because of a random input, and an agent that sees a random red test tends to "fix" the test instead of reporting the bug. Its setup file keeps a fixed seed and fast-check's default of 100 runs as the fallback, and reads `FC_SEED` and `FC_NUM_RUNS` when a job sets them:
+
+<LabSnippet lab="quality-golden-path" path="tests/fast-check.setup.ts" lines="9-26" />
+
+Its nightly workflow picks a random seed itself, so the seed is in the log even when nothing fails, and runs 20,000 inputs per property. A failure there writes the seed, path and counterexample to the job summary:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/nightly-properties.yml" lines="43-60" />
+
+The lab's README then makes the counterexample a permanent example, as in step 3:
+
+<LabSnippet lab="quality-golden-path" path="README.md" lines="127-127" lang="md" />
 
 Changing `numRuns`, the seed policy or a generator changes how much the tests check. Treat it like changing a test: a person reviews it.
 
