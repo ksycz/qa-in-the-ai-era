@@ -1,0 +1,158 @@
+---
+title: "GitHub Actions basics"
+description: What a workflow is, what triggers it, where it runs, what runs in parallel, how it gets access, and what it costs. The words you need before your first quality gate.
+section: foundations
+order: 0.1
+format: concept
+pair: read-and-write-a-github-actions-workflow
+gateJobs: []
+tldr: A workflow is a YAML file in .github/workflows. An event starts it. It has jobs, and each job has steps that either use an action or run a shell command. Jobs run in parallel unless needs puts them in order. Each job gets a token, and the permissions key decides what it may do. Public repos run on standard runners for free.
+author: Katarzyna Vaňous
+reviewed: 2026-12-13
+tags: [github actions, ci, workflows, runners, permissions, foundations]
+labs:
+  - lab: quality-golden-path
+    label: .github/workflows/quality.yml · the golden path's quality gate
+    path: .github/workflows/quality.yml
+status: draft
+---
+
+## Why it matters
+
+Most quality gates for GitHub repositories run in GitHub Actions. To read a gate, fix a red check or review a workflow that an agent wrote, you need a small set of words: workflow, event, job, step, runner, token. This page explains them. The [how-to](/guides/read-and-write-a-github-actions-workflow) walks through a real workflow file line by line. After that, [Your first quality gate](/guides/first-quality-gate) builds a gate step by step.
+
+## How it works
+
+### Workflows and events
+
+A **workflow** is an automated process, written in YAML (a plain-text format of keys and values). "Workflows are defined in the `.github/workflows` directory in a repository" [1]. A repository can have many workflows.
+
+An **event** starts a workflow. You list the events under the `on:` key. The four you meet first:
+
+| Event | When it runs | Typical use |
+|---|---|---|
+| `pull_request` | Activity on a pull request, such as opening it or pushing to it [2] | The quality gate for every change |
+| `push` | A push to a branch or tag, often only `main` [2] | Checks after a merge |
+| `schedule` | At set times, in cron syntax (a short code for times, such as `0 3 * * *` for 03:00). It runs on the latest commit on the default branch, at most every 5 minutes [2] | Nightly runs, flaky-test hunts |
+| `workflow_dispatch` | When someone starts it by hand, from the Actions tab or the CLI [2] | Re-runs, one-off jobs |
+
+### Jobs and steps
+
+A workflow has one or more **jobs**. A job has **steps** that run in order on the same machine. "Each step is either a shell script that will be executed, or an action that will be run" [1]:
+
+- `uses:` runs an **action**: a packaged, reusable step, such as `actions/checkout` to get your code;
+- `run:` runs a **shell command**, such as `npm test`.
+
+A step that exits with a non-zero code fails the step, and with it the job.
+
+### Runners
+
+A **runner** is the machine that runs a job. You choose it with `runs-on:`.
+
+| Runner | What it is | Notes |
+|---|---|---|
+| Standard GitHub-hosted | A fresh virtual machine per job: Ubuntu Linux, Windows or macOS [1][4] | `ubuntu-latest` is the usual choice. Arm (arm64) Linux is available too, for example `ubuntu-24.04-arm` [4] |
+| Larger runners | GitHub-hosted machines with "more RAM, CPU, and disk space", static IPs and GPUs [5] | For GitHub Team and Enterprise Cloud. Billed even for public repos [14] |
+| Self-hosted | "A system that you deploy and manage" [6] | You keep it patched and clean |
+
+GitHub warns that self-hosted runners should almost never be used for public repositories, "because any user can open pull requests against the repository" and compromise the machine [7]. A GitHub-hosted runner is thrown away after each job. Your own machine is not.
+
+### What runs in parallel
+
+- **Jobs run in parallel by default.** "By default, jobs have no dependencies and run in parallel" [1]. Each job gets its own runner.
+- **`needs` puts jobs in order.** A job with `needs: [build]` waits for `build` to succeed. If a needed job fails or is skipped, the jobs that need it are skipped too, unless an `if:` says otherwise [3].
+- **A matrix runs one job many times.** `strategy.matrix` lists values, and "a job will run for each possible combination of the variables" [3]. For example, three Node.js versions on two operating systems make six jobs. `max-parallel` caps how many run at once. Without it, GitHub runs as many as runners allow [3].
+- **`concurrency` limits whole runs.** Runs in the same concurrency group wait for each other. Only one run can be pending in a group, and a newer pending run cancels the older one [10]. `cancel-in-progress: true` also cancels the run already going [3]. On pull requests, that stops old pushes using minutes.
+
+Steps inside one job never run in parallel.
+
+### Contexts, expressions and `if:`
+
+A **context** is an object of facts about the run, such as `github` (the event, the branch, the commit), `needs` (results of earlier jobs) or `secrets` [9]. An **expression** reads them inside `${{ }}`, for example `${{ github.event_name }}`.
+
+`if:` uses an expression to decide whether a job or step runs. You "prevent a job from running unless a condition is met" [3]. For example, `if: github.event_name == 'pull_request'`, or `if: failure()` to upload a report only when something failed.
+
+### The token, `permissions` and secrets
+
+"At the start of each workflow job, GitHub automatically creates a unique `GITHUB_TOKEN`" [8]. Steps use it to talk to the GitHub API: to read code, comment on a pull request, or write a status. It works only on the repository that holds the workflow, and it expires when the job ends [8].
+
+The `permissions:` key sets what the token may do, per area: `read`, `write` or `none`. Once you list one, "all of those that are not specified are set to `none`" [3]. So `permissions: contents: read` gives a read-only token.
+
+**Secrets** are encrypted values you store in the repository or organization settings, such as an API key. You read them with `${{ secrets.NAME }}`. GitHub redacts them from logs, but "automatic redaction is not guaranteed" [7]. Pass a secret only to the step that needs it.
+
+### Artifacts and caching
+
+Both keep files between jobs or runs, for different reasons [12]:
+
+- An **artifact** is a file a job saves, such as a test report. "Artifacts allow you to persist data after a job has completed, and share that data with another job in the same workflow" [11]. You download it from the run page.
+- A **cache** is for files that "don't change often between workflow runs", such as downloaded dependencies [12]. It makes runs faster. Never rely on it for results.
+
+### Reusable workflows and composite actions
+
+Both stop you copying the same YAML into many files [13]:
+
+| | Reusable workflow | Composite action |
+|---|---|---|
+| What it is | A workflow file another workflow calls | A bundle of steps in an `action.yml` |
+| Where you call it | At job level, with `uses:` on the job | As one step inside a job |
+| Jobs | Can contain several jobs | Does not contain jobs |
+| Secrets | Can use secrets | Cannot use secrets |
+
+All rows are from GitHub's comparison table [13]. Use a reusable workflow to share a whole pipeline across repos. Use a composite action to share a few setup steps.
+
+### What it costs
+
+Prices change, so check the billing docs before you plan:
+
+- **Public repositories:** standard GitHub-hosted runners are free [14]. Larger runners are billed [14].
+- **Private repositories:** each plan includes a monthly amount of compute, as money, "not a fixed number of minutes" [14]: $12 for GitHub Free, $18 for Pro and Team, $300 for Enterprise Cloud [14].
+- **Each runner has a per-minute rate** [15]. A 2-core Linux runner is $0.006 a minute, Windows $0.010, macOS $0.062. Each job is rounded up to a whole minute [15]. So a macOS minute costs about ten times a Linux minute.
+
+A failed run costs too. A run that fails after 5 minutes and passes on a 10-minute re-run is billed for 15 minutes [14].
+
+## What changes with AI
+
+Coding agents now write and edit workflow files. A workflow runs with a token and sometimes secrets, so treat a workflow change like a change to production access.
+
+- **Least-privilege `permissions`.** Set `permissions: contents: read` at the top of every workflow. Give `write` only to the one job that needs it. GitHub's advice is to give the token "the minimum required permissions" [7]. Agents often copy examples with broad `write` access.
+- **Pin actions to a full commit SHA.** A tag like `@v4` can be moved to new code. GitHub's advice is to pin to a full-length commit SHA, so a bad actor would need a SHA-1 collision to swap the code [7]. Keep the version in a comment, as in `actions/checkout@<sha> # v7.0.1`, so people and update bots can read it. GitHub also says to verify the SHA is from the action's repository, "not a repository fork" [7]. Check this on every SHA an agent writes.
+- **Be wary of `pull_request_target`.** It runs in the context of the default branch of the base repository, not the pull request's merge commit [2]. That stops the pull request's code from running with the workflow's secrets. If the workflow checks out and runs the pull request's code anyway, an outsider's code runs with that access. GitHub warns this can lead to "cache poisoning and granting unintended access to write privileges or secrets" [2]. Use `pull_request` for tests. Review every agent change that adds `pull_request_target`.
+- **More runs, more minutes.** Agents push often. `concurrency` with `cancel-in-progress` keeps one run per pull request.
+
+## Pitfalls
+
+- **Assuming jobs share files.** Each job starts on a fresh runner. Pass files with artifacts, or keep the steps in one job.
+- **Forgetting `needs` is all or nothing.** A skipped or failed job skips everything that needs it. A summary job needs `if: always()` to run anyway. [How quality gates work in GitHub Actions](/guides/how-quality-gates-work-in-github-actions) explains why.
+- **Tags instead of SHAs.** `@main` or `@v4` runs whatever the tag points to today.
+- **A self-hosted runner on a public repo.** Anyone's pull request can run code on it.
+- **A macOS matrix by default.** On private repos it costs about ten times Linux. Add macOS only where the tests need it.
+
+## Remember
+
+- A workflow is a YAML file in `.github/workflows`, started by an event.
+- Jobs run in parallel; steps in a job run in order. `needs` sets the order between jobs.
+- `uses` runs an action; `run` runs a shell command.
+- Start every workflow with `permissions: contents: read`, and pin actions to a SHA.
+- Public repos run standard runners for free. Private repos spend an included amount, at a rate per runner type.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [GitHub Docs: Understanding GitHub Actions](https://docs.github.com/en/actions/get-started/understand-github-actions) | Workflows in `.github/workflows`; jobs in parallel by default; steps are a script or an action; Linux, Windows and macOS runners |
+| 2 | [GitHub Docs: Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) | `pull_request`, `push`, `schedule`, `workflow_dispatch`; `pull_request_target` context and warning |
+| 3 | [GitHub Docs: Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) | `needs`, matrix, `max-parallel`, `cancel-in-progress`, `if`, `permissions` |
+| 4 | [GitHub Docs: GitHub-hosted runners reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) | Runner labels, including `ubuntu-latest` and `ubuntu-24.04-arm` |
+| 5 | [GitHub Docs: Larger runners](https://docs.github.com/en/actions/concepts/runners/larger-runners) | What larger runners add |
+| 6 | [GitHub Docs: Self-hosted runners](https://docs.github.com/en/actions/concepts/runners/self-hosted-runners) | What a self-hosted runner is |
+| 7 | [GitHub Docs: Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) | Self-hosted runners and public repos; minimum token permissions; pin to a full-length SHA; secrets |
+| 8 | [GitHub Docs: GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token) | One token per job, limited to the repository, expires with the job |
+| 9 | [GitHub Docs: Contexts reference](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts) | The `github`, `needs` and `secrets` contexts |
+| 10 | [GitHub Docs: Concurrency](https://docs.github.com/en/actions/concepts/workflows-and-actions/concurrency) | One pending run per group |
+| 11 | [GitHub Docs: Workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts) | What artifacts are for |
+| 12 | [GitHub Docs: Dependency caching](https://docs.github.com/en/actions/concepts/workflows-and-actions/dependency-caching) | Cache versus artifacts |
+| 13 | [GitHub Docs: Reusing workflow configurations](https://docs.github.com/en/actions/concepts/workflows-and-actions/reusing-workflow-configurations) | Reusable workflows versus composite actions |
+| 14 | [GitHub Docs: GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) | Free for public repos on standard runners; included compute per plan; failed runs count |
+| 15 | [GitHub Docs: Actions runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing) | Per-minute rates; rounding up to the minute |
