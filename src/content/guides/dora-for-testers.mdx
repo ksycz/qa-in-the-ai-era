@@ -1,0 +1,141 @@
+---
+title: DORA, the EU's Digital Operational Resilience Act, for testers
+description: What the EU's DORA regulation asks of testing in financial firms, who it applies to, the tests it names, yearly testing, threat-led penetration testing and incident reporting.
+section: foundations
+order: 11
+gateJobs: []
+format: concept
+pair: prepare-for-dora-resilience-testing
+tldr: DORA is an EU regulation that has applied to banks, payment firms, insurers and many other financial firms since 17 January 2025. It asks for a risk-based testing programme, tests at least yearly on systems behind critical functions, controlled and tested changes, and, for the largest firms, threat-led penetration testing. Much of a tester's daily work already fits. Your compliance function decides what applies to your team.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [DORA, regulation, fintech, resilience testing, penetration testing, change management]
+labs:
+  - lab: quality-golden-path
+    label: .github/workflows/quality.yml · the gate's stages
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: risks.yml · risks tied to requirements
+    path: risks.yml
+  - lab: quality-golden-path
+    label: .github/CODEOWNERS · who approves test and gate changes
+    path: .github/CODEOWNERS
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+This page explains a law. It is not legal advice. Which parts of DORA apply to your team, and how, is for your compliance function to confirm.
+
+## Why it matters
+
+DORA is the EU's **Digital Operational Resilience Act**, Regulation (EU) 2022/2554 [1]. "Operational resilience" here means a firm can keep its digital services running, or bring them back, when something goes wrong: an outage, a bad release or an attack. DORA is not the same as the **DORA metrics** (deployment frequency, lead time and so on) from DevOps Research and Assessment. Same letters, different thing.
+
+It matters to testers for three reasons:
+
+- **It names testing in the law.** Article 25 lists the kinds of tests a firm's programme should include, and end-to-end and performance testing are on the list [1].
+- **It is already in force.** The regulation applies from 17 January 2025 (Article 64) [1].
+- **It changes how a tester's work is read.** A test run, a gate result or a risk list can become evidence that a supervisor asks for. Work that nobody can find later counts for little.
+
+### Who it applies to
+
+Article 2 lists the firms in scope [1]. Among them: credit institutions (banks), payment institutions, electronic money institutions, investment firms, crypto-asset service providers, insurers and reinsurers, trading venues and central counterparties. The regulation calls these **financial entities**.
+
+The list also includes **ICT third-party service providers**: firms that provide digital services to financial entities. ICT means information and communication technology. So a tester at a software or cloud supplier to a bank can be affected too, usually through the contract with that bank.
+
+Many duties are lighter for **microenterprises**, very small firms. The testing programme articles, for example, apply to financial entities "other than microenterprises" [1].
+
+## How it works
+
+### A testing programme, not a single test
+
+Article 24 says financial entities shall "establish, maintain and review" a **digital operational resilience testing programme** [1]. It is part of the firm's wider ICT risk-management framework. Four points in that article shape a tester's work:
+
+| Article 24 | What it asks | What it means for testers |
+|---|---|---|
+| (3) | A "risk-based approach" [1] | Test effort follows risk: the services that matter most, and the systems behind them, get the most testing. |
+| (4) | Tests by "independent parties, whether internal or external" [1] | An internal tester is allowed, but conflicts of interest must be avoided. A person shouldn't be the only one to test their own work. |
+| (5) | "prioritise, classify and remedy all issues" found by tests [1] | A finding needs a priority, an owner and a fix, and someone checks that the fix works. |
+| (6) | Tests "at least yearly" on all systems supporting critical or important functions [1] | Some testing must happen on a known schedule, not only when code changes. |
+
+A **critical or important function** is, roughly, a business function whose failure would seriously harm the firm, its customers or its compliance. Which of your systems support one is decided by the firm, not by the test team.
+
+### The tests DORA names
+
+Article 25(1) lists tests the programme should provide for, "such as" [1]:
+
+- vulnerability assessments and scans;
+- open source analyses;
+- network security assessments;
+- gap analyses;
+- physical security reviews;
+- questionnaires and scanning software solutions;
+- source code reviews where feasible;
+- scenario-based tests;
+- compatibility testing;
+- performance testing;
+- end-to-end testing;
+- penetration testing.
+
+"Such as" matters. The list is examples, chosen by risk. It is not a checklist where every item is needed for every system.
+
+### Threat-led penetration testing (TLPT)
+
+**TLPT** is a red team test: testers act like real attackers against the firm's **live production systems** [1]. The regulation defines it as a test that "mimics the tactics, techniques and procedures of real-life threat actors" (Article 3(17)) [1].
+
+Only some firms do it. The competent authorities (the national supervisors) pick them, based on their impact on the financial sector, financial stability and ICT risk profile (Article 26(8)) [1]. Those firms do TLPT "at least every 3 years" (Article 26(1)) [1]. Each test covers several or all critical or important functions, on live production systems (Article 26(2)) [1].
+
+A team that writes feature tests will rarely run TLPT itself. It may host one, fix what it finds, and retest.
+
+### Change management
+
+Article 9(4)(e) asks for controlled ICT change management. Its goal is that "all changes to ICT systems are recorded, tested, assessed, approved, implemented and verified in a controlled manner" [1]. Note "tested" and "approved" in the same sentence. This is the part of DORA closest to a pull request gate.
+
+### Business continuity and recovery tests
+
+Article 11(6) asks firms to test their business continuity plans and their ICT response and recovery plans "at least yearly", and after substantive changes to systems behind critical or important functions [1]. This is disaster recovery testing: can the service be restored from backup, can it fail over, does the team know what to do?
+
+### Incident reporting
+
+Article 19 says financial entities "shall report major ICT-related incidents" to their competent authority [1]. A **major** incident is one with "a high adverse impact" on systems supporting critical or important functions (Article 3(10)) [1]. The deadlines and report contents are set in the supervisors' technical standards. Your incident process owns this, but testers feed it: a bug that escaped to production can become a reportable incident, and the tests that should have caught it become part of the review.
+
+## What changes with AI
+
+DORA doesn't mention AI coding agents. Its duties apply to a change whoever wrote it. That has some practical results:
+
+- **Agent-written changes still need the Article 9(4)(e) path.** Recorded, tested, assessed, approved. An agent can do the first two. A person in the firm still does the approving, and the record should show who it was.
+- **Independence gets harder to show.** If the same agent writes the code and its tests, the tests are not independent of the code. Tests that come from the requirement, reviewed by a person, help here. See [Tests from requirements](/guides/tests-from-requirements).
+- **More changes, faster.** Agents raise the number of changes. Each change still needs its record and its tests, so the gate has to be automatic and its results kept.
+- **Agents can weaken tests.** An agent that removes or skips a failing test also removes evidence. See [No tests removed or skipped](/guides/no-tests-removed).
+
+## Pitfalls
+
+- **Treating Article 25's list as a checklist.** "Such as" means examples. Pick by risk and write down why.
+- **Confusing DORA with the DORA metrics.** Different things. A deployment-frequency dashboard is not DORA compliance.
+- **Assuming the test team decides scope.** Which firms, systems and functions are in scope is a compliance and risk decision. Ask, don't guess.
+- **Keeping no evidence.** A green check that is deleted after 90 days proves little a year later. Agree with compliance on what to keep and for how long.
+- **Thinking CI tests cover everything.** A pipeline doesn't test disaster recovery, a red team attack or a full business scenario. Those need their own plans.
+- **Testing your own work alone.** Article 24(4) asks for independence. Review and separate roles matter.
+
+## Remember
+
+- DORA is an EU regulation. It has applied to most financial firms, and reaches their ICT suppliers, since 17 January 2025.
+- It asks for a risk-based testing programme, with tests at least yearly on systems behind critical or important functions.
+- Article 25 names end-to-end, performance and scenario-based tests, among others, as examples.
+- TLPT is a red team test on live production, at least every 3 years, only for firms the supervisor picks.
+- Every change should be recorded, tested, assessed, approved, implemented and verified.
+- This page is not legal advice. Your compliance function confirms what applies.
+
+The how-to [Prepare for DORA resilience testing](/guides/prepare-for-dora-resilience-testing) maps a team's existing tests to DORA's list and shows where the gaps are.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Regulation (EU) 2022/2554 on digital operational resilience for the financial sector (DORA), EUR-Lex](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) | Scope (Art. 2), TLPT definition (Art. 3(17)), major incident (Art. 3(10)), change management (Art. 9(4)(e)), continuity and recovery tests (Art. 11(6)), incident reporting (Art. 19), testing programme (Art. 24), the list of tests (Art. 25), TLPT (Art. 26), application date (Art. 64) |
+
+Related pages: [Tests from requirements](/guides/tests-from-requirements), [No tests removed or skipped](/guides/no-tests-removed), [End-to-end tests](/guides/end-to-end-tests).
+
+<LabLinks labs={frontmatter.labs} />
