@@ -28,7 +28,7 @@ test.describe('write a QA skill guide', () => {
   });
 
   test("shows the lab's evaluation results with and without the skill", async ({ page }) => {
-    const row = page.locator('article tr', { hasText: "A customer's report in plain words" });
+    const row = page.locator('article tr', { hasText: /A customer.s report in plain words/ });
     await expect(row).toContainText('5 of 6');
     await expect(row).toContainText('2 of 5');
   });
