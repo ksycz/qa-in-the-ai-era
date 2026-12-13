@@ -28,12 +28,12 @@ test.describe('prepare test evidence for an audit guide', () => {
 
   test('quotes the lab lines at the pinned commit', async ({ page }) => {
     const ranges = [
-      /\.github\/workflows\/quality\.yml#L222-L226$/, // evidence job
-      /\.github\/workflows\/quality\.yml#L245-L255$/, // mutation evidence artifact, 90 days
-      /\.github\/workflows\/quality\.yml#L327-L332$/, // gate job
+      /\.github\/workflows\/quality\.yml#L231-L235$/, // evidence job
+      /\.github\/workflows\/quality\.yml#L256-L266$/, // mutation evidence artifact, 90 days
+      /\.github\/workflows\/quality\.yml#L338-L343$/, // gate job
       /\.github\/rulesets\/main\.json#L14-L16$/, // team ruleset: approval and code owner review
       /\.github\/pull_request_template\.md#L30-L31$/, // Test removed and Suppression added lines
-      /scripts\/test-guard\.mjs#L321-L326$/, // the named login must have approved
+      /scripts\/test-guard\.mjs#L322-L328$/, // the named login must have approved
     ];
     const hrefs = await page.locator('article a', { hasText: 'View in repo' }).evaluateAll(
       (links) => links.map((a) => a.getAttribute('href') ?? ''),

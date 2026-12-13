@@ -52,15 +52,15 @@ Put each stage in its own job. Use `needs` for real order ("mutation testing onl
 
 Evidence needs `changes`, `packages` and `fast`, and only runs for code changes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="220-227" mark="7-8" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="229-236" mark="7-8" />
 
 Stage 2 · Smoke needs the same three jobs, so it runs beside Evidence, not after it:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="257-263" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="268-274" mark="6-7" />
 
 Stage 3 · End to end also needs `smoke`. If the service doesn't start or answer, the slow browser stage is skipped instead of run:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="285-292" mark="7-8" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="296-303" mark="7-8" />
 
 In the lab, Evidence and Smoke have `needs: [changes, packages, fast]` (lines 226 and 262). End to end has `needs: [changes, packages, fast, smoke]` (line 291). The README says a full run takes about a minute.
 
@@ -68,17 +68,17 @@ Stage 0, the PR checks job, has no `needs` (lines 62-70), so it runs in parallel
 
 The new-packages job is the one exception to "leave it out". Every job that runs `npm ci` lists it in `needs`, so a package it rejects is never installed and its code never runs. The order here protects the runner, not just the result (lines 159-166):
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="159-166" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="164-171" />
 
 ### 2. Add one summary job and make it the only required check
 
 The summary job needs every other job, runs even when one of them failed, and turns their results into one answer. `needs` lists all seven jobs. `if: always()` makes it run when a stage failed, so it can report the failure instead of being skipped:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="327-334" mark="6-7" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="338-345" mark="6-7" />
 
 Failed or cancelled fails the gate. Skipped passes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="377-384" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="390-397" />
 
 Three details worth copying:
 
@@ -126,7 +126,7 @@ The safer pattern: the workflow always runs. A first job looks at the changed fi
 
 The `changes` job fetches full history and runs `scripts/changes.mjs` against the base branch:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="44-59" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="44-61" />
 
 Docs-only means every changed file is documentation. Files that are policy (`requirements/`, `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.github/`) always count as code. No changed files at all also runs every gate, to be safe:
 
@@ -138,7 +138,7 @@ Which files count as documentation is in `scripts/lib.mjs`, shared with the othe
 
 Stage 1 runs only when `changes` says `code == 'true'`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="187-194" mark="7-8" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="194-201" mark="7-8" />
 
 Two choices here are worth copying:
 
@@ -159,7 +159,7 @@ Stage 0 has no such `if`, so it runs on every PR, docs included (comment on line
 
 **Cache dependencies.** `actions/setup-node` with `cache: npm` creates and restores the npm cache for you [10]:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="199-203" mark="2" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="208-212" mark="2" />
 
 One detail from GitHub's caching reference: a cache created by a `pull_request` run is scoped to that PR's merge ref, and other PRs can't restore it. PR runs can restore caches from the base branch [10]. Running the gate on `push` to `main` too, as the lab does, keeps a fresh cache on `main` for every PR to start from. Caches not used for 7 days are removed [10].
 
@@ -190,13 +190,13 @@ jobs:
 
 **Lock or pin actions.** GitHub's secure-use reference now calls a workflow dependency lockfile the strongest protection: it records the exact commit of every action, including the actions those actions use [6][12]. For repositories that can't adopt a lockfile, pin each action to a full-length commit SHA [6]. A tag can be moved if the action's repository is compromised; a SHA can't [6][12]. The lab pins every action in its workflows to a full SHA, with the version as a comment. **No lockfile in the lab** at the pinned commit.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="197-200" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="206-209" />
 
 **Use `pull_request`, not `pull_request_target`, for a gate that runs the PR's code.** `pull_request_target` runs in the context of the base repository's default branch, can have write access and secrets, and GitHub says to avoid it "if you need to build or run code from the pull request" [5][6]. On `pull_request` from a fork, secrets other than `GITHUB_TOKEN` are not passed, and the token is read-only [5]. The lab uses `pull_request` (lines 16-21).
 
 **Never interpolate PR text into `run:`.** `${{ }}` expressions are filled in *before* the shell script runs, so a PR title like `a"; ls $GITHUB_WORKSPACE"` becomes a command [13]. Put the value in an environment variable and use the variable in the script [6][13]. In the lab, title and body reach the scripts through `env`, with a comment on each line saying so:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="86-98" mark="5,13" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="90-102" mark="5,13" />
 
 Two more habits the lab follows, without a source of their own: `actions/checkout` with `persist-credentials: false`, so no git credentials stay on disk for later steps (line 53), and `npm ci --ignore-scripts`, so packages' install scripts don't run (line 203). For new packages and secrets in the diff, see the guides on [new packages](/guides/new-packages) and on [secrets and customer data](/guides/secrets-and-customer-data).
 
@@ -218,7 +218,7 @@ In the lab, `@ksycz` stands in for a team such as a QA guild. As noted in step 3
 
 **Job summaries.** Anything a step appends to `$GITHUB_STEP_SUMMARY` shows up as Markdown on the run's summary page. Summaries from all steps of a job are grouped into one job summary [15]. The lab's summary job writes one table with every stage, a badge and the reason for each skip:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="353-376" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="366-389" />
 
 Each stage also writes its own section, with an `if: always()` step so it reports even when the stage failed. `scripts/ci-summary.mjs` lists every surviving mutant, or each smoke and E2E test with a pass or fail mark. For mutation testing it also writes the score and surviving mutants to a file, which the Evidence job keeps as an artifact:
 
@@ -228,11 +228,11 @@ Each stage also writes its own section, with an `if: always()` step so it report
 
 **Artifacts: debugging reports and evidence.** Keep two kinds apart. A report for debugging is only needed when a step failed, so upload it on failure and keep it for a short time with `retention-days` [16]. On failure, the lab keeps the Playwright HTML report and traces for 14 days:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="311-321" mark="4,11" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="322-332" mark="4,11" />
 
 Evidence is different: keep it pass or fail. The lab's Evidence job uploads the mutation score and surviving mutants with `if: always()` for 90 days. Its comment says a failing score is the evidence that matters most, and that anything needed for longer must be exported elsewhere:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="245-255" mark="5,11" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="256-266" mark="5,11" />
 
 The PR gate mutates only the changed code. A separate nightly workflow, `nightly-full.yml`, runs mutation testing on all the code. It is not a pull request check, so `gate` never waits for it.
 

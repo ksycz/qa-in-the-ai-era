@@ -69,7 +69,7 @@ Independent jobs already run side by side. A matrix runs one job many times with
 
 **The trap: required checks and path filters.** If a workflow is skipped by a path filter, GitHub says its checks "will remain in a 'Pending' state", and a pull request that requires them is blocked. The fix is one required job that always runs and reads the results of the others. In the golden path that is the `gate` job: it runs with `if: always()`, counts a skipped job as passed and a failed or cancelled one as failed.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="327-333" lang="yaml" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="338-344" lang="yaml" />
 
 ### Set time limits
 

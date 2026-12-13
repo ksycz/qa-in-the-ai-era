@@ -83,7 +83,7 @@ Setting `cancel-in-progress` to `false` for `main` is not enough on its own. By 
 
 Use the cache built into `actions/setup-node`, and install with `npm ci`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="199-200" lang="yaml" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="208-209" lang="yaml" />
 
 `npm ci` is meant for "automated environments such as test platforms, continuous integration, and deployment". It stops with an error if `package.json` and the lock file disagree, and it removes any existing `node_modules` first. The cache holds the downloaded packages, so the install skips the network but still runs clean.
 
@@ -117,7 +117,7 @@ Don't use `on.pull_request.paths` on a workflow whose checks are required. If th
 2. Give each heavy job `if: needs.changes.outputs.code == 'true'`.
 3. Add one job that always runs, needs every other job, and fails if any of them failed or was cancelled. Make only this job required.
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="327-333" lang="yaml" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="338-344" lang="yaml" />
 
 Do the same inside a job. The lab's mutation step mutates only the source files the pull request changed, and passes them to Stryker's `--mutate`:
 
@@ -133,7 +133,7 @@ Playwright splits tests with `--shard=1/4` and so on, and Vitest has `--shard` t
 
 Give every job `timeout-minutes`, a few times its normal time. Write the real timing next to it, as the lab does:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="294-298" lang="yaml" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="305-309" lang="yaml" />
 
 Cap the test run itself too, with Playwright's `--global-timeout`. The lab's smoke script uses `--global-timeout=60000` (one minute).
 

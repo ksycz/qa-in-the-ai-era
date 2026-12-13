@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const PIN = 'https://github.com/ksycz/quality-golden-path/blob/cf64fa337d66f0deff1476cf5c2d4d48d65d8818/';
+const PIN = 'https://github.com/ksycz/quality-golden-path/blob/73a2a9ac4cfc181b26b13965c7e18f66743c191a/';
 
 test.describe('test a new feature guide', () => {
   test.beforeEach(async ({ page }) => {
