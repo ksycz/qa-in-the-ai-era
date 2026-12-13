@@ -29,7 +29,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Shift-left and shift-right, and how they work together: testing earlier (requirements review, tests first, checks on every pull request) and testing after release (monitoring, SLOs and error budgets, synthetic checks, feature flags and canary releases, incident reviews that become regression tests). Why you need both, how each feeds the other, and where the Definition of tested and the gate sit between them. Notes that "shift-right" is industry shorthand, not a term in the ISTQB syllabus (published)
 
 ## Next
-- Test types in the stages: a page each for property-based testing and boundary value testing. Each says what it is, when to use it, and where it runs in the golden path, and the Quality gates stages link to it.
+- Test types in the stages: a page each for property-based testing and boundary value testing. Each says what it is, when to use it, and where it runs in the golden path, and the Quality gates stages link to it. Property-based and boundary value testing are drafted, each with a test-type card, a concept page and a how-to (waiting for review)
 - A faster quality gate: measure where the pipeline's time goes, then cut it without weakening the gate. Covers caching, running stages in parallel, sharding long suites, cheap checks first so a PR fails fast, running only what a change affects (path filters, affected tests, mutation testing on changed code only), time budgets per stage, and what not to cut. Uses the golden path's own timings as the example
 - A guard for the agent: the golden path's command guard hook, its rules, its two-sided tests and the mutation run on it
 - Test theory tab: test analysis, test strategy, and a good bug report template
