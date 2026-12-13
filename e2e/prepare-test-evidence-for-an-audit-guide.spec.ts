@@ -19,7 +19,7 @@ test.describe('prepare test evidence for an audit guide', () => {
   test('says retention covers checks, and a new period applies only to new records', async ({ page }) => {
     const article = page.locator('article');
     await expect(article).toContainText('the same retention also covers checks, workflow runs and commit statuses');
-    await expect(article).toContainText('"only applies to new" records');
+    await expect(article).toContainText(/.only applies to new. records/);
     await expect(article).toContainText('report-retention-days');
     await expect(article.getByRole('link', {
       name: 'GitHub Docs: Configuring the retention period for checks, workflow runs, commit statuses, artifacts, and logs in your organization',
