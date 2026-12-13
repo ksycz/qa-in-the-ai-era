@@ -1,0 +1,152 @@
+---
+title: QA in fintech
+description: The tests and approaches that matter when money moves, from amounts in cents to idempotency keys, ledgers, state machines and test data.
+section: foundations
+order: 10
+gateJobs: []
+format: concept
+pair: test-a-payment-flow
+tldr: In payments, the costly bugs are a cent lost to rounding, a transfer sent twice, two requests that race past a limit, or a day that ends an hour early. Store amounts as whole minor units, make every write idempotent, check ledger invariants and reconcile, model payment states, and test with made-up card numbers and IBANs only.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [fintech, payments, idempotency, ledger, test data]
+labs:
+  - lab: quality-golden-path
+    label: src/transfer-limit.ts · all money in whole cents
+    path: src/transfer-limit.ts
+  - lab: quality-golden-path
+    label: requirements/idempotent-transfers.md · REQ-TL-9
+    path: requirements/idempotent-transfers.md
+  - lab: quality-golden-path
+    label: tests/send-transfer.test.ts · the fc.commands model of a key
+    path: tests/send-transfer.test.ts
+  - lab: quality-golden-path
+    label: tests/transfer-limit.property.test.ts · what is left is never negative
+    path: tests/transfer-limit.property.test.ts
+  - lab: quality-golden-path
+    label: scripts/payment-data.mjs · the payment data scan
+    path: scripts/payment-data.mjs
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+Most software bugs annoy people. A payment bug costs them money. A customer is charged twice. A limit lets one cent too many through. A transfer made at 23:30 counts against tomorrow. A test environment holds a real card number.
+
+These bugs share a shape. Each one hides in a place that ordinary example tests rarely reach: a boundary, a retry, two requests at once, or the edge of a day. This page lists the risks a tester should look for when money moves, and the test technique that fits each one. The [paired how-to](/guides/test-a-payment-flow) turns it into a checklist.
+
+## How it works
+
+### Amounts in minor units, and rounding
+
+A **minor unit** is the smallest unit of a currency, such as the cent. Payment providers expect amounts as whole numbers of minor units. Stripe's docs say its API expects "amount values in the currency's minor unit" [1]. Not every currency has two decimals. Stripe's example: to charge 500 JPY, you send 500 [1].
+
+Why whole numbers? Binary floating point can't store most decimal fractions exactly, so `0.1 + 0.2` is not `0.3`. Keep money in integers, and convert text to cents without going through a float.
+
+The golden path lab does this from the first line of its limit rules:
+
+<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="1-10" />
+
+What to test:
+
+- **Boundary values** at every limit, in the smallest unit: exactly the limit, one cent under, one cent over. See [boundary value testing](/guides/boundary-value-testing).
+- **Equivalence partitions** for amounts: valid, zero, negative, too many decimals, not a number. See [equivalence partitioning](/guides/equivalence-partitioning).
+- **Rounding rules**, written in the requirement: when a fee or a currency conversion makes a fraction, which way does it round, and where does the remainder go?
+
+### Ledger invariants and reconciliation
+
+A **ledger** is the record of what moved. An **invariant** is a rule that is true after every operation, for example: "what is left of today's limit equals the limit minus the sum of approved transfers, and is never negative". In double-entry bookkeeping, every movement has two sides that add up to zero.
+
+Invariants are a good fit for [property-based tests](/guides/property-based-tests): a library generates many inputs or sequences of operations and checks the rule for each one. The lab checks part of this invariant for one decision:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="86-94" />
+
+**Reconciliation** compares two records that should agree, such as your ledger and the provider's settlement report, and reports every difference. It finds bugs that no single test sees, because the bug is the gap between two systems.
+
+### Idempotency and duplicate messages
+
+Networks fail. A client sends a payment, the connection drops, and the client doesn't know if it arrived. If it retries, the payment may be sent twice. **Idempotency** means a repeat of the same request has the same effect as one request.
+
+The common answer is an **idempotency key**: a unique value the client sends with the request. The IETF draft for the `Idempotency-Key` HTTP header says the key lets the server "recognize subsequent retries of the same request" [2]. It also says the key must not be reused with a different payload, and suggests status 422 when it is [2]. Stripe saves the first result and returns it for a retry, and errors if the parameters differ [3]. Adyen also returns the first response "without duplication" [4].
+
+Duplicates also come from message queues and webhooks, which often deliver a message at least once. The consumer must handle the same message twice.
+
+The lab's REQ-TL-9 matches the draft on repeats and reuse: a repeat with the same key and body gets the first answer and uses none of the limit, and the same key with a different body gets 422.
+
+### Concurrency
+
+Two requests that arrive at the same moment can both read "€100 left", both pass the check, and both be approved. This is a **race condition**. Example tests that send one request at a time never see it.
+
+Test it by sending requests in parallel against a real database, and by checking the invariant afterwards. Look for the fix in the design too: a database constraint, a lock on the account row, or a single writer per account.
+
+### Payment state machines
+
+A payment moves through states: created, authorised, captured, refunded, failed. Some moves are allowed, many are not. A refund of a payment that was never captured is a bug. So is a webhook that moves a payment back from "refunded" to "captured" because it arrived late.
+
+Draw the states and the allowed transitions, then test every valid transition and a sample of invalid ones. See [state transition testing](/guides/state-transition-testing). When several conditions decide one outcome, such as amount, limit and status, a [decision table](/guides/decision-table-testing) makes sure no combination is missed.
+
+The lab tests the states of an idempotency key with a model: fast-check builds random sequences of requests with `fc.commands` and checks each step against a simple model.
+
+<LabSnippet lab="quality-golden-path" path="tests/send-transfer.test.ts" lines="252-274" />
+
+### Cut-off times, business days and time zones
+
+"Today" is a rule, not a fact. A daily limit needs a time zone and a start time. Banks have **cut-off times**: a transfer after the cut-off is processed on the next **business day**, and weekends and public holidays are not business days. Daylight-saving days have 23 or 25 hours.
+
+Test with a fake clock, not the real one. Pick boundary times: one second before midnight, midnight, the cut-off and one second after, both daylight-saving days, and the last business day before a holiday.
+
+### Contract tests with payment providers
+
+Your code talks to a bank or a payment provider through an API you don't own. A **contract test** checks that the messages you send and receive match a shared description. Pact's docs describe contract tests as checks that messages "conform to a shared understanding" documented in a contract [5]. See [contract testing](/guides/contract-testing).
+
+Most providers don't run your consumer contracts. So check your side against their published API description and their test mode, and record the responses you rely on, including errors and webhooks.
+
+### Test data without real card numbers or IBANs
+
+Real card numbers and IBANs (International Bank Account Numbers) don't belong in tests, fixtures, logs or screenshots. Providers publish test values for this. Stripe's docs say: "Don't use real card details." [6] They give test numbers such as `4242 4242 4242 4242` [6].
+
+A **payment data scan** in CI catches real-looking numbers before they are committed. It checks the Luhn checksum for card numbers and the mod 97 check for IBANs, so ordinary long numbers aren't flagged. See [no real payment data](/guides/no-real-payment-data) and [set up a payment data scan](/guides/set-up-a-payment-data-scan).
+
+## What changes with AI
+
+- **Agents write plausible money code.** An agent may parse "0.29" with `parseFloat`, or write `<` where the rule says `<=`. Both look right in review. [Mutation testing](/guides/mutation-testing) shows whether your tests would catch them.
+- **Agents retry.** An agent that calls a payment API in a loop, or a workflow that reruns a failed job, is a source of duplicate requests. Idempotency keys protect against your own tools too.
+- **Agents copy data.** An agent asked for "realistic test data" may paste a real-looking card number or IBAN. The payment data scan is the gate for that.
+- **Requirements need to be complete.** An agent fills gaps with guesses. If the requirement doesn't say which time zone "today" uses, the code will pick one. Write the rule down first.
+
+## Pitfalls
+
+- **Only testing the happy path.** Most payment bugs live in retries, timeouts and late webhooks.
+- **Floats in the test too.** A test that computes the expected amount with floats can agree with a buggy implementation.
+- **The real clock.** Tests that use the current time pass today and fail at midnight, or never test midnight at all.
+- **One request at a time.** Races need parallel requests and a shared database to show up.
+- **Trusting the provider's sandbox as the contract.** Test mode can differ from live in timing and in which errors it returns. Read the provider's docs for the differences.
+- **"Masked" production data.** A copy of production with some fields hidden can still hold card numbers in free text fields. Build test data from scratch.
+
+## Remember
+
+- Money is whole minor units. Test one unit under, at and over every limit.
+- Every write that moves money needs an idempotency key, and a test that sends it twice.
+- Write the invariants down, test them as properties, and reconcile against the other system.
+- Model payment states and test the transitions that must not happen.
+- "Today" needs a time zone. Test with a fake clock.
+- Use the provider's test values. Never real card numbers or IBANs.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Stripe Docs: Supported currencies](https://docs.stripe.com/currencies) | Amounts in the minor unit; 500 JPY is sent as 500 |
+| 2 | [IETF: The Idempotency-Key HTTP Header Field, draft 09](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/) | What the key is for; no reuse with another payload; 422 |
+| 3 | [Stripe Docs: Idempotent requests](https://docs.stripe.com/api/idempotent_requests) | The first result is saved and returned; differing parameters error |
+| 4 | [Adyen Docs: API idempotency](https://docs.adyen.com/development-resources/api-idempotency) | A repeat returns the first response without duplication |
+| 5 | [Pact Docs: Introduction](https://docs.pact.io/) | What a contract test is |
+| 6 | [Stripe Docs: Testing](https://docs.stripe.com/testing) | No real card details; test card numbers |
+
+Related pages: [Boundary value testing](/guides/boundary-value-testing), [Equivalence partitioning](/guides/equivalence-partitioning), [Decision table testing](/guides/decision-table-testing), [State transition testing](/guides/state-transition-testing), [Property-based tests](/guides/property-based-tests), [Mutation testing](/guides/mutation-testing), [No real payment data](/guides/no-real-payment-data), [Contract testing](/guides/contract-testing).
+
+<LabLinks labs={frontmatter.labs} />
