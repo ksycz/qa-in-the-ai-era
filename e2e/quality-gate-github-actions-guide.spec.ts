@@ -31,6 +31,19 @@ test.describe('quality gate in GitHub Actions guide', () => {
     );
   });
 
+  test('names the pinned commit and quotes the gate job lines at that pin', async ({ page }) => {
+    const pin = '36552189088c0e4a31a3048a1c2336ee44521229';
+    await expect(page.locator('article')).toContainText(`pinned at commit ${pin.slice(0, 7)}`);
+    await expect(page.locator('article')).toContainText('(lines 338-351)');
+    await expect(page.locator('article')).toContainText('(lines 328-329)');
+  });
+
+  test('keeps mutation evidence pass or fail, apart from failure reports', async ({ page }) => {
+    const evidence = page.locator('.snippet', { hasText: 'mutation-evidence-' });
+    await expect(evidence).toContainText('retention-days: 90');
+    await expect(evidence.getByRole('link', { name: /View in repo/ })).toHaveAttribute('href', /quality\.yml#L245-L255$/);
+  });
+
   test('the traps table lists every trap', async ({ page }) => {
     const rows = page.locator('h2:has-text("Common traps") + table tbody tr');
     await expect(rows).toHaveCount(14);
