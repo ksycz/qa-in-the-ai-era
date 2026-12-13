@@ -52,6 +52,7 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - News: one item per story. The first run brought three items about the same Playwright release from different sites; the pipeline should keep the best source (official release notes first) and drop the rest
 - Page ideas from the news: once a week an agent reads the approved news and the existing pages and suggests two or three new pages, each with a reason and sources, in one GitHub issue. It suggests only; a person decides
 - The rest of the content: the remaining test types (synthetic checks and the rest of the 19), the other v1 guides (The Golden Path, Quality metrics & dashboard, The AI-assisted workflow, Reviewing AI-written tests, The test pyramid in the AI era, The QA lead playbook, Testing money and transactions, Building a QA agent), a contract testing guide with its own two-service lab, and the tools radar filled in
+- Testing AI tab, for testing the AI features a team ships, apart from the rest of the site, which is about quality when AI writes the code: a menu item after SRE for QA and a landing map of five areas (foundations, how AI features fail, testing agents, changes over time, and rules). The pages in build order: what is different about testing AI features; evals and graders (code checks first, an AI judge only where code can't decide); testing the tests with fake models; hallucination and prompt injection; testing an agent; model and prompt changes as regressions; cost, latency and quality SLIs; red teaming; and what the rules ask. Labs: prompt-testing, qa-agent-mini and the golden path's skill evaluation. The full plan is in docs/specs/2026-12-13-testing-ai-tab.md
 
 ## Later
 - More page ideas, by section (each a concept page and a how-to unless noted):
@@ -67,7 +68,6 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
   - SRE for QA: observability for testers (logs, metrics and traces that answer test questions)
 - Reviewing an agent's pull request: a checklist for the person who approves it, covering what to read first, how to use provenance, and the red flags
 - Test data management: synthetic data, fixtures, and keeping real data out of tests
-- Testing AI tab: a separate tab for testing the AI features a team ships, apart from the rest of the site, which is about quality when AI writes the code. First pages: evals, LLM-as-judge, hallucination, prompt injection, and prompt testing, with the prompt-testing lab
 - Accessibility testing in the gate: automated checks in CI, and what automation misses
 - Dependency updates: Renovate and Dependabot, cooldowns and grouping
 - Security testing basics for testers: what static analysis, dynamic testing and dependency scanning each catch
