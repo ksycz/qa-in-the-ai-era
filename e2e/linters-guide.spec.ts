@@ -24,4 +24,7 @@ test.describe('linters guide', () => {
       'href', /^https:\/\/github\.com\/ksycz\/playwright-test-ai-inspector\/blob\/[0-9a-f]{40}\/eslint\.config\.mjs#L63-L69$/,
     );
   });
+  test('the suppression waiver needs a code owner in CI', async ({ page }) => {
+    await expect(page.locator('article')).toContainText(/the named login must be a code owner, listed in the base branch.s \.github\/CODEOWNERS/);
+  });
 });

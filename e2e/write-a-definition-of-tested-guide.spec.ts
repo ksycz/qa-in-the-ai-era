@@ -34,4 +34,8 @@ test.describe('write a definition of tested guide', () => {
     const row = page.locator('table tr', { hasText: /9\. What was and wasn.t tested/ });
     await expect(row).toContainText('Not tested, and why');
   });
+  test('in CI the named login must be a code owner', async ({ page }) => {
+    await expect(page.locator('article')).toContainText(/the name in it must be a code owner, a user listed in the base branch.s \.github\/CODEOWNERS/);
+    await expect(page.locator('table tr', { hasText: '6. Nothing removed or weakened' })).toContainText('must be a code owner and have approved the PR');
+  });
 });
