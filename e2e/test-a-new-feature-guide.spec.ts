@@ -21,7 +21,7 @@ test.describe('test a new feature guide', () => {
       '3. Generate tests from the requirement, before any code',
       '4. Run them and watch them fail',
       '5. Review the generated tests as a QA reviewer',
-      '6. Settle the open questions with the requirement\'s owner',
+      '6. Settle the open questions with the requirement’s owner',
       '7. Implement',
       '8. Run every gate',
       '9. Open the pull request',
