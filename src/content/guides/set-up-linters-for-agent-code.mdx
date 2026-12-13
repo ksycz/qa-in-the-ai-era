@@ -150,9 +150,9 @@ The golden path does step 5 as a Stage 0 check, `npm run check:suppressions`. It
 
 <LabSnippet lab="quality-golden-path" path="scripts/suppression-guard.mjs" lines="20-23" lang="js" />
 
-A pull request can still add one, if its description has the line `Suppression added: <what>: <why>, approved by <name>`. That line records why. The approval is a code owner's review on GitHub, and the live demo's ruleset doesn't require that review yet. In CI the step runs the base branch's copy of the guard, so a pull request can't change the guard to pass itself:
+A pull request can still add one, if its description has the line `Suppression added: <what>: <why>, approved by <name>`. That line records why. In CI, `<name>` must be a GitHub login with an approving review on the PR. The approval is a code owner's review on GitHub, and the live demo's ruleset doesn't require that review yet. In CI the step runs the base branch's copy of the guard, so a pull request can't change the guard to pass itself:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="116-133" mark="9,15" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="132-152" mark="10,16" />
 
 ## Check it works, and its limits
 

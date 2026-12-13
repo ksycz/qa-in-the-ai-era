@@ -114,7 +114,7 @@ Add `screenshot: 'only-on-failure'` if you also want a picture. In CI, upload `t
 
 Add a job that waits for the smoke job, installs one browser and runs the suite. The golden path's Stage 3 job lists `smoke` in `needs`, and stops after 10 minutes:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="257-295" mark="5,12" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="287-325" mark="5,12" />
 
 The job's `timeout-minutes` stops the whole job. Inside it, `scripts/e2e.mjs` gives Playwright a 2-minute `--global-timeout`, so Playwright stops first and still writes its report:
 

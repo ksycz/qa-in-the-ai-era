@@ -101,7 +101,7 @@ Both labs follow this stance. The golden path and the Playwright inspector lab r
 
 End-to-end tests run **last**, after the fast checks and after smoke. If the service doesn't start, smoke fails in a minute and the slow browser stage never begins. In the golden path this is Stage 3, and it waits for smoke with `needs`:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="257-268" mark="5,12" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="287-298" mark="5,12" />
 
 When the suite grows, two Playwright features keep it fast:
 

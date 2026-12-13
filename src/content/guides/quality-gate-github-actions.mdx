@@ -62,7 +62,7 @@ Stage 3 · End to end also needs `smoke`. If the service doesn't start or answer
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="285-292" mark="7-8" />
 
-In the lab, Evidence and Smoke have `needs: [changes, packages, fast]` (lines 207 and 232). End to end has `needs: [changes, packages, fast, smoke]` (line 261). The README says a full run takes about a minute.
+In the lab, Evidence and Smoke have `needs: [changes, packages, fast]` (lines 226 and 262). End to end has `needs: [changes, packages, fast, smoke]` (line 291). The README says a full run takes about a minute.
 
 Stage 0, the PR checks job, has no `needs` (lines 56-62), so it runs in parallel with `changes` and Stage 1. Nothing waits for it, which saves time. A failure there still fails the gate, because the summary job needs it.
 
@@ -147,15 +147,15 @@ Two choices here are worth copying:
 
 Stage 0 has no such `if`, so it runs on every PR, docs included (comment on line 56).
 
-**Where PR text still counts.** Stage 0 does read the description, for things only a person can declare: a reason for a large PR, why a test was removed, why a new package is needed (lines 83-133 and 161-166). The gate doesn't verify those claims. It makes sure they are written down, where the reviewer sees them. An agent can write a reason too. That is why a person reviews it. The how-tos for a [pull request size check](/guides/set-up-a-pull-request-size-check) and a [new packages check](/guides/set-up-a-new-packages-check) cover those checks.
+**Where PR text still counts.** Stage 0 does read the description, for things only a person can declare: a reason for a large PR, why a test was removed, why a new package is needed (lines 93-152 and 180-185). The gate doesn't verify those claims. It checks one thing: for a removed test or a suppression, the person named as approving it must have approved the PR on GitHub. It makes sure they are written down, where the reviewer sees them. An agent can write a reason too. That is why a person reviews it. The how-tos for a [pull request size check](/guides/set-up-a-pull-request-size-check) and a [new packages check](/guides/set-up-a-new-packages-check) cover those checks.
 
 ### 5. Keep it fast and cheap
 
 **Quick checks first, heavy ones later.** In the lab, the checks that cost seconds run in Stage 0, on every change. Mutation testing, smoke and E2E run only for code changes and only after Stage 1 passes. A lint error doesn't spend a browser install.
 
-**Cancel superseded runs.** A new push to the same branch cancels the old run [1][9]. The group is per ref, so each PR has its own group, and a push to `main` doesn't cancel a PR run:
+**Cancel superseded runs.** On a pull request, a new push cancels the older run [1][9]. The group is per ref, so each PR has its own group. Each run on `main` gets a group of its own, its run ID, so a later merge never cancels it:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="33-36" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="33-41" />
 
 **Cache dependencies.** `actions/setup-node` with `cache: npm` creates and restores the npm cache for you [10]:
 
@@ -220,9 +220,9 @@ In the lab, `@ksycz` stands in for a team such as a QA guild. As noted in step 3
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="353-376" />
 
-Each stage also writes its own section, with an `if: always()` step so it reports even when the stage failed. `scripts/ci-summary.mjs` lists every surviving mutant, or each smoke and E2E test with a pass or fail mark:
+Each stage also writes its own section, with an `if: always()` step so it reports even when the stage failed. `scripts/ci-summary.mjs` lists every surviving mutant, or each smoke and E2E test with a pass or fail mark. For mutation testing it also writes the score and surviving mutants to a file, which the Evidence job keeps as an artifact:
 
-<LabSnippet lab="quality-golden-path" path="scripts/ci-summary.mjs" lines="1-8" lang="js" />
+<LabSnippet lab="quality-golden-path" path="scripts/ci-summary.mjs" lines="1-11" lang="js" />
 
 <LabSnippet lab="quality-golden-path" path="scripts/ci-summary.mjs" lines="49-50" lang="js" />
 
