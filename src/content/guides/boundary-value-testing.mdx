@@ -40,7 +40,7 @@ That is the idea behind **boundary value analysis** (BVA): test the values where
 
 ### Equivalence partitions
 
-An **equivalence partition** is a group of values that the code should treat the same way. The ISTQB syllabus says EP divides data into partitions "based on the expectation that all the elements of a given partition are to be processed in the same way" [1]. If one value from a partition finds a bug, any other value from it should find the same bug. So one test per partition is enough for EP [1].
+An **equivalence partition** is a group of values that the code should treat the same way. In the ISTQB syllabus, all elements of a partition are expected "to be processed in the same way" [1]. If one value from a partition finds a bug, any other value from it should find the same bug. So one test per partition is enough for EP [1].
 
 A partition holding values the code should accept is a **valid partition**. One holding values it should reject is an **invalid partition** [1]. For the amount of one transfer, in whole cents, the partitions are:
 

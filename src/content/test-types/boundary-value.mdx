@@ -1,0 +1,52 @@
+---
+title: Boundary value
+description: Test the values at the edges of each range, and one step past them, because that is where off-by-one bugs live.
+layer: across
+kind: functional
+gateJobs: [fast, e2e]
+what: Boundary value analysis is a test design technique, not a separate suite. You split each input into partitions the code should treat the same, valid and invalid, and test the edges between them. For a limit of 5,000.00 EUR you test 5,000.00 and 5,000.01, and for risky rules 4,999.99 too. It finds a limit that is off by one step, such as < written where <= was meant.
+question: Does the code accept the last valid value and reject the first invalid one?
+whenYes:
+  - Any rule with a limit, minimum or maximum, especially where money moves
+  - Lengths of strings, sizes of lists and pages, dates and times
+  - Reviewing tests an agent wrote for a limit
+whenNo:
+  - Values with no order, such as a currency code or a status (use equivalence partitions)
+  - Finding a limit the requirement never states (ask for it first)
+tools:
+  primary: { name: Vitest, radar: vitest }
+  alternatives:
+    - { name: Playwright, radar: playwright }
+    - { name: fast-check, radar: fast-check }
+    - { name: Stryker, radar: stryker }
+ai:
+  - Agents test the middle of a range, such as 2,500.00, which always passes. Ask for the limit and one step past it.
+  - Agents copy limits from the code's own constants. Take every limit from the requirement as a literal value.
+  - Agents forget the invalid side. A test that 5,000.00 is approved needs one that 5,000.01 is rejected.
+  - An agent may "fix" a red boundary test by moving the expected value. Check the requirement before you touch the test.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [boundary value analysis, equivalence partitioning, off-by-one]
+labs:
+  - lab: quality-golden-path
+    label: tests/transfer-limit.test.ts · the limit's examples, one row per edge
+    path: tests/transfer-limit.test.ts
+  - lab: quality-golden-path
+    label: tests/transfer-api.test.ts · key lengths 0, 1, 100 and 101
+    path: tests/transfer-api.test.ts
+  - lab: quality-golden-path
+    label: e2e/transfer-day.e2e.ts · one cent over is not sent
+    path: e2e/transfer-day.e2e.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+In the golden path, the unit tests in Stage 1 · Fast check the daily limit at its edges, one table row per edge:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="17-29" />
+
+The end-to-end tests check one edge the customer sees: one cent over the limit is not sent, and the last cent still goes.
+
+<LabSnippet lab="quality-golden-path" path="e2e/transfer-day.e2e.ts" lines="31-40" />
+
+Read [Boundary value testing](/guides/boundary-value-testing) for the technique and [Write boundary value tests](/guides/write-boundary-value-tests) for the steps.
