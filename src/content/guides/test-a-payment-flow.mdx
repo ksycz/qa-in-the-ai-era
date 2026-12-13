@@ -21,6 +21,9 @@ labs:
     label: tests/send-transfer.test.ts · REQ-TL-9 and the fc.commands model
     path: tests/send-transfer.test.ts
   - lab: quality-golden-path
+    label: ROADMAP.md · the fintech items still to come
+    path: ROADMAP.md
+  - lab: quality-golden-path
     label: scripts/payment-data.mjs · Luhn and IBAN checks
     path: scripts/payment-data.mjs
 status: draft
@@ -56,7 +59,7 @@ The lab parses euros as text, never through a float:
 
 The lab's REQ-TL-10 runs the same customer id cases on both endpoints:
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="127-145" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="127-159" />
 
 ### 3. Idempotency: send it twice
 
@@ -118,7 +121,7 @@ Run [mutation testing](/guides/mutation-testing) on the payment code. A survivin
 
 What the golden path lab does not cover yet:
 
-- **No ledger invariant or reconciliation.** It is item 4 on the lab's "Next" list.
+- **Only part of the ledger invariant, and no reconciliation.** The lab checks that what is left is never negative for one decision, and its key model checks the total sent. A ledger property over any sequence of transfers, and a reconciliation check, are item 4 on the lab's "Next" list.
 - **No "today" boundary.** The lab doesn't say when the day starts. It is item 3 on "Next".
 - **No audit trail.** Item 5 on "Next".
 - **No concurrency test.** "Two transfers at the same moment" is on the lab's "Later" list.

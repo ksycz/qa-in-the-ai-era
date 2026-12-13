@@ -14,7 +14,7 @@ test.describe('test a payment flow guide', () => {
   test('every write is sent twice, and the lab gaps are named', async ({ page }) => {
     const article = page.locator('article');
     await expect(article).toContainText('A repeat with the same key and the same body gets the first answer');
-    await expect(article).toContainText('No ledger invariant or reconciliation.');
+    await expect(article).toContainText('Only part of the ledger invariant, and no reconciliation.');
   });
 
   test('links to the concept page', async ({ page }) => {
