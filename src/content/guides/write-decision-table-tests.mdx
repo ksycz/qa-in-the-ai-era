@@ -1,0 +1,236 @@
+---
+title: Write decision table tests
+description: List conditions and actions from a requirement, write the full table, collapse it with care, send gaps back as questions, test one named row per rule, and prove the tests catch a wrong order of checks.
+section: techniques
+order: 22.5
+format: how-to
+pair: decision-table-testing
+gateJobs: []
+tldr: Read the conditions, actions and order of checks from the requirement. Write the full table, one column per combination. Mark impossible and unanswered columns, and send the unanswered ones to the requirement owner. Turn each rule into an it.each row named by its rule number. Then swap two checks in the code and check that a row fails.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [decision table testing, test design, vitest, requirements, test review]
+labs:
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · REQ-TL-2 and REQ-TL-3
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: requirements/transfer-maximum.md · REQ-TL-7 and the order of checks
+    path: requirements/transfer-maximum.md
+  - lab: quality-golden-path
+    label: src/transfer-limit.ts · the checks to swap
+    path: src/transfer-limit.ts
+  - lab: quality-golden-path
+    label: tests/transfer-limit.test.ts · the tests that pin the order
+    path: tests/transfer-limit.test.ts
+  - lab: quality-golden-path
+    label: tests/money.ts · euros to whole cents
+    path: tests/money.ts
+  - lab: quality-golden-path
+    label: AGENTS.md · ask, don't guess
+    path: AGENTS.md
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Before you start
+
+**Who it's for:** QA engineers and developers who test business rules where several conditions decide one outcome, and who review tests an agent wrote for them.
+
+**What you need:**
+
+- a requirement with the rules written down, ideally with their IDs and an order of checks where rules overlap;
+- a test runner with table-driven tests, such as Vitest's `it.each` [2];
+- access to the requirement owner, for the questions the table will raise.
+
+For the why, and the terms (conditions, actions, rules, "–" and N/A), read [Decision table testing](/guides/decision-table-testing) first.
+
+The example is the golden path lab's transfer decision: REQ-TL-3 (valid amount), REQ-TL-7 (maximum for one transfer) and REQ-TL-2 (daily limit).
+
+## Write the tests
+
+### 1. List the conditions and actions from the requirement
+
+Read the requirement and write down two lists.
+
+- **Conditions:** every fact the decision depends on, as a yes-or-no question. Use the requirement's words.
+- **Actions:** every outcome the requirement names, including each rejection reason.
+
+Also write down any sentence about which rule wins. In the lab, REQ-TL-7 has one:
+
+<LabSnippet lab="quality-golden-path" path="requirements/transfer-maximum.md" lines="14" />
+
+REQ-TL-3 says the same for the daily limit: an invalid amount is rejected with `INVALID_AMOUNT` "even when it would also go over the limit".
+
+For the transfer:
+
+| Conditions | Actions |
+|---|---|
+| C1 Is the amount a positive whole number of cents? | approved |
+| C2 Is the amount over 10,000.00 EUR? | rejected `INVALID_AMOUNT` |
+| C3 Is the amount over what is left today? | rejected `AMOUNT_TOO_LARGE` |
+| | rejected `LIMIT_EXCEEDED` |
+
+Order of checks: C1, then C2, then C3.
+
+Keep each condition to one fact. "Is the amount valid and within the limit?" is two conditions.
+
+### 2. Write the full table
+
+Write one column for every combination: a full table [1]. With 3 conditions that is 2 × 2 × 2 = 8 columns. Number them R1 to R8, and keep that numbering for good: the numbers go into the test names.
+
+| | R1 | R2 | R3 | R4 | R5 | R6 | R7 | R8 |
+|---|---|---|---|---|---|---|---|---|
+| C1 Amount valid? | T | T | T | T | F | F | F | F |
+| C2 Over 10,000.00? | F | F | T | T | F | F | T | T |
+| C3 Over what is left? | F | T | F | T | F | T | F | T |
+| Action | approved | `LIMIT_EXCEEDED` | `AMOUNT_TOO_LARGE` | `AMOUNT_TOO_LARGE` | `INVALID_AMOUNT` | `INVALID_AMOUNT` | `INVALID_AMOUNT` | `INVALID_AMOUNT` |
+| Source | REQ-TL-1 | REQ-TL-2 | REQ-TL-7 | REQ-TL-7 order | REQ-TL-3 | REQ-TL-3 order | REQ-TL-7 order | REQ-TL-7 order |
+
+Fill in each action from the requirement, and write down which sentence gives it. The "Source" row makes that visible. A column you can't fill from the requirement stays blank for now (step 4).
+
+Mark the **overlap columns**: those where two or more rules would reject. Here they are R4, R6, R7 and R8. These are the columns the order of checks decides, and the ones easiest to get wrong.
+
+If you use an agent for this step, ask for the full table with a source for every action. Check each source yourself. An action with no source is a guess.
+
+### 3. Collapse it with care
+
+A collapsed (minimized) table merges columns where a condition doesn't change the outcome, and marks that condition "–". Collapse to read and review the rules, not to choose the tests.
+
+Collapse in the order of checks, from the first check to the last:
+
+1. C1 is false: the action is `INVALID_AMOUNT` whatever C2 and C3 are. R5 to R8 become one column: F, –, –.
+2. C1 is true, C2 is true: `AMOUNT_TOO_LARGE` whatever C3 is. R3 and R4 become T, T, –.
+3. R1 and R2 stay as they are.
+
+| | R5–R8 | R3–R4 | R2 | R1 |
+|---|---|---|---|---|
+| C1 Amount valid? | F | T | T | T |
+| C2 Over 10,000.00? | – | T | F | F |
+| C3 Over what is left? | – | – | T | F |
+| Action | `INVALID_AMOUNT` | `AMOUNT_TOO_LARGE` | `LIMIT_EXCEEDED` | approved |
+
+Write next to the collapsed table which full columns each merged column came from, and the order of checks it assumes. Then keep the full table. The collapsed table is a summary; the full table is the test design.
+
+Before you merge two columns, check that both have the same action **according to the requirement**, not according to the code.
+
+### 4. Mark impossible and unanswered columns, and send them back
+
+Go through every column and ask two questions.
+
+**Can this combination happen?** If the requirement or the domain rules it out, mark it N/A and write why. Be careful: in the lab, R3 (valid, over 10,000.00, not over what is left) can't happen with the default limit of 5,000.00. It can happen for a customer with a limit above 10,000.00, which REQ-TL-5 allows. So R3 is feasible, and needs a test with a bigger limit. Mark N/A only when the requirement makes the combination impossible, not when the default setup does.
+
+**Does the requirement say what happens?** If not, the column is a gap. Don't fill it in. Don't let an agent fill it in either. The golden path's `AGENTS.md` puts it in three words:
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="9" />
+
+Write each gap as a question for the requirement owner, with the column:
+
+> R6: an amount of half a cent when nothing is left today. Is the reason `INVALID_AMOUNT` or `LIMIT_EXCEEDED`?
+
+In this example REQ-TL-3 answers that question already, so R6 is not a gap. A requirement without the "this check comes first" sentence would leave R4, R6, R7 and R8 open. Questions like these go to the owner before the tests are written. The answer goes into the requirement, and then into the table. See [Write testable requirements](/guides/write-testable-requirements).
+
+### 5. Turn each rule into a named `it.each` row
+
+Write one test row per feasible column of the **full** table. The feasible columns are what decision table coverage counts [1]. Put the rule number first, so a failure names the column. Vitest puts row values into the test name with printf-style placeholders such as `%s` [2].
+
+For each row, choose values that really meet the column's conditions. "Over 10,000.00" means 10,000.01, the first value over the boundary. "Over what is left" with an invalid amount needs an invalid amount that is still larger than what is left, such as half a cent when nothing is left.
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { decideTransfer } from '../src/transfer-limit';
+import { eur } from './money';
+
+// Full decision table for REQ-TL-3, REQ-TL-7 and REQ-TL-2.
+// C1 amount valid? C2 over €10,000? C3 over what is left today?
+// Order of checks (REQ-TL-7): invalid amount, then the maximum, then the daily limit.
+const halfCent = 0.5;
+
+describe('REQ-TL-3, REQ-TL-7, REQ-TL-2: decision table for one transfer', () => {
+  it.each([
+    // rule  C1 C2 C3         expected            daily limit  sent today  amount in cents
+    ['R1', 'T F F', 'approved',          eur(5000),  0,         eur(5000)],
+    ['R2', 'T F T', 'LIMIT_EXCEEDED',    eur(5000),  0,         eur(5000.01)],
+    ['R3', 'T T F', 'AMOUNT_TOO_LARGE',  eur(20000), 0,         eur(10000.01)],
+    ['R4', 'T T T', 'AMOUNT_TOO_LARGE',  eur(5000),  0,         eur(10000.01)],
+    ['R5', 'F F F', 'INVALID_AMOUNT',    eur(5000),  eur(1000), 0],
+    ['R6', 'F F T', 'INVALID_AMOUNT',    eur(5000),  eur(5000), halfCent],
+    ['R7', 'F T F', 'INVALID_AMOUNT',    eur(20000), 0,         eur(10000.01) + halfCent],
+    ['R8', 'F T T', 'INVALID_AMOUNT',    eur(5000),  0,         eur(10000.01) + halfCent],
+  ])('%s (%s) → %s', (_rule, _conditions, expected, dailyLimitCents, sentTodayCents, amountCents) => {
+    const decision = decideTransfer({ dailyLimitCents, sentTodayCents, amountCents });
+
+    expect(decision.status === 'approved' ? 'approved' : decision.reason).toBe(expected);
+  });
+});
+```
+
+A failure then reads `R4 (T T T) → AMOUNT_TOO_LARGE`, and you know which column broke and which conditions it had. `eur()` is the lab's helper that turns euros into whole cents:
+
+<LabSnippet lab="quality-golden-path" path="tests/money.ts" lines="1-5" />
+
+The values come from the requirement, written as literals. Don't import the code's `MAX_TRANSFER_CENTS` into the test: if the constant is wrong, the test agrees with it. See [Tests from requirements](/guides/tests-from-requirements).
+
+This eight-row test is written for this guide; it is not in the lab. You don't have to use one table test. The lab tests the overlaps in separately named tests, such as "gives `AMOUNT_TOO_LARGE`, not `LIMIT_EXCEEDED`, when the amount is also over the daily limit":
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="128-142" />
+
+Whichever style you use, list every feasible column next to the test that covers it. A column with no test is easy to miss when the tests are spread out.
+
+### 6. Check it by swapping two checks in the code
+
+A decision table test should fail when the order of checks is wrong. Prove it. In the code, swap two checks, run the tests, and put the code back.
+
+The lab's code checks in this order:
+
+<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="60-78" />
+
+We ran the eight-row test above against three swaps:
+
+| Swap | Rows that fail |
+|---|---|
+| The maximum check before the invalid-amount check | R7, R8 |
+| A daily-limit rejection before the maximum check | R4 |
+| A daily-limit rejection before the invalid-amount check | R4, R6, R8 |
+
+Every swap fails at least one row, and each failure is an overlap column. Then we ran a four-row test, one row per column of the collapsed table, with "–" filled by the easiest values (an amount of 0 with room left; 10,000.01 with a 20,000.00 limit). **All four rows passed with every swap.** A test of the collapsed table can't see the order of checks.
+
+If a swap passes all your rows, an overlap column has no test, or its values don't really meet its conditions. Find the column and fix the row.
+
+You can make this permanent with mutation testing, which changes the code in small ways and checks a test fails. Swapping whole statements is not a standard mutation, so do this check by hand whenever the order of checks changes. See [Mutation testing](/guides/mutation-testing).
+
+## Check it works, and its limits
+
+**It works when:**
+
+- every feasible column of the full table has a test, and its name has the rule number;
+- every action in the table has a source in the requirement;
+- every N/A has a reason from the requirement, and every gap went to the owner as a question;
+- swapping any two checks in the code makes at least one row fail.
+
+**Its limits:**
+
+- **It tests combinations, not values.** Each row tests one value per condition. Pair it with [boundary value testing](/guides/write-boundary-value-tests) for the edges, and with [equivalence partitioning](/guides/write-equivalence-partition-tests) for the values inside each condition.
+- **It grows fast.** Each new yes-or-no condition doubles the columns. Past four or five, split the decision into smaller tables, or pick columns by risk. See [Risk-based testing](/guides/risk-based-testing).
+- **It has no memory.** When the outcome depends on what happened before, such as a key seen earlier, use [state transition tests](/guides/write-state-transition-tests) as well.
+- **It is only as good as the requirement.** A table makes gaps visible. It can't fill them.
+
+## Pitfalls
+
+- **Writing the collapsed table and testing only that.** It passes with the checks in the wrong order.
+- **Taking the actions from the code.** The test then confirms whatever the code does.
+- **Letting the agent answer the gaps.** An invented action becomes a passing test and a rule nobody agreed to.
+- **Row values that don't meet the column.** An amount of -1.00 when nothing is left is not over what is left, so it doesn't test R6. Check each row's values against its conditions.
+- **Renumbering rules.** If R4 becomes R5 after an edit, old bug reports and test names point at the wrong column. Add new rules at the end.
+- **Marking N/A because the default setup can't reach a column.** A customer with a different limit can.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level Syllabus v4.0.1 (2024), section 4.2.3](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Conditions, actions and rules; full and minimized tables; "–" and N/A; coverage of feasible columns |
+| 2 | [Vitest: test.each](https://vitest.dev/api/test) | Table-driven tests, with row values in the test name through printf formatting |
+
+Related pages: [Decision table testing](/guides/decision-table-testing), [Write boundary value tests](/guides/write-boundary-value-tests), [Write equivalence partition tests](/guides/write-equivalence-partition-tests), [Write state transition tests](/guides/write-state-transition-tests), [Tests from requirements](/guides/tests-from-requirements), [Write testable requirements](/guides/write-testable-requirements).
