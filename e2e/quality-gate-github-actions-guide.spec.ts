@@ -65,6 +65,7 @@ test.describe('quality gate in GitHub Actions guide', () => {
     const article = page.locator('article');
     await expect(article).toContainText('every job in quality.yml sets timeout-minutes, from 2 minutes for gate to 15 for Evidence');
     await expect(article).not.toContainText('Partly built in the lab');
+    await expect(article).toContainText('(lines 164-171)');
     await expect(article).toContainText(/must be a code owner, listed in the base branch.s CODEOWNERS, and must have approved the PR/);
   });
 });

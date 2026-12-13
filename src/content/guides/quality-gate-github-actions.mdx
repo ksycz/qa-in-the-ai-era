@@ -66,7 +66,7 @@ In the lab, Evidence and Smoke have `needs: [changes, packages, fast]` (lines 23
 
 Stage 0, the PR checks job, has no `needs` (lines 64-74), so it runs in parallel with `changes` and Stage 1. Nothing waits for it, which saves time. A failure there still fails the gate, because the summary job needs it.
 
-The new-packages job is the one exception to "leave it out". Every job that runs `npm ci` lists it in `needs`, so a package it rejects is never installed and its code never runs. The order here protects the runner, not just the result (lines 159-166):
+The new-packages job is the one exception to "leave it out". Every job that runs `npm ci` lists it in `needs`, so a package it rejects is never installed and its code never runs. The order here protects the runner, not just the result (lines 164-171):
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="164-171" />
 

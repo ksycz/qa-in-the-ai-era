@@ -45,7 +45,7 @@ Open the golden path's `quality.yml`. It is long, but it starts the same way as 
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="39-41" lang="yaml" />
 
-**The first job.** Under `jobs:`, each key is a job id (`changes`). `name:` is the check name people see. `runs-on: ubuntu-latest` picks a GitHub-hosted Linux runner. `outputs:` passes a value to later jobs. Then the steps: a `uses:` step checks out the code with an action pinned to a commit SHA, and a `run:` step runs a script. `id:` lets later steps and jobs read this step's outputs.
+**The first job.** Under `jobs:`, each key is a job id (`changes`). `name:` is the check name people see. `runs-on: ubuntu-latest` picks a GitHub-hosted Linux runner. `timeout-minutes: 5` makes GitHub cancel the job after 5 minutes; the default is 360 [2]. `outputs:` passes a value to later jobs. Then the steps: a `uses:` step checks out the code with an action pinned to a commit SHA, and a `run:` step runs a script. `id:` lets later steps and jobs read this step's outputs.
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="43-61" lang="yaml" />
 
@@ -167,7 +167,7 @@ All fetched and checked on 2026-12-13.
 | # | Source | What it supports |
 |---|---|---|
 | 1 | [GitHub Docs: Understanding GitHub Actions](https://docs.github.com/en/actions/get-started/understand-github-actions) | Jobs run in parallel by default |
-| 2 | [GitHub Docs: Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) | `permissions`, `cancel-in-progress`, `needs`, matrix, `max-parallel`, `if` |
+| 2 | [GitHub Docs: Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) | `permissions`, `cancel-in-progress`, `needs`, `timeout-minutes` (default 360), matrix, `max-parallel`, `if` |
 | 3 | [GitHub Docs: Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) | Pin actions to a full-length commit SHA |
 | 4 | [GitHub Docs: Actions runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing) | Each job is billed by the minute |
 | 5 | [GitHub Docs: Using workflow run logs](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) | Open a job from the list or the graph; step logs |

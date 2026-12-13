@@ -84,7 +84,7 @@ Also checked, not a web page: `gh api /apps/github-actions` returns id `15368`, 
 | `README.md` | 110 | "Stages 2 to 4 run in parallel after Stage 1. A full run takes about a minute." |
 
 **Built at the pinned commit:** everything in the table above, the live ruleset with the single required check.
-**Built at `73a2a9ac` (lab PR 66):** `timeout-minutes` on every job in `quality.yml` (lines 49, 68, 174, 204, 239, 279, 309, 347: 5, 5, 5, 10, 15, 5, 10 and 2 minutes). Re-checked 2026-12-13. The waiver lines now count only when the named login is a user in the base branch's `.github/CODEOWNERS` with an approving review (`scripts/review-approval.mjs` lines 57-60, 84-92). In-text line numbers on the page (lines 55, 63, 64-74, 97-157, 187-192, 212, 235, 273, 302, 339-340, 351-364) are at `73a2a9ac`.
+**Built at `73a2a9ac` (lab PR 66):** `timeout-minutes` on every job in `quality.yml` (lines 49, 68, 174, 204, 239, 279, 309, 347: 5, 5, 5, 10, 15, 5, 10 and 2 minutes). Re-checked 2026-12-13. The waiver lines now count only when the named login is a user in the base branch's `.github/CODEOWNERS` with an approving review (`scripts/review-approval.mjs` lines 57-60, 84-92). In-text line numbers on the page (lines 55, 63, 64-74, 164-171, 97-157, 187-192, 212, 235, 273, 302, 339-340, 351-364) are at `73a2a9ac`.
 **Not built at the pinned commit:** an `actions/cache` step, a workflow dependency lockfile, a merge queue, code-owner review in the live ruleset.
 
 Second example: this site's own `.github/workflows/ci.yml` (working tree, 2026-12-11): lines 6-14 (`permissions`, `concurrency`, `timeout-minutes: 20`), 19-28 (setup-node cache and `actions/cache`), 36-41 (artifact on failure, 7 days).

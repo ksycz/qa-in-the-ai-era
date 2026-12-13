@@ -21,6 +21,7 @@ Every source was fetched on **2026-12-13**, as plain text from GitHub's article 
 
 | URL | Claim in the draft | What the source says |
 |---|---|---|
+| https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | `timeout-minutes` cancels a job, default 360 (how-to, added 2026-12-13 for the lab's new job timeouts) | "The maximum number of minutes to let a job run before GitHub automatically cancels it. Default: 360" |
 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | `needs` waits for success | "Use `jobs.<job_id>.needs` to identify any jobs that must complete successfully before this job will run." |
 | same | A failed or skipped need skips the job | "If a job fails or is skipped, all jobs that need it are skipped unless the jobs use a conditional expression that causes the job to continue." |
 | same | A matrix runs one job per combination | "A job will run for each possible combination of the variables."; "The workflow will run six jobs, one for each combination of the `os` and `version` variables." |
