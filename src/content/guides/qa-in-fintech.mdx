@@ -8,7 +8,7 @@ format: concept
 pair: test-a-payment-flow
 tldr: In payments, the costly bugs are a cent lost to rounding, a transfer sent twice, two requests that race past a limit, or a day that ends an hour early. Store amounts as whole minor units, make every write idempotent, check ledger invariants and reconcile, model payment states, and test with the provider's published test card numbers and IBANs only.
 author: Katarzyna Vaňous
-reviewed: 2026-12-12
+reviewed: 2026-12-13
 tags: [fintech, payments, idempotency, ledger, test data]
 labs:
   - lab: quality-golden-path
