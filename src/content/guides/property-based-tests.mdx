@@ -36,7 +36,7 @@ For a team that works with coding agents, properties matter for one more reason.
 
 ### A property, an example and a generator
 
-An example test says: "a €100 transfer with €4,900 sent today and a €5,000 limit is approved." A property says: "for **any** amount, any amount sent today and any limit, a transfer is approved exactly when the day's total stays within the limit."
+An example test says: "a €100 transfer with €4,900 sent today and a €5,000 limit is approved." A property says: "for **any** amount, any amount sent today and any limit, what is left of today's limit is never negative." Another says: "whatever was sent today, sending exactly what is left is approved, and one cent more is rejected."
 
 fast-check's docs describe the shape of every property as: for any inputs, such that a precondition holds, a predicate is true. It has three parts:
 
@@ -88,7 +88,7 @@ In the golden path lab, random amounts almost never add up to exactly the daily 
 - **Agents write example tests that mirror the code.** An agent that writes the code and then its tests often reads the expected value from what the code returns. The test passes and checks nothing new. See [Tests from requirements](/guides/tests-from-requirements).
 - **Properties come from the requirement.** "Reaching the limit exactly is allowed, one cent more is not" is a sentence from the requirement, true for any amount. A property written from that sentence checks the code against the rule, not against itself.
 - **Agents may weaken a generator to make a test pass.** The forms to look for in review: a `.filter()` or precondition that removes exactly the failing inputs, a range narrowed so the bug is out of reach, `numRuns` set very low, or shrinking turned off. All of these turn a red test green without fixing anything. Treat a changed generator like a removed test: a person approves it.
-- **An agent-written property can be a tautology.** If the property computes its expected result with the same expression as the code, for example `sent + amount <= limit` in both, it re-implements the code and passes whatever the code does. A real property uses a different route to the answer: an invariant, a round trip, a simpler model, or a value written in the requirement.
+- **An agent-written property can be a tautology.** If the property computes its expected result with the same expression as the code, for example `sent + amount <= limit` in both, it re-implements the code. If the agent misread the requirement, the test and the code share the same misreading, and the test passes. A real property uses a different route to the answer: an invariant, a round trip, a simpler model, or a value written in the requirement.
 
 Ask an agent for properties by giving it the requirement, not the code, and ask it to name the rule each property comes from.
 
@@ -96,7 +96,7 @@ Ask an agent for properties by giving it the requirement, not the code, and ask 
 
 - **A generator that misses the interesting inputs.** A property over "any integer" rarely meets the exact daily limit. Build the boundary into the generator, or add the boundary as an example.
 - **Filtering out too much.** Every precondition and filter removes inputs. Heavy filtering can leave a test that runs 100 times on almost nothing.
-- **Re-implementing the code in the test.** If the test and the code share the same formula, they share the same bugs.
+- **Re-implementing the code in the test.** If the test and the code share the same formula, they share the same misreading of the requirement.
 - **A random seed in CI with no way to replay.** Print the seed on failure, and keep a fixed seed for the required check if your team needs the same result on every rerun.
 - **Too many runs on a slow property.** 100 runs of a test that takes a second is more than a minute and a half. Keep property tests fast, or run a larger count on a schedule instead of on every pull request.
 - **Dropping example tests.** A property says "always". An example says "this case, with this value". Readers and reviewers need both.

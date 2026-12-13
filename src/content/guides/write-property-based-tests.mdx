@@ -123,6 +123,14 @@ fc.configureGlobal({
 });
 ```
 
+Set the seed in the CI job, so the required check uses the same one on every run:
+
+```yaml
+# .github/workflows/quality.yml, in the job that runs the tests
+env:
+  FC_SEED: '20261213'
+```
+
 Then choose a seed policy and write it down:
 
 - **A fixed seed for the required pull request check.** Every rerun gives the same result, so a red check is never "random". The cost is that the check only ever explores one set of inputs.
@@ -159,7 +167,7 @@ The golden path lab runs its property tests in Stage 1 · Fast, in the same `npm
 
 ## Pitfalls
 
-- **A predicate that copies the code.** If the test computes the expected decision with the code's own formula, it passes whatever the formula is. Use an invariant, a model or a value from the requirement.
+- **A predicate that copies the code.** If the test computes the expected decision with the code's own formula, a misreading of the requirement in the code is copied into the test, and the test still passes. Use an invariant, a model or a value from the requirement.
 - **A generator narrowed to make the test pass.** In agent-written changes, look for new `.filter()` calls, smaller ranges, a lower `numRuns` or `endOnFailure` used to skip shrinking.
 - **A seed left in the test after debugging.** It pins that test to one sequence for ever. Remove it, and keep the counterexample as an example test.
 - **No seed in the CI log.** A failure you can't replay gets marked flaky and ignored.
