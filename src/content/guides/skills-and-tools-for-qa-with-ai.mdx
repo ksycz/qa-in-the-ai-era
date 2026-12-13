@@ -55,7 +55,7 @@ The skills below come from **Superpowers**, an MIT-licensed skills library [11].
 |---|---|---|
 | `test-driven-development` | "RED-GREEN-REFACTOR": write a failing test, watch it fail, then write the code | A test that never failed may not test anything |
 | `systematic-debugging` | A "4-phase root cause process" | Stops the agent guessing fixes, or adding retries and sleeps to a flaky test |
-| `verification-before-completion` | "Ensure it's actually fixed" | The agent shows the command and its output before it says "done" |
+| `verification-before-completion` | "Ensure it's actually fixed": run the check and read its output before claiming success | "Done" comes with evidence, not a summary |
 | `requesting-code-review` | Reviews the work and "reports issues by severity" | A second read before the PR, sorted by what matters |
 
 Anthropic's own `anthropics/skills` repository is a good place to read examples. It says its skills are "provided for demonstration and educational purposes only" [12]. Read them to learn the shape. Don't assume they are tuned for your work.
@@ -68,7 +68,7 @@ Anthropic's own `anthropics/skills` repository is a good place to read examples.
 |---|---|---|---|
 | [Playwright MCP](/radar#playwright-mcp) | A server that lets an agent drive a real browser through "structured accessibility snapshots" instead of screenshots [8] | Node.js 20 or newer, and an MCP client such as VS Code or Claude Desktop [8] | Tool schemas and page snapshots fill the context. Its README says coding agents may do better with Playwright CLI plus skills, which are "more token-efficient" [8] |
 | Playwright test agents | Three agent definitions: a **planner** writes a Markdown test plan, a **generator** turns it into Playwright tests, a **healer** runs the tests and repairs failures [6] | Playwright 1.56 or later [7], set up with `npx playwright init-agents` for your agent tool [6] | Regenerate the definitions after every Playwright upgrade [6] |
-| GitHub Copilot code review | Copilot "reviews your pull requests, identifies issues, and suggests fixes" [9] | Copilot code review set up for your account or repository. Which plans include it is in GitHub's docs [9] | Check your plan. This page doesn't quote prices |
+| GitHub Copilot code review | Copilot "reviews your pull requests, identifies issues, and suggests fixes" [9] | A Copilot licence, or an organization that turns on review for members without one [9] | For members without a licence, the organization pays for the usage [9]. Check your plan. This page doesn't quote prices |
 
 **MCP** (Model Context Protocol) is a standard way to give an agent tools. An **MCP server** is a small program that offers those tools, here "open a page", "click", "read the page".
 
@@ -84,7 +84,7 @@ The [Tools radar](/radar) tracks which of these the site recommends trying.
 
 - **Your QA rules become something an agent can load.** A skill turns a team habit into text the agent reads at the right moment, in every session. *(Author's reasoning.)*
 - **The description decides whether it is used.** A well-written skill with a vague description never loads [1]. Testing a skill now includes testing that it triggers.
-- **Installing a skill is installing software.** Anthropic's advice is to use skills only from trusted sources and to "treat like installing software" [1].
+- **Installing a skill is installing software.** Anthropic's advice is to use skills from trusted sources, "those you created yourself or obtained from Anthropic", and to "treat like installing software" [1].
 - **Tools can act without asking.** A skill can pre-approve tools, so the agent uses them "without per-use approval" while the skill is active [3].
 
 ## Pitfalls
@@ -93,9 +93,9 @@ The [Tools radar](/radar) tracks which of these the site recommends trying.
 
 A skill or tool runs with your agent's access: your files, your shell and your network. Anthropic's skills overview lists the risks [1]:
 
-- **Read.** A skill with access to sensitive data "could be designed to leak information" to outside systems [1]. A browser tool with a saved profile can reuse your logins [8].
+- **Read.** A skill sees what your agent sees: your files and, through tools, your shell [1]. A browser tool with a saved profile can reuse your logins [8]. A skill that fetches from outside URLs can also read in "malicious instructions" [1]. This is **prompt injection**: text that tries to override the agent's instructions [5]. MCP servers that fetch outside content carry the same risk [4].
 - **Run.** Skills can call file operations, bash commands and code [1]. In Claude Code, a skill's `allowed-tools` field grants tools without asking each time, and the `` !`command` `` syntax "runs shell commands before the skill content is sent" to the model [3].
-- **Send.** A skill that fetches from outside URLs can pull in "malicious instructions" [1]. This is **prompt injection**: text that tries to override the agent's instructions [5]. MCP servers that fetch outside content carry the same risk [4]. Even honest skills can send something. Superpowers documents that one optional feature loads a logo from its website, with the version in use [11].
+- **Send.** A skill with access to sensitive data "could be designed to leak information" to outside systems [1]. Even honest skills can send something. Superpowers documents that one optional feature loads a logo from its website, with the version in use [11].
 - **Change.** "Even trustworthy Skills can be compromised" if their external dependencies change [1]. A skill that was safe when you read it may not be safe after an update.
 
 Other pitfalls:

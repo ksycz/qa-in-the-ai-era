@@ -43,7 +43,7 @@ Anthropic's advice is to build evaluations first: run the agent on real tasks "w
 
 ### 2. Write the description
 
-Create `.claude/skills/<name>/SKILL.md`. The folder name is the skill's name [3]. The front matter needs a `name` and a `description`.
+Create `.claude/skills/<name>/SKILL.md`. The folder name becomes the skill's command, so you can type `/writing-tests` [3]. The front matter needs a `name` and a `description` [1].
 
 The description is the only part the agent reads before it decides to load the skill. It must say what the skill does and when to use it [1]. Write it in the third person [2].
 
@@ -79,7 +79,7 @@ Leave `allowed-tools` out unless you need it. In Claude Code, a skill with `allo
 
 Use this checklist for any skill you didn't write. It follows Anthropic's security advice for skills [1].
 
-1. **Source.** Is it from you, your team or the tool vendor? Anthropic advises skills only from trusted sources [1].
+1. **Source.** Is it from you, your team or the tool vendor? Anthropic advises trusted sources: "those you created yourself or obtained from Anthropic" [1].
 2. **Every file.** Read `SKILL.md`, every script and every other file. Anthropic says to review "all files bundled in the Skill" [1].
 3. **Network.** Search for URLs, `curl`, `fetch`, `wget` and package installs. Fetched content can carry "malicious instructions" [1].
 4. **Shell commands.** In Claude Code, look for `` !`command` `` in the body. It runs before the agent sees the skill [3].
