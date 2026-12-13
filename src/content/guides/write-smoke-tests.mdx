@@ -98,7 +98,7 @@ smoke:
   timeout-minutes: 5
 ```
 
-### 4. Run them in CI as the first browser stage
+### 4. Run them in CI before the slow stages
 
 Make the smoke job a stage of its own, after the quick checks and before the slow ones. The slow stages wait for it with `needs:`, so a broken build stops early. *(Author's reasoning.)*
 
@@ -119,6 +119,8 @@ Point the same tests at the deployed site. Playwright's projects docs show a `ba
 - name: Smoke tests against the live site
   run: npx playwright test --project=production --grep @smoke
 ```
+
+This command assumes you picked the tag in step 2. If you picked a project, give the post-deploy project its own `testMatch` for the smoke files, the production `baseURL` and `retries: 0`, and run it without `--grep`.
 
 Use a test account, and don't create real orders or payments.
 

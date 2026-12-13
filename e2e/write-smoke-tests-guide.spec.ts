@@ -15,6 +15,8 @@ test.describe('write smoke tests guide', () => {
     await expect(page.locator('article')).toContainText('--grep @smoke');
     await expect(page.locator('article')).toContainText('timeout-minutes');
     await expect(page.locator('article')).toContainText('Run them after each deploy against the live URL');
+    await expect(page.locator('article')).toContainText('This command assumes you picked the tag in step 2.');
+    await expect(page.locator('article h3', { hasText: 'Run them in CI' })).toHaveText('4. Run them in CI before the slow stages');
   });
 
   test('links to its concept page', async ({ page }) => {
