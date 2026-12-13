@@ -81,7 +81,7 @@ One table, kept with the process document. An example:
 
 GitHub keeps workflow logs and artifacts for 90 days by default [2]. Since October 1, 2026, the same retention also covers checks, workflow runs and commit statuses [2]. Check runs are included, so the result of the required check on a merged pull request expires too. For private repositories the period can be set "anywhere between 1 day or 400 days" [2]. For public repositories the maximum is 90 days [2].
 
-The lab keeps two uploads. The mutation evidence (the score and the surviving mutants) is kept for 90 days. The report and traces of failed end-to-end tests are kept for 14 days. If the audit period is a year, 90 days is not enough. Options *(author's reasoning)*:
+The lab's `quality.yml` has two uploads. The mutation evidence (the score and the surviving mutants) is kept for 90 days. The report and traces of failed end-to-end tests are kept for 14 days. If the audit period is a year, 90 days is not enough. Options *(author's reasoning)*:
 
 - raise the retention for private repositories, up to 400 days. A new period "only applies to new" records [2], so it helps the next audit, not the one about last year;
 - export the evidence that matters (test reports, mutation reports, provenance reports, and the result of the required check) to storage your company keeps for the audit period, from the pipeline, at the time;
@@ -125,11 +125,11 @@ The `gate` job is the single required check. It passes only when every gate that
 
 <LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="6-8" lang="txt" />
 
-`CODEOWNERS` only requests the review. A ruleset has to require it, or nothing waits for it. The lab keeps the team version of its ruleset in `.github/rulesets/main.json`, which requires one approval and a code owner's review:
+`CODEOWNERS` only requests the review: code owners "are automatically requested for review" [3]. A ruleset can require their review [4]; without that, nothing waits for it. The lab keeps the team version of its ruleset in `.github/rulesets/main.json`, which requires one approval and a code owner's review:
 
 <LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="14-16" lang="json" />
 
-The live demo is run by one person, and GitHub doesn't let an author approve their own pull request. So, as the file's own comment says, the live ruleset requires no approvals and no code owner review. In the demo, this link of the trace is missing. Finding a gap like this is what the trace is for.
+The live demo is run by one person, and GitHub doesn't let an author approve their own pull request [5]. So, as the file's own comment says, the live ruleset requires no approvals and no code owner review. In the demo, this link of the trace is missing. Finding a gap like this is what the trace is for.
 
 **The exception.** A removed or weakened test, or a comment that switches a check off, needs a reason line in the pull request that names who approved it:
 
@@ -184,5 +184,8 @@ All fetched and checked on 2026-12-13.
 |---|---|---|
 | 1 | [ISO 9001 Auditing Practices Group: Evidence collection (2016)](https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-EvidenceCollection.pdf) | Audit evidence should be verifiable |
 | 2 | [GitHub Docs: Configuring the retention period for checks, workflow runs, commit statuses, artifacts, and logs in your organization](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) | 90 days by default; 1 to 90 days public, 1 to 400 days private; checks, workflow runs and commit statuses since October 1, 2026; a new period applies only to new records |
+| 3 | [GitHub Docs: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | Code owners are requested for review automatically |
+| 4 | [GitHub Docs: Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | A ruleset can require code owners' reviews |
+| 5 | [GitHub Docs: Approving a pull request with required reviews](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/approving-a-pull-request-with-required-reviews) | Authors can't approve their own pull requests |
 
 <LabLinks labs={frontmatter.labs} />

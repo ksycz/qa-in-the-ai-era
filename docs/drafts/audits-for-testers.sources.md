@@ -39,6 +39,14 @@ Every source was fetched on **2026-12-13**, and every quote was checked again wo
 | https://github.blog/changelog/2026-07-17-actions-retention-will-cover-checks-workflow-runs-and-statuses/ (linked from the docs page; second source, not cited on the pages) | The date, and that the change is not retroactive | "Starting October 1, 2026, checks, workflow runs, and statuses will be governed by the same Actions retention setting"; "The change is not retroactive." |
 | https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts | Second source for 90 days | "By default, GitHub stores build logs and artifacts for 90 days" |
 
+## GitHub reviews (how-to, "The approval")
+
+| URL | Claim in the draft | What the source says |
+|---|---|---|
+| https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners | `CODEOWNERS` only requests the review | "Code owners are automatically requested for review when someone opens a pull request that modifies code that they own." |
+| https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets | A ruleset can require code owners' reviews | "Optionally, you can choose to require reviews from code owners." |
+| https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/approving-a-pull-request-with-required-reviews | An author can't approve their own pull request | "Pull request authors cannot approve their own pull requests." |
+
 ## Labs (pinned commits in data/labs.yaml)
 
 Read at the pins in `data/labs.yaml`: quality-golden-path `81851dc4`, ai-provenance-action `2cb9c115`. Every quality-golden-path file below is the same at `cf64fa33`, the lab's newest commit on 2026-12-13, at the lines quoted (`risks.yml` and `tests/send-transfer.test.ts` only gained lines at the end).
