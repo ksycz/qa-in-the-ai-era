@@ -45,4 +45,4 @@ Also stated as practice, not from a fetched source: the places boundaries hide (
 
 ## Lab examples
 
-quality-golden-path at the pinned commit 4bb973d3bc0eb6254530e387d13c1c81927db833: `requirements/daily-transfer-limit.md` (lines 20-37), `requirements/transfer-maximum.md` (lines 16-22), `tests/transfer-limit.test.ts` (lines 11-30), `tests/transfer-api.test.ts` (lines 178-202), `src/transfer-limit.ts` (lines 70-74), `tests/money.ts`, `e2e/transfer-day.e2e.ts` (lines 31-40).
+quality-golden-path at the pinned commit cac8b1a5fdaaf6f20944b9e493f7b1dbacb50486: `requirements/daily-transfer-limit.md` (lines 20-38), `requirements/transfer-maximum.md` (lines 16-23), `requirements/customer-id.md` (lines 10-25), `tests/transfer-limit.test.ts` (lines 11-40 and 109-126), `tests/transfer-api.test.ts` (lines 94-114 and 183-207), `tests/transfer-limit.property.test.ts` (line 13), `src/transfer-limit.ts` (lines 70-74), `tests/money.ts`, `e2e/transfer-day.e2e.ts` (lines 31-40).

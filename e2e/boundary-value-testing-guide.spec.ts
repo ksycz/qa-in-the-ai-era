@@ -14,6 +14,8 @@ test.describe('boundary value testing guide', () => {
   test('explains 2-value and 3-value boundary value analysis', async ({ page }) => {
     await expect(page.locator('article h3', { hasText: '2-value and 3-value BVA' })).toBeVisible();
     await expect(page.locator('article')).toContainText('5,000.00 and 5,000.01');
+    await expect(page.locator('article')).toContainText('Five rows sit on the limit: one cent under (4,999.99)');
+    await expect(page.locator('article')).toContainText('REQ-TL-10');
   });
 
   test('links to the how-to and to mutation testing', async ({ page }) => {

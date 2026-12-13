@@ -19,6 +19,7 @@ test.describe('write property-based tests guide', () => {
 
   test('says fast-check runs 100 times by default', async ({ page }) => {
     await expect(page.locator('article')).toContainText('fast-check runs each property 100 times by default');
+    await expect(page.locator('article')).toContainText('The golden path lab uses the second policy');
   });
 
   test('links to its concept page', async ({ page }) => {
