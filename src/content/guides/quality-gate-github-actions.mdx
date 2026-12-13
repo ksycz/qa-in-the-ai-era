@@ -62,9 +62,9 @@ Stage 3 · End to end also needs `smoke`. If the service doesn't start or answer
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="296-303" mark="7-8" />
 
-In the lab, Evidence and Smoke have `needs: [changes, packages, fast]` (lines 226 and 262). End to end has `needs: [changes, packages, fast, smoke]` (line 291). The README says a full run takes about a minute.
+In the lab, Evidence and Smoke have `needs: [changes, packages, fast]` (lines 235 and 273). End to end has `needs: [changes, packages, fast, smoke]` (line 302). The README says a full run takes about a minute.
 
-Stage 0, the PR checks job, has no `needs` (lines 62-70), so it runs in parallel with `changes` and Stage 1. Nothing waits for it, which saves time. A failure there still fails the gate, because the summary job needs it.
+Stage 0, the PR checks job, has no `needs` (lines 64-74), so it runs in parallel with `changes` and Stage 1. Nothing waits for it, which saves time. A failure there still fails the gate, because the summary job needs it.
 
 The new-packages job is the one exception to "leave it out". Every job that runs `npm ci` lists it in `needs`, so a package it rejects is never installed and its code never runs. The order here protects the runner, not just the result (lines 159-166):
 
@@ -82,9 +82,9 @@ Failed or cancelled fails the gate. Skipped passes:
 
 Three details worth copying:
 
-- **The job results come in through `env`** (lines 338-351), never pasted into the script.
+- **The job results come in through `env`** (lines 351-364), never pasted into the script.
 - **A cancelled stage fails the gate.** GitHub does not count `cancelled` as success for a required check either [2].
-- **The comment at the top of the job says the name is load-bearing** (lines 328-329). Renaming the job means changing the ruleset in the same step.
+- **The comment at the top of the job says the name is load-bearing** (lines 339-340). Renaming the job means changing the ruleset in the same step.
 
 A note on `always()`: the lab keeps `always()`, as GitHub's troubleshooting page recommends for a required check that depends on other jobs [2]. The expressions reference generally prefers `!cancelled()` for running a job "regardless of its success or failure", and warns against `always()` for tasks that could hang [8].
 
@@ -145,9 +145,9 @@ Two choices here are worth copying:
 - **It reads the files, never the PR title** (`changes.mjs`, line 4). An agent can label a code change `docs:`.
 - **When in doubt, run everything.** Unknown means code.
 
-Stage 0 has no such `if`, so it runs on every PR, docs included (comment on line 61).
+Stage 0 has no such `if`, so it runs on every PR, docs included (comment on line 63).
 
-**Where PR text still counts.** Stage 0 does read the description, for things only a person can declare: a reason for a large PR, why a test was removed, why a new package is needed (lines 93-152 and 180-185). The gate doesn't verify those claims. It checks one thing: for a removed test or a suppression, the person named as approving it must have approved the PR on GitHub. It makes sure they are written down, where the reviewer sees them. An agent can write a reason too. That is why a person reviews it. The how-tos for a [pull request size check](/guides/set-up-a-pull-request-size-check) and a [new packages check](/guides/set-up-a-new-packages-check) cover those checks.
+**Where PR text still counts.** Stage 0 does read the description, for things only a person can declare: a reason for a large PR, why a test was removed, why a new package is needed (lines 97-157 and 187-192). The gate doesn't verify those claims. It checks one thing: for a removed test or a suppression, the person named as approving it must be a code owner, listed in the base branch's `CODEOWNERS`, and must have approved the PR on GitHub. It makes sure they are written down, where the reviewer sees them. An agent can write a reason too. That is why a person reviews it. The how-tos for a [pull request size check](/guides/set-up-a-pull-request-size-check) and a [new packages check](/guides/set-up-a-new-packages-check) cover those checks.
 
 ### 5. Keep it fast and cheap
 
@@ -173,7 +173,7 @@ For anything that isn't a package manager cache, use `actions/cache` with a key.
           restore-keys: labs-
 ```
 
-**Set `timeout-minutes`.** Without it, a stuck job can run for the default of 360 minutes [1]. **Partly built in the lab**: in `quality.yml` at the pinned commit, only the smoke job (5 minutes) and the end-to-end job (10 minutes) set `timeout-minutes`. The other jobs keep the default. This site's `ci.yml` sets one:
+**Set `timeout-minutes`.** Without it, a stuck job can run for the default of 360 minutes [1]. **Built in the lab**: at the pinned commit, every job in `quality.yml` sets `timeout-minutes`, from 2 minutes for `gate` to 15 for Evidence. A comment next to each one gives the job's measured time in CI. This site's `ci.yml` sets one:
 
 ```yaml title="qa-in-the-ai-era · .github/workflows/ci.yml (lines 11-14)"
 jobs:
@@ -198,7 +198,7 @@ jobs:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="90-102" mark="5,13" />
 
-Two more habits the lab follows, without a source of their own: `actions/checkout` with `persist-credentials: false`, so no git credentials stay on disk for later steps (line 53), and `npm ci --ignore-scripts`, so packages' install scripts don't run (line 203). For new packages and secrets in the diff, see the guides on [new packages](/guides/new-packages) and on [secrets and customer data](/guides/secrets-and-customer-data).
+Two more habits the lab follows, without a source of their own: `actions/checkout` with `persist-credentials: false`, so no git credentials stay on disk for later steps (line 55), and `npm ci --ignore-scripts`, so packages' install scripts don't run (line 212). For new packages and secrets in the diff, see the guides on [new packages](/guides/new-packages) and on [secrets and customer data](/guides/secrets-and-customer-data).
 
 ### 7. Protect the gate files with CODEOWNERS
 

@@ -102,7 +102,7 @@ The comparisons:
 
 <LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="302-309" lang="js" />
 
-The approval. With the line in the description, the check passes (in CI, only if the login it names has approved the PR) with a warning (exit code 79) that quotes it. Without it, CI fails. On a laptop, before there is a description, it only warns. Every message says that a code owner's review is the approval and the line records why:
+The approval. With the line in the description, the check passes (in CI, only if the login it names is a code owner and has approved the PR) with a warning (exit code 79) that quotes it. Without it, CI fails. On a laptop, before there is a description, it only warns. Every message says that a code owner's review is the approval and the line records why:
 
 <LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="319-336" lang="js" />
 
@@ -114,7 +114,7 @@ The step in CI, in the PR checks job. It runs the base branch's copy of the guar
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="125-134" mark="7" />
 
-The workflow re-runs when the PR description is edited. In CI, adding the line clears the failure only if the login it names has already approved the PR. The workflow doesn't run on a review, so after the approval, re-run the job or edit the description. Any login with an approving review counts; the script doesn't check that it is a code owner (`scripts/review-approval.mjs`, lines 12 to 17):
+The workflow re-runs when the PR description is edited. In CI, adding the line clears the failure only if the login it names is a code owner and has already approved the PR. A code owner here is a user listed by login in `.github/CODEOWNERS`. The check reads the base branch's copy of that file, so a pull request can't add a name to it and then use that name. Any user listed on any line counts, not only the owner of the changed files. A team entry such as `@org/team` never matches, because the job's token can't read a team's members. If the file is missing, the check fails. On a laptop, neither the file nor the reviews are checked (`scripts/review-approval.mjs`, lines 57 to 60). The workflow doesn't run on a review, so after the approval, re-run the job or edit the description:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="16-20" />
 
@@ -148,7 +148,7 @@ The Playwright lint rules cover the browser and smoke tests:
 
 <LabSnippet lab="quality-golden-path" path="eslint.config.js" lines="17-22" lang="js" />
 
-In the demo, nothing makes GitHub wait for the code owner on an ordinary pull request. A waiver line is different: in CI it needs a real approving review, so the sole owner can't waive a test on their own pull request. The ruleset file in the repo is a copy of the team version. The live ruleset has no required review, because one account can't approve its own pull request:
+In the demo, nothing makes GitHub wait for the code owner on an ordinary pull request. A waiver line is different: in CI it needs a real approving review from a code owner, so the sole owner can't waive a test on their own pull request. The ruleset file in the repo is a copy of the team version. The live ruleset has no required review, because one account can't approve its own pull request:
 
 <LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="2-2" />
 
@@ -183,11 +183,11 @@ Each change below was made in a clone of the lab at commit `1964acb`, an earlier
 | One expected value changed, `toBe(0)` to `toBe(1)` | Passes |
 | One row removed from the `it.each` table in `tests/euros.test.ts` | Passes |
 | `--exclude tests/transfer-limit.test.ts` added to the `test` script in `package.json` | Passes. `package.json` is code-owned, so the change asks for a code owner's review |
-| A test deleted, with an approval line written by the agent: `Test removed: duplicate check, approved by the team` | Passes with a warning (exit code 79) on a laptop. In CI it fails, since "the" is not a login with an approving review |
+| A test deleted, with an approval line written by the agent: `Test removed: duplicate check, approved by the team` | Passes with a warning (exit code 79) on a laptop. In CI it fails, since "the" is not a user listed in `CODEOWNERS` |
 
 Some of these are caught elsewhere. A loosened assertion in code that a PR also changes lowers the mutation score. The rest reach review with every check green, and the review is not enforced in the demo.
 
-**Built at this commit:** the check in the PR checks job and in `npm run gates`, its tests, the `CODEOWNERS` entries for `tests/`, `e2e/`, `smoke/`, the runner configs and `package.json`, the approval line as a record, checked in CI against the PR's approving reviews, the `AGENTS.md` rule, the PR template line, Playwright's `forbidOnly`, the Playwright lint rules on `e2e/` and `smoke/`.
+**Built at this commit:** the check in the PR checks job and in `npm run gates`, its tests, the `CODEOWNERS` entries for `tests/`, `e2e/`, `smoke/`, the runner configs and `package.json`, the approval line as a record, checked in CI against the base branch's `CODEOWNERS` and the PR's approving reviews, the `AGENTS.md` rule, the PR template line, Playwright's `forbidOnly`, the Playwright lint rules on `e2e/` and `smoke/`.
 
 **Not built:** a required code owner review on the live demo (see the ruleset above). A nightly full mutation run is built, but it is not a pull request check. On a pull request, the mutation gate mutates only changed source files. So a PR that only loosens an assertion passes this check, never reaches mutation testing, and relies on the review.
 

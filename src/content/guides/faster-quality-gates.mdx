@@ -73,7 +73,7 @@ Independent jobs already run side by side. A matrix runs one job many times with
 
 ### Set time limits
 
-A hung job can run for hours. `timeout-minutes` is "the maximum number of minutes to let a job run before GitHub automatically cancels it", and the default is 360. Set it per job, a few times the normal duration. Inside the job, Playwright's `--global-timeout` caps the whole test run.
+A hung job can run for hours. `timeout-minutes` is "the maximum number of minutes to let a job run before GitHub automatically cancels it", and the default is 360. Set it per job, a few times the normal duration. The golden path sets one on every job, from 2 to 15 minutes, with the measured time in a comment next to it. Inside the job, Playwright's `--global-timeout` caps the whole test run.
 
 ## What changes with AI
 

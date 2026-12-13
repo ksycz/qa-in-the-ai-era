@@ -128,7 +128,7 @@ An agent stuck on a red test can make it green by deleting it. This check counts
 
 <LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="5-16" lang="js" mark="6-10" />
 
-The line records why. In CI, the name in it must be a GitHub login with an approving review on the PR. On its own it approves nothing: the approval is a code owner's review on GitHub, because `tests/`, `e2e/`, `smoke/` and the runner configs are in `.github/CODEOWNERS`. That review is required by the team ruleset; the live demo can't require it, as row 10 of the [table below](#which-items-a-gate-can-check-and-which-need-a-person) explains. A loosened assertion, such as `toBe` changed to `toBeDefined`, keeps the count the same. Mutation testing or the reviewer has to catch that.
+The line records why. In CI, the name in it must be a code owner, a user listed in the base branch's `.github/CODEOWNERS`, with an approving review on the PR. On its own it approves nothing: the approval is a code owner's review on GitHub, because `tests/`, `e2e/`, `smoke/` and the runner configs are in `.github/CODEOWNERS`. That review is required by the team ruleset; the live demo can't require it, as row 10 of the [table below](#which-items-a-gate-can-check-and-which-need-a-person) explains. A loosened assertion, such as `toBe` changed to `toBeDefined`, keeps the count the same. Mutation testing or the reviewer has to catch that.
 
 ### 6. The PR says what was tested, and what wasn't
 
@@ -175,7 +175,7 @@ The table maps the template to the golden path lab, at the pinned commit. "Built
 | 3. Boundaries | **A person.** Required in `AGENTS.md`; mutation testing catches a missing boundary test indirectly. | Review |
 | 4. Tests catch bugs | **Built.** Mutation score of at least 80% on changed code, read from `quality.yml`. | Evidence, beside Stages 2 and 3 |
 | 5. Explored by hand | **A person.** In the lab's definition: the PR says under "How to test locally" what was tried and what it found. The gate only checks that this section has more than the default commands. | Review |
-| 6. Nothing removed or weakened | **Built.** `check:tests` compares test titles, assertions and skips with `main`. A drop needs a `Test removed:` line saying why; the approval is a code owner's review on GitHub, and in CI the named login must have approved the PR. | PR checks, and review |
+| 6. Nothing removed or weakened | **Built.** `check:tests` compares test titles, assertions and skips with `main`. A drop needs a `Test removed:` line saying why; the approval is a code owner's review on GitHub, and in CI the named login must be a code owner and have approved the PR. | PR checks, and review |
 | 7. Non-functional | **A person.** In the lab's definition: added where the risk calls for them. No automated non-functional check runs yet; accessibility checks are on the roadmap as "Later". | Review |
 | 8. Synthetic data | **Built for patterns.** gitleaks for secrets; `check:data` for card numbers and IBANs. | PR checks |
 | 9. What was and wasn't tested | **Built.** `check:description` requires "What and why", "How to test locally", "Not tested, and why" and "Checklist" on every PR, and on a code change the requirement, risks touched and test intent under "Tier 1 only". Whether the answers are true is for the reviewer. | PR checks, and review |

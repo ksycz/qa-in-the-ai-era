@@ -127,7 +127,7 @@ For unit tests, Vitest's `--changed` and `vitest related` do the same for tests.
 
 ### 7. Shard only when tests are long
 
-Playwright splits tests with `--shard=1/4` and so on, and Vitest has `--shard` too. Run the shards as a matrix and merge their blob reports. Each shard repeats checkout, install and browser setup. In the lab the end-to-end tests themselves take 3-6 s, so sharding would add time. Start to think about it when the tests, not the setup, take minutes.
+Playwright splits tests with `--shard=1/4` and so on, and Vitest has `--shard` too. Run the shards as a matrix and merge their blob reports. Each shard repeats checkout, install and browser setup. In the lab the end-to-end tests themselves take 2-6 s, so sharding would add time. Start to think about it when the tests, not the setup, take minutes.
 
 ### 8. Set time limits
 

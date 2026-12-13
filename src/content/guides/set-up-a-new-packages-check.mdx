@@ -20,6 +20,9 @@ labs:
   - lab: quality-golden-path
     label: quality.yml · the check in CI, and installs without scripts
     path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: renovate.json · a 3-day wait for npm updates, no automerge
+    path: renovate.json
   - lab: playwright-test-ai-inspector
     label: ai/dep-gate/gate.mts · age and download floors
     path: ai/dep-gate/gate.mts
@@ -42,7 +45,7 @@ This page is for testers and leads who want a check on the packages a pull reque
 3. **Show the reviewer the [warning signs](/guides/new-packages#warning-signs-of-a-suspicious-package)**, or turn two of them into age and download floors. See [the inspector lab](#in-the-lab-playwright-test-ai-inspector).
 4. **Turn install scripts off in CI and on the laptop**: `npm ci --ignore-scripts` in CI, `ignore-scripts=true` in the repo's `.npmrc`. Check which npm version you actually run. See both labs.
 5. **Pin exact versions and commit the lockfile.** See the golden path.
-6. **Wait before taking new versions**, for example with Renovate. See the inspector lab.
+6. **Wait before taking new versions**, for example with Renovate. See both labs.
 7. **Ask a person before an agent installs a new package on the laptop.** This is planned in the golden path, not built.
 
 What each layer stops and misses is in [the layers table](#layers-what-each-one-stops-and-misses).
@@ -77,7 +80,7 @@ The job in CI. A second checkout puts the base branch's copy of the script in `t
 
 This protects the check's code, not the workflow file. On a pull request, GitHub runs the workflow from the pull request itself, so a pull request could still rewrite this job. A required code owner's review of `.github/` is what closes that, and the live demo can't enforce one, because one account can't approve its own pull request.
 
-Every job that needs packages installs exactly the lockfile, without install scripts. The same step is at lines 234-235, 274-275 and 304-305:
+Every job that needs packages installs exactly the lockfile, without install scripts. The same step is at lines 245-246, 285-286 and 315-316:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="210-212" />
 
@@ -89,9 +92,17 @@ Every direct dependency in `package.json` has an exact version, with no `^` or `
 
 <LabSnippet lab="quality-golden-path" path="package.json" lines="35-51" mark="14-17" />
 
-**Built at this commit:** the check above, in its own job that every install waits for and run from the base branch's copy, `npm ci --ignore-scripts` in CI, exact versions and the lockfile, the `AGENTS.md` rule.
+The repo also has a Renovate configuration. Renovate is a tool that opens pull requests to update dependencies. Here it waits 3 days after an npm release before it proposes the update:
 
-**Planned, not built yet.** Renovate is on the lab's roadmap. The other three are decisions in the owner's notes and aren't in the repo yet:
+<LabSnippet lab="quality-golden-path" path="renovate.json" lines="10-16" />
+
+Nothing merges on its own. A person merges each update, as with any other pull request:
+
+<LabSnippet lab="quality-golden-path" path="renovate.json" lines="34-40" />
+
+**Built at this commit:** the check above, in its own job that every install waits for and run from the base branch's copy, `npm ci --ignore-scripts` in CI, exact versions and the lockfile, the `AGENTS.md` rule, and the Renovate configuration with its 3-day wait.
+
+**Planned, not built yet.** Three decisions in the owner's notes that aren't in the repo yet:
 
 - **Planned:** an agent guard rule that asks before `npm install <new name>` or `npx` of a tool the project doesn't have. The guard in `.claude/hooks/command-guard.ts` has no such rule today, and its `hookAnswer` only acts on `block`, so an "ask" answer would need a change there too:
 
@@ -99,9 +110,6 @@ Every direct dependency in `package.json` has an exact version, with no `^` or `
 
 - **Planned:** warning signs (age, downloads, install script) printed by the check for the reviewer.
 - **Planned:** `ignore-scripts=true` in the repo's `.npmrc`, after a trial, so local installs skip install scripts too. The golden path has no `.npmrc` at this commit.
-- **Planned:** Renovate with a waiting period for new versions, item 2 under "Next" in the roadmap:
-
-<LabSnippet lab="quality-golden-path" path="ROADMAP.md" lines="77" />
 
 The guard idea is covered in more depth on the [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) page. In short, it protects the laptop, where the CI check comes too late.
 
@@ -150,7 +158,7 @@ And Renovate waits 3 days before it proposes an npm update, with a test that kee
 | `npm ci --ignore-scripts` in CI | Install scripts in CI; any drift from the lockfile | The laptop; code that runs later when a test imports the package. In both labs every job that installs waits for the package check, so a rejected package is never installed | Built (both labs) |
 | `ignore-scripts=true` in the repo's `.npmrc` (or npm 12's default block with an `allowScripts` list) | Install scripts on the laptop too | `npx`, which runs the tool itself; packages that really need a build step; an allow list the agent edits itself | Built (inspector), **planned** (golden path) |
 | Lockfile and exact versions | A package changing under you without a pull request | A bad package added on purpose, in a reviewed pull request | Built (golden path exact; inspector lockfile only) |
-| Waiting period for new versions (Renovate, `min-release-age`) | A freshly hijacked version of a package you already use | A brand-new package: this layer is about updates | Built (inspector, 3 days), **planned** (golden path) |
+| Waiting period for new versions (Renovate, `min-release-age`) | A freshly hijacked version of a package you already use | A brand-new package: this layer is about updates | Built (both labs, 3 days) |
 
 The golden path's check reads only the dependency sections of `package.json`, and only the names in them, so it doesn't see transitive packages, or a version that is an alias, a git URL or a tarball URL (npm's `package.json` docs list all three as valid). The inspector's gate also checks every new or changed lockfile entry's host, https and integrity, but applies the age and download floors only to packages named in `package.json`. Neither sees `npx` calls, or anything installed without being saved.
 
