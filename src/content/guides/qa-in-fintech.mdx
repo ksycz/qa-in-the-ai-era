@@ -6,9 +6,9 @@ order: 10
 gateJobs: []
 format: concept
 pair: test-a-payment-flow
-tldr: In payments, the costly bugs are a cent lost to rounding, a transfer sent twice, two requests that race past a limit, or a day that ends an hour early. Store amounts as whole minor units, make every write idempotent, check ledger invariants and reconcile, model payment states, and test with made-up card numbers and IBANs only.
+tldr: In payments, the costly bugs are a cent lost to rounding, a transfer sent twice, two requests that race past a limit, or a day that ends an hour early. Store amounts as whole minor units, make every write idempotent, check ledger invariants and reconcile, model payment states, and test with the provider's published test card numbers and IBANs only.
 author: Katarzyna Vaňous
-reviewed: 2026-12-12
+reviewed: 2026-12-13
 tags: [fintech, payments, idempotency, ledger, test data]
 labs:
   - lab: quality-golden-path
@@ -69,7 +69,7 @@ Invariants are a good fit for [property-based tests](/guides/property-based-test
 
 Networks fail. A client sends a payment, the connection drops, and the client doesn't know if it arrived. If it retries, the payment may be sent twice. **Idempotency** means a repeat of the same request has the same effect as one request.
 
-The common answer is an **idempotency key**: a unique value the client sends with the request. The IETF draft for the `Idempotency-Key` HTTP header says the key lets the server "recognize subsequent retries of the same request" [2]. It also says the key must not be reused with a different payload, and suggests status 422 when it is [2]. Stripe saves the first result and returns it for a retry, and errors if the parameters differ [3]. Adyen also returns the first response "without duplication" [4].
+The common answer is an **idempotency key**: a unique value the client sends with the request. The IETF draft for the `Idempotency-Key` HTTP header says the key lets the server "recognize subsequent retries of the same request" [2]. It also says the key must not be reused with a different payload, and suggests status 422 when it is [2]. In API v1, Stripe saves the first result and returns it for a retry, and errors if the parameters differ [3]. Adyen also returns the first response "without duplication" [4].
 
 Duplicates also come from message queues and webhooks, which often deliver a message at least once. The consumer must handle the same message twice.
 
@@ -107,7 +107,7 @@ Most providers don't run your consumer contracts. So check your side against the
 
 Real card numbers and IBANs (International Bank Account Numbers) don't belong in tests, fixtures, logs or screenshots. Providers publish test values for this. Stripe's docs say: "Don't use real card details." [6] They give test numbers such as `4242 4242 4242 4242` [6].
 
-A **payment data scan** in CI catches real-looking numbers before they are committed. It checks the Luhn checksum for card numbers and the mod 97 check for IBANs, so ordinary long numbers aren't flagged. See [no real payment data](/guides/no-real-payment-data) and [set up a payment data scan](/guides/set-up-a-payment-data-scan).
+A **payment data scan** in CI catches real-looking numbers before they are merged. By then they are already in the branch's git history. The scan checks the Luhn checksum for card numbers and the mod 97 check for IBANs, so most ordinary long numbers aren't flagged (about one in ten random digit strings still passes Luhn). See [no real payment data](/guides/no-real-payment-data) and [set up a payment data scan](/guides/set-up-a-payment-data-scan).
 
 ## What changes with AI
 

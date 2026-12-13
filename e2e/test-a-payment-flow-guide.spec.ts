@@ -17,6 +17,12 @@ test.describe('test a payment flow guide', () => {
     await expect(article).toContainText('Only part of the ledger invariant, and no reconciliation.');
   });
 
+  test('the concurrency check caps the approved total, not the number of approvals', async ({ page }) => {
+    const article = page.locator('article');
+    await expect(article).toContainText('The approved total must never be more than the limit.');
+    await expect(article).toContainText('two may pass, and the third must be rejected');
+  });
+
   test('links to the concept page', async ({ page }) => {
     await expect(page.locator('article a[href="/guides/qa-in-fintech"]').first()).toBeVisible();
   });
