@@ -26,6 +26,9 @@ labs:
   - lab: quality-golden-path
     label: tests/money.ts · euros to whole cents
     path: tests/money.ts
+  - lab: quality-golden-path
+    label: tests/transfer-limit.property.test.ts · the maximum written from the requirement
+    path: tests/transfer-limit.property.test.ts
 status: draft
 ---
 import LabSnippet from '../../components/code/LabSnippet.astro';
@@ -54,9 +57,9 @@ Find every number that changes the result: a maximum, a minimum, a length, a dat
 
 If the requirement doesn't answer one of these, ask before you write a test. Don't take the answer from the code. The code is what you are testing.
 
-In the lab, the daily limit requirement answers all four. "Less than or equal to" makes it inclusive, amounts are whole cents, and the examples table shows both sides:
+In the lab, the daily limit requirement answers all four. "Less than or equal to" makes it inclusive, amounts are whole cents, and the examples table shows both sides, with a row one cent under the limit, one exactly at it and one a cent over:
 
-<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="20-37" />
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="20-38" mark="13-15" />
 
 ### 2. List partitions and boundaries in a table
 
@@ -70,11 +73,11 @@ Before any code, write a table. One row per partition, valid and invalid, then t
 | Invalid: over the maximum for one transfer | from 10,000.01 | 10,000.01 | `AMOUNT_TOO_LARGE` |
 | Invalid: not whole cents | 0.005, NaN | none (unordered) | `INVALID_AMOUNT` |
 
-For **2-value** BVA, test each boundary value and its neighbour across the edge: 0.00 and 0.01, 5,000.00 and 5,000.01, 10,000.00 and 10,000.01. For **3-value** BVA on the money rule, add each boundary value's other neighbour: -0.01 and 0.02 around the 0.00/0.01 edge, 4,999.99 and 5,000.02 around the 5,000.00/5,000.01 edge.
+For **2-value** BVA, test each boundary value and its neighbour across the edge: 0.00 and 0.01, 5,000.00 and 5,000.01, 10,000.00 and 10,000.01. For **3-value** BVA on the money rule, add each boundary value's other neighbour: -0.01 and 0.02 around the 0.00/0.01 edge, 4,999.99 and 5,000.02 around the 5,000.00/5,000.01 edge. The lab's tables have the rows just under each limit, 4,999.99 and 9,999.99.
 
-The maximum is checked before the daily limit (REQ-TL-7). With the default limit, 10,000.00 is rejected with `LIMIT_EXCEEDED` and 10,000.01 with `AMOUNT_TOO_LARGE`: the edge changes the reason, not the decision. To see 10,000.00 approved you need a daily limit above 10,000.00. A boundary can depend on another input, so list the setup each row needs. The lab's maximum requirement does this with a 20,000.00 limit:
+The maximum is checked before the daily limit (REQ-TL-7). With the default limit, 10,000.00 is rejected with `LIMIT_EXCEEDED` and 10,000.01 with `AMOUNT_TOO_LARGE`: the edge changes the reason, not the decision. To see 10,000.00 approved you need a daily limit above 10,000.00. A boundary can depend on another input, so list the setup each row needs. The lab's maximum requirement does this with a 20,000.00 limit, from one cent under the maximum to one cent over:
 
-<LabSnippet lab="quality-golden-path" path="requirements/transfer-maximum.md" lines="16-22" />
+<LabSnippet lab="quality-golden-path" path="requirements/transfer-maximum.md" lines="16-23" mark="5-7" />
 
 ### 3. Write a table-driven test
 
@@ -85,6 +88,14 @@ The lab's examples table, as a test:
 <LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="11-30" />
 
 A failure reads as "sent €0 today, sends €5000.01 → LIMIT_EXCEEDED, €5000 left". You know the edge without opening the file.
+
+The row one cent under the limit, 4,999.99, has a test of its own beside the table:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="32-40" />
+
+The maximum for one transfer gets the same three values, each as a test with the 20,000.00 limit from the requirement:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="109-126" />
 
 A pattern you can copy, one row per boundary:
 
@@ -119,7 +130,7 @@ A boundary test is only useful if it fails when the boundary moves. Check it in 
 
 <LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="70-74" />
 
-Change `<=` to `<`. The row at exactly 5,000.00 should fail. Then try `<=` to `===`, the syllabus's example of a bug only 3-value BVA catches [1]. A row just under the limit should fail. If no test fails, add the missing row.
+Change `<=` to `<`. The row at exactly 5,000.00 should fail. Then try `<=` to `===`, the syllabus's example of a bug only 3-value BVA catches [1]. A row just under the limit should fail: in the lab, that is the 4,999.99 test. If no test fails, add the missing row.
 
 **With mutation testing.** Stryker makes these changes for you. Its equality operator mutators include `a <= b` to `a < b` and `a < b` to `a <= b` [4]. Run it on the changed code. A surviving mutant on a comparison is a boundary with no test. See [Mutation](/test-types/mutation).
 
@@ -141,7 +152,7 @@ Change `<=` to `<`. The row at exactly 5,000.00 should fail. Then try `<=` to `=
 
 - **Dates and time zones.** A daily limit resets at midnight, but whose midnight? Test one second before and one second after the reset, in the time zone the requirement names. Control the clock in the test. The lab leaves time zones and "when today starts" out of scope, so it has no reset test.
 - **An agent moves the expected value.** If a boundary test fails and the fix changes the test's expected result, stop and check the requirement. See [No tests removed or skipped](/guides/no-tests-removed).
-- **An agent imports the limit from the code.** A test that uses `MAX_TRANSFER_CENTS` from `src` agrees with any value it holds. Write the number. See [Tests from requirements](/guides/tests-from-requirements).
+- **An agent imports the limit from the code.** A test that uses `MAX_TRANSFER_CENTS` from `src` agrees with any value it holds. Write the number. The lab's property tests used to import it. They now write `eur(10_000)` with a comment naming REQ-TL-7. See [Tests from requirements](/guides/tests-from-requirements).
 - **Several invalid values in one row.** The first rejection hides the others. One invalid value per row.
 
 ## Sources
