@@ -1,0 +1,143 @@
+---
+title: Boundary value testing
+description: Equivalence partitions and boundary value analysis, where off-by-one bugs come from, and why agents test the middle of a range and miss the edges.
+section: foundations
+order: 11
+format: concept
+pair: write-boundary-value-tests
+gateJobs: []
+tldr: Split each input into partitions the code should treat the same, valid and invalid. Then test the edges of each partition, because that is where off-by-one bugs live. Agents tend to test the middle of a range, use the code's own constants and skip the invalid side, so take the limits from the requirement.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [boundary value analysis, equivalence partitioning, test design, ISTQB, off-by-one]
+labs:
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · the examples table states the boundaries
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: tests/transfer-limit.test.ts · one row per boundary
+    path: tests/transfer-limit.test.ts
+  - lab: quality-golden-path
+    label: tests/transfer-api.test.ts · key lengths 0, 1, 100 and 101
+    path: tests/transfer-api.test.ts
+  - lab: quality-golden-path
+    label: e2e/transfer-day.e2e.ts · one cent over, then the last cent
+    path: e2e/transfer-day.e2e.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+A daily transfer limit is 5,000.00 EUR. The requirement says reaching the limit exactly is allowed. The code says `<` where it should say `<=`. A customer who has sent nothing today tries to send exactly 5,000.00, and the transfer is rejected.
+
+Tests at 100.00, 2,500.00 and 9,000.00 all pass with this bug. Only a test at exactly 5,000.00 fails. The bug sits on the edge, so only a test on the edge finds it.
+
+That is the idea behind **boundary value analysis** (BVA): test the values where the behaviour changes, not values in the middle. The ISTQB Foundation Level syllabus gives the reason: "developers are more likely to make errors with these boundary values" [1]. BVA builds on a simpler technique, **equivalence partitioning** (EP), so this page explains both.
+
+## How it works
+
+### Equivalence partitions
+
+An **equivalence partition** is a group of values that the code should treat the same way. The ISTQB syllabus says EP divides data into partitions "based on the expectation that all the elements of a given partition are to be processed in the same way" [1]. If one value from a partition finds a bug, any other value from it should find the same bug. So one test per partition is enough for EP [1].
+
+A partition holding values the code should accept is a **valid partition**. One holding values it should reject is an **invalid partition** [1]. For the amount of one transfer, in whole cents, the partitions are:
+
+| Partition | Values | Expected result |
+|---|---|---|
+| Invalid: zero or less | ..., -1, 0 | rejected `INVALID_AMOUNT` |
+| Valid: fits the limit | 1 to what is left today | approved |
+| Invalid: over the limit | what is left + 1 and up | rejected `LIMIT_EXCEEDED` |
+| Invalid: not a whole number of cents | 0.5, NaN, Infinity | rejected `INVALID_AMOUNT` |
+
+Partitions are not only for inputs. The syllabus lists outputs, configuration items, internal values and "time-related values" too [1]. They must not overlap, and none may be empty [1].
+
+Full EP coverage means every partition, **including the invalid ones**, has at least one test [1]. Test one invalid value per test. If a test sends a zero amount and a bad customer id together, the first rejection hides the second.
+
+### Boundary values
+
+BVA works on **ordered** partitions, where values have a smallest and largest member [1]. The smallest and largest values of a partition are its **boundary values** [1]. For a 5,000.00 limit with nothing sent today, the boundary between "fits" and "over the limit" has two boundary values: 5,000.00 (the largest valid amount) and 5,000.01 (the smallest invalid amount).
+
+The syllabus describes the typical bug BVA finds: implemented boundaries "misplaced to positions above or below their intended positions or are omitted altogether" [1]. That is an **off-by-one** bug: the edge moved by one step, here one cent.
+
+### 2-value and 3-value BVA
+
+The syllabus covers two versions [1]:
+
+- **2-value BVA.** For each boundary value, test it and its closest neighbour in the next partition. For the limit: 5,000.00 and 5,000.01.
+- **3-value BVA.** For each boundary value, test it and both its neighbours. For the limit: 4,999.99, 5,000.00 and 5,000.01 around the largest valid value, plus 5,000.02 around the smallest invalid one.
+
+3-value BVA is stricter. The syllabus's example: a check meant as `x ≤ 10` is written as `x = 10`. The 2-value tests, 10 and 11, both pass. Only 9, from 3-value BVA, catches it [1]. Use 2-value BVA by default, and 3-value BVA where the risk is high, such as money.
+
+### Where boundaries hide
+
+Boundaries are not only "a number between 1 and 100". Look for them in:
+
+- **Amounts with cents.** The step is one cent, not one euro. The neighbour of 5,000.00 is 5,000.01. Store money as whole cents, so 0.1 + 0.2 never meets the limit by accident.
+- **Strings.** A key of 1 to 100 characters has boundaries at 0, 1, 100 and 101 characters.
+- **Lists and pages.** An empty list, one item, the page size and the page size plus one.
+- **Dates and times.** The last second of a day, the first second of the next, 29 February, and the hour a clock changes for summer time. "Today" depends on a time zone, so a limit that resets each day has a boundary at midnight in the zone the requirement names.
+- **Limits that reset.** A daily limit has two boundaries: the amount and the moment the day changes. A transfer one second before midnight counts against today. One second after counts against tomorrow.
+- **Outputs.** A balance that must never be negative has a boundary at zero.
+
+### Relation to other techniques
+
+- **Property-based testing** states a rule that must hold for any input and lets a tool try many values. Random values rarely land exactly on a boundary, so a good property test builds the boundary on purpose. See [Property-based tests](/guides/property-based-tests) and [Write property-based tests](/guides/write-property-based-tests).
+- **Mutation testing** changes the code in small ways and checks that a test fails. Stryker's boundary mutants turn `a <= b` into `a < b` and `a < b` into `a <= b` [4]. A suite without a test at the exact boundary lets these mutants survive. See [Mutation](/test-types/mutation).
+- **Risk-based testing** tells you where to spend 3-value BVA. Money, identity and access get all three values per boundary. See [Risk-based testing](/guides/risk-based-testing).
+
+### In the lab
+
+In the golden path the daily transfer limit is a requirement with an examples table. Four rows sit on the limit: exactly 5,000.00, one cent over, the last cent, and two cents when one is left:
+
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="28-37" />
+
+The idempotency key must be 1 to 100 characters. The tests check both valid edges and both invalid neighbours:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="178-202" />
+
+## What changes with AI
+
+An agent asked to "add tests for the limit" writes tests that look complete. Three habits make them miss the edges:
+
+- **It tests the middle of the range.** Values like 100.00 and 2,500.00 are easy to explain and always pass. They cover the valid partition and no boundary.
+- **It takes the limits from the code.** An agent reads `MAX_TRANSFER_CENTS` in the code and uses it in the test. If the constant is wrong, the test agrees with it. The limit must come from the requirement, written as a literal value such as 10,000.00. See [Tests from requirements](/guides/tests-from-requirements).
+- **It misses the invalid side.** It tests what should work and forgets zero, negative amounts, one cent over and the 101st character.
+
+When a boundary test fails, an agent may "fix" it by moving the expected value, for example from `approved` to `rejected` at exactly 5,000.00. The test is then green and wrong. A failing boundary test is a question for the requirement, not for the test. See [No tests removed or skipped](/guides/no-tests-removed).
+
+Agents can't find boundaries a requirement doesn't state. "Up to 5,000 EUR" does not say if 5,000 is allowed. Write the limit as "less than or equal to", with examples on both sides. See [Write testable requirements](/guides/write-testable-requirements).
+
+## Pitfalls
+
+- **Unclear wording.** "Up to", "under", "between 1 and 100" and "within 24 hours" can each mean inclusive or exclusive. Ask before you write the test.
+- **The wrong step size.** For money in cents the neighbour is one cent away. Testing 5,000 and 5,001 euros skips 5,000.01.
+- **Floating-point money.** In JavaScript, `1.15 * 100` is not exactly 115. Keep amounts in whole cents and convert with rounding in one helper.
+- **Only the valid side.** A test that 5,000.00 is approved without a test that 5,000.01 is rejected doesn't pin the boundary.
+- **Testing the code's constant.** `expect(MAX).toBe(MAX)` proves nothing. Use the number from the requirement.
+- **Boundaries no one wrote down.** Upper limits on strings, list sizes and dates are often missing from the requirement. Ask for them.
+
+## Remember
+
+- Partition first: valid and invalid, then test each partition at least once.
+- Test each boundary value and its neighbour across the edge (2-value). Add the neighbour on the other side for risky rules (3-value).
+- The step size matters: one cent, one character, one second.
+- Take the limits from the requirement, never from the code.
+- A failing boundary test means "check the requirement", not "change the expected value".
+- A surviving `<` to `<=` mutant means a boundary has no test.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level Syllabus v4.0.1 (2024), sections 4.2.1 and 4.2.2](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Equivalence partitions, valid and invalid partitions, EP coverage, BVA on ordered partitions, boundary values, typical defects, 2-value and 3-value BVA, the `x ≤ 10` example |
+| 2 | [Vitest: test.each](https://vitest.dev/api/test) | Table-driven tests with names built from the row |
+| 3 | [Playwright: Parameterize tests](https://playwright.dev/docs/test-parameterize) | One test per row, each with a unique name |
+| 4 | [Stryker: Supported mutators](https://stryker-mutator.io/docs/mutation-testing-elements/supported-mutators/) | Boundary mutants: `<` to `<=` and `<=` to `<` |
+
+Related pages: [Write boundary value tests](/guides/write-boundary-value-tests), [Boundary value](/test-types/boundary-value), [Mutation testing](/guides/mutation-testing), [Tests from requirements](/guides/tests-from-requirements), [Unit tests](/test-types/unit).
+
+<LabLinks labs={frontmatter.labs} />
