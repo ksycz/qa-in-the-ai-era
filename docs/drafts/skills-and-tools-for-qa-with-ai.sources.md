@@ -31,6 +31,10 @@ Every source was fetched on **2026-12-13**. Each claim below was checked against
 | same | `` !`command` `` runs shell commands | "The !`<command>` syntax runs shell commands before the skill content is sent to Claude." |
 | same | `disable-model-invocation` stops automatic use | "set disable-model-invocation: true in its frontmatter" |
 | same | Trigger checks | "Check the description includes keywords users would naturally say"; "Verify the skill appears in What skills are available?"; "Invoke it directly with /skill-name if the skill is user-invocable" |
+| same | Bundled skills `/debug` and `/code-review` | "Claude Code includes a set of bundled skills, such as /doctor , /code-review , /batch , /debug , /loop , and /claude-api ." (spaces as rendered around inline code) |
+| https://code.claude.com/docs/en/best-practices | Failing test first | "write a failing test that reproduces it, then fix it" |
+| same | Ask for evidence | "ask Claude for evidence : the command it ran and its output, or the screenshot. “All tests pass” on its own tells you very little" |
+| same | Review against the spec | "Review against your spec"; "use a subagent to review the rate limiter diff against SPEC.md, check every requirement is implemented and the listed edge cases have tests" |
 | https://code.claude.com/docs/en/mcp | MCP servers and prompt injection | "Verify you trust each server before connecting it. Servers that fetch external content can expose you to prompt injection risk." |
 | https://code.claude.com/docs/en/security | Definition of prompt injection | "Prompt injection is a technique where an attacker attempts to override or manipulate an AI assistant’s instructions by inserting malicious text." |
 
@@ -55,6 +59,14 @@ Every source was fetched on **2026-12-13**. Each claim below was checked against
 | same | Needs a licence, or an organization policy for members without one; the organization pays for that usage | "To allow organization members without a Copilot license to use Copilot code review, you must enable two policies"; "It allows the enterprise or organization to incur charges" |
 | same | Doesn't count toward approvals by default; can if enabled | "By default, Copilot's reviews do not count toward required approvals for the pull request. When Copilot approvals are enabled ..." |
 | https://docs.github.com/en/copilot/concepts/agents/about-agent-skills | Copilot skill folders; open standard | "Project skills, stored in your repository (.github/skills, .claude/skills, or .agents/skills)"; "The Agent Skills specification is an open standard" |
+
+| https://docs.github.com/en/copilot/get-started/best-practices | Always validate; automated tests | "it is still a tool capable of making mistakes, and you should always validate the code it suggests"; "Use automated tests and tooling to check Copilot's work." |
+
+## Playwright MCP on playwright.dev
+
+| URL | Claim in the draft | What the source says |
+|---|---|---|
+| https://playwright.dev/docs/getting-started-mcp | Official Playwright MCP page; accessibility snapshots | "enabling LLMs to interact with web pages using structured accessibility snapshots"; "Playwright MCP operates on the page's accessibility tree, not pixels." |
 
 ## Skill libraries (project READMEs)
 

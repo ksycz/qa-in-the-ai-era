@@ -49,7 +49,7 @@ A skill is not the same as `AGENTS.md`. `AGENTS.md` is read every session. A ski
 
 ### Skills worth having in a QA workflow
 
-The skills below come from **Superpowers**, an MIT-licensed skills library [11]. Each one is a habit a good tester already asks of a developer. The descriptions are the project's own.
+The skills below come from [Superpowers](/radar#superpowers), an MIT-licensed skills library [11]. Each one is a habit a good tester already asks of a developer. The descriptions are the project's own.
 
 | Skill | What it does [11] | Why a tester cares |
 |---|---|---|
@@ -57,6 +57,16 @@ The skills below come from **Superpowers**, an MIT-licensed skills library [11].
 | `systematic-debugging` | A "4-phase root cause process" | Stops the agent guessing fixes, or adding retries and sleeps to a flaky test |
 | `verification-before-completion` | "Ensure it's actually fixed": run the check and read its output before claiming success | "Done" comes with evidence, not a summary |
 | `requesting-code-review` | Reviews the work and "reports issues by severity" | A second read before the PR, sorted by what matters |
+
+The habits behind these skills are not one project's idea. The tool vendors recommend them in their own docs:
+
+- **Failing test first.** Claude Code's best practices suggest asking the agent to "write a failing test that reproduces it, then fix it" [13].
+- **Debugging and review as skills.** Claude Code ships bundled skills such as `/debug` and `/code-review` [3].
+- **Evidence before "done".** Ask the agent for "the command it ran and its output". "All tests pass" alone "tells you very little" [13].
+- **Review against the plan.** Claude Code's docs describe a review that checks the diff against the spec, requirement by requirement [13].
+- **Check the agent's work.** GitHub's Copilot docs say "you should always validate the code it suggests", and to use automated tests to check it [14].
+
+The table shows what Superpowers says about its own skills. The list above shows the vendors recommend the same habits.
 
 Anthropic's own `anthropics/skills` repository is a good place to read examples. It says its skills are "provided for demonstration and educational purposes only" [12]. Read them to learn the shape. Don't assume they are tuned for your work.
 
@@ -66,9 +76,9 @@ Anthropic's own `anthropics/skills` repository is a good place to read examples.
 
 | Tool | What it does | What it needs | Cost to watch |
 |---|---|---|---|
-| [Playwright MCP](/radar#playwright-mcp) | A server that lets an agent drive a real browser through "structured accessibility snapshots" instead of screenshots [8] | Node.js 20 or newer, and an MCP client such as VS Code or Claude Desktop [8] | Tool schemas and page snapshots fill the context. Its README says coding agents may do better with Playwright CLI plus skills, which are "more token-efficient" [8] |
-| Playwright test agents | Three agent definitions: a **planner** writes a Markdown test plan, a **generator** turns it into Playwright tests, a **healer** runs the tests and repairs failures [6] | Playwright 1.56 or later [7], set up with `npx playwright init-agents` for your agent tool [6] | Regenerate the definitions after every Playwright upgrade [6] |
-| GitHub Copilot code review | Copilot "reviews your pull requests, identifies issues, and suggests fixes" [9] | A Copilot licence, or an organization that turns on review for members without one [9] | For members without a licence, the organization pays for the usage [9]. Check your plan. This page doesn't quote prices |
+| [Playwright MCP](/radar#playwright-mcp) | A server that lets an agent drive a real browser through "structured accessibility snapshots" instead of screenshots [8][15] | Node.js 20 or newer, and an MCP client such as VS Code or Claude Desktop [8] | Tool schemas and page snapshots fill the context. Its README says coding agents may do better with [Playwright CLI](/radar#playwright-cli) plus skills, which are "more token-efficient" [8] |
+| [Playwright test agents](/radar#playwright-test-agents) | Three agent definitions: a **planner** writes a Markdown test plan, a **generator** turns it into Playwright tests, a **healer** runs the tests and repairs failures [6] | Playwright 1.56 or later [7], set up with `npx playwright init-agents` for your agent tool [6] | Regenerate the definitions after every Playwright upgrade [6] |
+| [GitHub Copilot code review](/radar#copilot-code-review) | Copilot "reviews your pull requests, identifies issues, and suggests fixes" [9] | A Copilot licence, or an organization that turns on review for members without one [9] | For members without a licence, the organization pays for the usage [9]. Check your plan. This page doesn't quote prices |
 
 **MCP** (Model Context Protocol) is a standard way to give an agent tools. An **MCP server** is a small program that offers those tools, here "open a page", "click", "read the page".
 
@@ -120,7 +130,7 @@ All fetched and checked on 2026-12-13.
 |---|---|---|
 | 1 | [Anthropic: Agent Skills overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) | Definition; three levels; progressive disclosure; description as trigger; security risks; treat like installing software |
 | 2 | [Anthropic: Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) | Skills share the context window |
-| 3 | [Claude Code docs: Skills](https://code.claude.com/docs/en/skills) | `.claude/skills/`; open standard; `allowed-tools` grants tools without per-use approval; `` !`command` `` runs shell commands |
+| 3 | [Claude Code docs: Skills](https://code.claude.com/docs/en/skills) | `.claude/skills/`; open standard; bundled `/debug` and `/code-review`; `allowed-tools` grants tools without per-use approval; `` !`command` `` runs shell commands |
 | 4 | [Claude Code docs: MCP](https://code.claude.com/docs/en/mcp) | MCP servers that fetch outside content and prompt injection |
 | 5 | [Claude Code docs: Security](https://code.claude.com/docs/en/security) | Definition of prompt injection |
 | 6 | [Playwright docs: Test agents](https://playwright.dev/docs/test-agents) | Planner, generator, healer; `init-agents`; regenerate after upgrades; healer loop |
@@ -130,6 +140,9 @@ All fetched and checked on 2026-12-13.
 | 10 | [GitHub Docs: About agent skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) | Copilot skill folders; open standard |
 | 11 | [Superpowers (project README)](https://github.com/obra/superpowers) | The four skills and what each does; MIT licence; logo loaded from its website |
 | 12 | [Anthropic: anthropics/skills (README)](https://github.com/anthropics/skills) | Demonstration and educational purposes only |
+| 13 | [Claude Code docs: Best practices](https://code.claude.com/docs/en/best-practices) | Failing test first; ask for evidence; review against the spec |
+| 14 | [GitHub Docs: Best practices for using GitHub Copilot](https://docs.github.com/en/copilot/get-started/best-practices) | Always validate the code; use automated tests to check it |
+| 15 | [Playwright docs: Playwright MCP](https://playwright.dev/docs/getting-started-mcp) | Accessibility snapshots, not pixels |
 
 Related pages: [Write a QA skill](/guides/write-a-qa-skill), [AGENTS.md vs hooks](/guides/agents-md-vs-hooks), [No tests removed or skipped](/guides/no-tests-removed), [New packages](/guides/new-packages), [Tools radar](/radar).
 
