@@ -9,7 +9,7 @@ https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf (v4.
 | Claim in the draft | What the source says |
 |---|---|
 | Section 4.4 lists three experience-based techniques | "Error guessing", "Exploratory testing", "Checklist-based testing" (list under 4.4) |
-| Error guessing defined | "Error guessing is a test technique used to anticipate the occurrence of errors, defects, and failures, based on the tester's knowledge" |
+| Error guessing defined | "Error guessing is a test technique used to anticipate the occurrence of errors, defects, and failures, based on the tester’s knowledge" |
 | Its three sources of knowledge | "How the application has worked in the past"; "The types of errors the developers tend to make"; "The types of failures that have occurred in other, similar applications" |
 | Problem areas, including "wrong operator" | "input (e.g., correct input not accepted, parameters wrong or missing), output (...), logic (e.g., missing cases, wrong operator), computation (...), interfaces (...), or data (...)" |
 | Fault attacks and their lists | "Fault attacks are a way to implement error guessing."; "create or acquire a list of possible errors, defects and failures"; "These lists can be built based on experience, defect and failure data, or from common knowledge about why software fails." |

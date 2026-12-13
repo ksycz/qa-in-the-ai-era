@@ -1,0 +1,181 @@
+---
+title: Run an exploratory session
+description: Write a charter, explore in a time box with a session sheet, debrief with a checklist, and turn what you found into automated tests or new risks.
+section: techniques
+order: 26.5
+format: how-to
+pair: exploratory-testing-and-error-guessing
+gateJobs: []
+tldr: Pick one risky area and write a one-line charter. Explore it for a fixed time, writing a session sheet as you go. Debrief with someone who cares about the result, using a short checklist. Then turn each confirmed finding into an automated test, a new or updated risk, or a question for the product owner. If an agent helped, reproduce its findings yourself first.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [exploratory testing, session-based testing, test charter, debrief, error guessing, risks]
+labs:
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · the rules a charter starts from
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: risks.yml · where a new risk goes
+    path: risks.yml
+  - lab: quality-golden-path
+    label: tests/transfer-limit.test.ts · tests named after a risk and a requirement
+    path: tests/transfer-limit.test.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This is for a QA engineer or a QA lead who wants to explore a feature in a planned way, alone or with an agent's help. You need:
+
+- the feature running somewhere you can test it, with test data, never real customer data;
+- its requirement, if there is one, and the team's list of risks or past defects;
+- a block of time without meetings;
+- someone to debrief with afterwards: a developer, the product owner or a QA lead.
+
+For what exploratory testing and error guessing are, and when they fit, read [Exploratory testing and error guessing](/guides/exploratory-testing-and-error-guessing) first.
+
+The examples use the daily transfer limit in the golden path lab. The charter and session sheet below are illustrations, not a record of a real session.
+
+## Run the session
+
+### 1. Pick an area and write a charter
+
+A **charter** is the session's mission: what to explore and what you want to find out [1]. It is not a list of steps.
+
+Pick the area from risk, not from what is easy to reach. Good places to start:
+
+- a rule where the requirement is thin or silent;
+- a risk with likelihood "high" in the risk list;
+- code that changed a lot, or that an agent wrote with little review;
+- a past defect, so you can look for its neighbours (error guessing).
+
+Write the charter in one line. A template:
+
+```text
+Explore   <target: a feature, a rule, an API>
+with      <resources: data, tools, a second client, a heuristic>
+to discover <information: the question you want answered>
+```
+
+For the daily limit, the requirement states the rules but says nothing about timing:
+
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="20-26" />
+
+A charter from that gap:
+
+```text
+Explore   the daily limit on POST /transfers
+with      two clients sending at the same moment, amounts near the limit
+to discover whether the day's total can go over the limit (REQ-TL-1, REQ-TL-2)
+```
+
+Keep one charter per session. If you find a second interesting area, write it down as a new charter for later.
+
+**With an agent:** give it the requirement, the risk list and the recent diff, and ask for five charters in this template, each with the sentence or risk ID it came from. Drop any charter with no source behind it, or keep it and mark it as a guess. You choose which to run.
+
+### 2. Set the time box
+
+Choose a fixed length and stick to it. The syllabus asks for "a defined time box" but gives no length [1]. For a first session, try 60 to 90 minutes: long enough to get deep, short enough to stay focused. Adjust after a few debriefs. When time is up, stop, even in the middle of an idea. Write the idea down as a new charter.
+
+### 3. Explore and keep a session sheet
+
+A **session sheet** records "the steps followed and the discoveries made" [1]. Write it while you test, not afterwards. A template:
+
+```text
+Charter:    Explore the daily limit on POST /transfers ...
+Tester:     <name>          Date: <date>        Time box: 60 min
+Build:      <commit or version>    Environment: <test env>
+Data:       <test customers and limits used>
+
+Time split: setup __%   testing __%   investigating bugs __%
+
+Notes (time, what I did, what I saw):
+  10:05  Sent 4,999.99 then 0.01 one after the other. Both approved, 0.00 left.
+  10:12  Sent 2,500.00 twice at the same moment. ...
+
+Bugs:       <ID, one line each, with steps to reproduce>
+Issues:     <questions, things that blocked me, unclear rules>
+Ideas:      <new charters for later>
+Coverage:   <what I covered, and what I did not get to>
+```
+
+While you explore, use heuristics to pick the next test:
+
+- **Boundaries**: exactly at the limit, one cent over, zero, the largest allowed amount.
+- **Timing**: the same request twice, two requests at once, a retry after a timeout.
+- **Wrong kind**: `"5000"` as a string, `5000.005`, an empty body.
+- **Past defects**: the lab's risk list records an agent writing `<` for `<=`. Try the exact boundary on every new limit.
+
+The "Bugs" and "Issues" sections are different on purpose. A bug is something the product does wrong. An issue is anything that slowed you down or that you could not decide, such as a rule the requirement does not cover.
+
+**With an agent and a browser tool:** you can let an agent run part of the session, for wide checks like "visit every error message". Ask it to log each action and each result with a screenshot. Treat its sheet as raw notes, not findings.
+
+### 4. Debrief
+
+The syllabus describes the debrief as a discussion between the tester and the people interested in the results [1]. Keep it short, about 15 minutes, and soon after the session. A checklist:
+
+- **Charter**: did the session stay on it? If not, why?
+- **Coverage**: what was tested, and what was not reached?
+- **Bugs**: is each one reproduced, with steps, and filed?
+- **Agent findings**: has a person reproduced every one? Drop or mark the rest.
+- **Issues**: who answers each open question, and by when?
+- **Time split**: was most time spent testing, or on setup and blockers?
+- **New charters**: which ideas are worth another session?
+- **Follow-up**: which findings become tests, which become risks (step 5)?
+
+The debrief is where a lead learns what the tester learned. Skip it, and the session's value stays in one person's head.
+
+### 5. Turn findings into tests or risks
+
+A session is not repeatable. Its findings must go somewhere that is. For each confirmed finding, pick one:
+
+**An automated test**, when the expected behaviour is clear. Name it after the risk and the requirement, as the lab does, so a failure points back to the rule:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="37-43" />
+
+Write the test so it fails on the bug first, then passes after the fix. A test that never failed may not test the bug.
+
+**A new or updated entry in `risks.yml`**, when the finding shows a kind of failure the list doesn't have. In the lab, each risk names its requirement and a likelihood, with the reason in a comment:
+
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="31-34" />
+
+If a session finds a real defect for an existing risk, raise its likelihood to "high" and say why in the comment, as RISK-TL-BOUNDARY does. The risk list then becomes a better list for the next round of error guessing. For how the list drives the test plan, see [Set up risk-based testing](/guides/set-up-risk-based-testing).
+
+**A question for the product owner**, when the requirement doesn't say what should happen. Don't write a test that guesses the answer. Write the question, and add the rule to the requirement once it is decided.
+
+## Check it works, and its limits
+
+### Check it works
+
+- Each session has a charter, a sheet and a debrief. A lead can read the sheets and say what was covered.
+- Findings leave the session: after a few sessions, there are new tests with risk IDs in their names, or new lines in the risk list.
+- The "Ideas" sections fill the next sessions. Areas with many issues get more sessions.
+
+### Limits
+
+- Exploration finds problems; it doesn't prove there are none. A clean session only says that this tester, with this charter and time, found nothing.
+- Results depend on the tester's skill and domain knowledge [1]. Pair a new tester with an experienced one.
+- An agent can widen a session but cannot replace the debrief. If no person has learned anything, the session did half its job.
+
+## Pitfalls
+
+- **A charter that is really a script.** "Click A, then B, then C" leaves no room to learn. Say what to find out, not how.
+- **Notes written afterwards.** Memory drops the odd details, and those are often the bugs.
+- **Filing an agent's finding without reproducing it.** It may not be real.
+- **Findings that stay in the sheet.** A bug with no test can come back. A new kind of failure with no risk entry won't guide the next session.
+- **Exploring only the happy path.** Use the risk list and past defects to aim at where things break.
+- **Exploring with real customer data.** Use test data, as for any other test.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB Certified Tester Foundation Level Syllabus v4.0.1 (2024), section 4.4.2](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf) | Charters with test objectives; a defined time box; session sheets with steps and discoveries; the debriefing with stakeholders; the tester's skill and domain knowledge |
+
+Related pages: [Exploratory testing and error guessing](/guides/exploratory-testing-and-error-guessing), [Set up risk-based testing](/guides/set-up-risk-based-testing), [Tests from requirements](/guides/tests-from-requirements).
+
+<LabLinks labs={frontmatter.labs} />
