@@ -134,7 +134,7 @@ Its `.github/CODEOWNERS` names the owner for `eslint.config.mjs`, the workflows 
 
 It counts new suppressions in a workflow of its own (step 5). The check runs the base branch's copy of `scripts/check-suppressions.mjs` on the PR's diff, and fails on a new `eslint-disable`, `@ts-ignore` or `@ts-expect-error` comment unless the description has a line `Suppression added: <file> <what and why>, approved by <name>`. It isn't a required check yet, so a red result doesn't block a merge:
 
-<LabSnippet lab="playwright-test-ai-inspector" path=".github/workflows/suppressions.yml" lines="51-63" mark="13" />
+<LabSnippet lab="playwright-test-ai-inspector" path=".github/workflows/suppressions.yml" lines="53-65" mark="13" />
 
 ### Biome in `playwright-ai-qa-workflow`
 

@@ -102,11 +102,11 @@ If `test` or `lint` fails, `build` is skipped, not failed [2]. That matters when
 
 A matrix runs one job once for each value [2]. The inspector lab runs three Playwright suites as one matrix job. `fail-fast: false` lets the other suites finish when one fails:
 
-<LabSnippet lab="playwright-test-ai-inspector" path=".github/workflows/playwright.yml" lines="214-217" lang="yaml" />
+<LabSnippet lab="playwright-test-ai-inspector" path=".github/workflows/playwright.yml" lines="219-222" lang="yaml" />
 
 Each copy reads its value as `matrix.suite`:
 
-<LabSnippet lab="playwright-test-ai-inspector" path=".github/workflows/playwright.yml" lines="236-237" lang="yaml" />
+<LabSnippet lab="playwright-test-ai-inspector" path=".github/workflows/playwright.yml" lines="243-244" lang="yaml" />
 
 In your own `test` job, try two Node.js versions. Example to adapt:
 

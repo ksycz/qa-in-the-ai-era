@@ -121,9 +121,9 @@ Run [mutation testing](/guides/mutation-testing) on the payment code. A survivin
 
 What the golden path lab does not cover yet:
 
-- **Only part of the ledger invariant, and no reconciliation.** The lab checks that what is left is never negative for one decision, and its key model checks the total sent. A ledger property over any sequence of transfers, and a reconciliation check, are item 4 on the lab's "Next" list.
-- **No "today" boundary.** The lab doesn't say when the day starts. It is item 3 on "Next".
-- **No audit trail.** Item 5 on "Next".
+- **Only part of the ledger invariant, and no reconciliation.** The lab checks that what is left is never negative for one decision, and its key model checks the total sent. A ledger property over any sequence of transfers, and a reconciliation check, are item 3 on the lab's "Next" list.
+- **No "today" boundary.** The lab doesn't say when the day starts. It is item 2 on "Next".
+- **No audit trail.** Item 4 on "Next".
 - **No concurrency test.** "Two transfers at the same moment" is on the lab's "Later" list.
 - **No payment states beyond the key, no provider contract and no cut-off times.** The lab has no payment provider.
 
