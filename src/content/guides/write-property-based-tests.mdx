@@ -15,7 +15,7 @@ labs:
     label: tests/transfer-limit.property.test.ts · rules that hold for any amounts
     path: tests/transfer-limit.property.test.ts
   - lab: quality-golden-path
-    label: tests/send-transfer.test.ts · REQ-TL-9, one key uses the limit once
+    label: tests/send-transfer.test.ts · REQ-TL-9, one key uses the limit once, and a model-based property
     path: tests/send-transfer.test.ts
   - lab: quality-golden-path
     label: tests/fast-check.setup.ts · fixed seed and 100 runs on the PR gate
@@ -90,7 +90,7 @@ Rules for the generator:
 
 - Cover the whole valid range the requirement allows, not a convenient part of it.
 - Build the boundary into the input when random values would rarely reach it. For "reaching the limit exactly is allowed", generate what was sent and what is left, then set the limit to their sum.
-- Avoid `.filter()` and `fc.pre()` where you can. Each one removes inputs from the test.
+- Avoid `.filter()` and `fc.pre()` where you can. Each one removes inputs from the test. If only one case needs a precondition, give it a property of its own. The lab's REQ-TL-1/2 test runs its roomy and tight sides as two `fc.assert` calls, so `fc.pre` on the tight side doesn't throw away runs of the roomy side.
 
 Keep the example tests from the requirement beside the properties. They document the rule with real values.
 
@@ -177,6 +177,12 @@ To do this for every line at once, run [mutation testing](/test-types/mutation).
 The golden path lab runs its property tests in Stage 1 · Fast, in the same `npm test` step as the example tests. The idempotence property for REQ-TL-9 sends one approved transfer several times with the same key and checks the limit is used once:
 
 <LabSnippet lab="quality-golden-path" path="tests/send-transfer.test.ts" lines="180-195" />
+
+For the same rule, the lab also has a model-based property: fast-check's `fc.commands` builds random sequences of requests, and `fc.modelRun` runs each sequence against the real code and a small model. The model is the oracle for one part of the rule only. It holds each key's first amount and answer, and what was sent today, and it takes the first answer from the real code rather than deciding the limit itself. The command and its model:
+
+<LabSnippet lab="quality-golden-path" path="tests/send-transfer.test.ts" lines="211-250" />
+
+The property uses three keys and four amounts, so keys come back often. Two of the amounts differ by one cent, the edge of "the same body". See [Write state transition tests](/guides/write-state-transition-tests) for how this property maps to the key's state table.
 
 ## Check it works, and its limits
 

@@ -15,7 +15,7 @@ labs:
     label: tests/transfer-limit.property.test.ts · rules that hold for any amounts
     path: tests/transfer-limit.property.test.ts
   - lab: quality-golden-path
-    label: tests/send-transfer.test.ts · REQ-TL-9, one key uses the limit once
+    label: tests/send-transfer.test.ts · REQ-TL-9, one key uses the limit once, and a model-based property
     path: tests/send-transfer.test.ts
   - lab: quality-golden-path
     label: tests/fast-check.setup.ts · fixed seed and 100 runs on the PR gate
@@ -96,6 +96,12 @@ In the golden path lab, random amounts almost never add up to exactly the daily 
 
 <LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="47-58" />
 
+### In the lab: a model of a key's states
+
+For REQ-TL-9, a repeated transfer with the same `Idempotency-Key`, the lab has a model-based property, a kind of reference model. fast-check builds random sequences of requests with `fc.commands`, and `fc.modelRun` runs each one against the real code and a model. The model is much simpler than the code: each key's first amount and answer, and the total sent. It does not decide the limit. After each request it checks the rule: a new key is decided, a repeat gets the first answer, a different amount is refused, and the total sent matches.
+
+<LabSnippet lab="quality-golden-path" path="tests/send-transfer.test.ts" lines="252-274" />
+
 ### Where it fits with other tests
 
 - **Unit tests.** Property tests are usually unit tests: they call one function directly and run in milliseconds per input. They run in the same stage of the quality gate as the example tests (Stage 1 · Fast in the golden path). Keep the example tests too. An example from the requirement, such as "€5,000.00 reaches the limit exactly", is clear documentation, and a property is a broader check beside it.
@@ -113,7 +119,9 @@ The golden path lab had this problem and fixed it. Its first property for REQ-TL
 
 <LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="12-13" />
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="23-38" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="23-45" />
+
+The two sides run as two `fc.assert` calls. In one property, the `fc.pre` precondition on the tight side would also throw away the roomy side's runs.
 
 Ask an agent for properties by giving it the requirement, not the code, and ask it to name the rule each property comes from.
 
