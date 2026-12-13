@@ -1,0 +1,171 @@
+---
+title: Prepare test evidence for an audit
+description: Map each audit question to where its evidence lives, keep pipeline records long enough, trace one change end to end, and run a mock audit.
+section: audits
+order: 1.5
+format: how-to
+pair: audits-for-testers
+tldr: List the questions an auditor will ask, point each one at a record your pipeline already makes, check those records are kept long enough, and trace a few changes from requirement to approval before the auditor does.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [audits, evidence, traceability, retention, sampling, github actions]
+labs:
+  - lab: quality-golden-path
+    label: requirements/daily-transfer-limit.md · REQ-TL-1
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: risks.yml · risks point to requirements
+    path: risks.yml
+  - lab: quality-golden-path
+    label: tests/send-transfer.test.ts · describe names the IDs
+    path: tests/send-transfer.test.ts
+  - lab: quality-golden-path
+    label: .github/pull_request_template.md · Tier 1 section
+    path: .github/pull_request_template.md
+  - lab: quality-golden-path
+    label: .github/workflows/quality.yml · the evidence and gate jobs
+    path: .github/workflows/quality.yml
+  - lab: quality-golden-path
+    label: .github/CODEOWNERS · tests need a code owner
+    path: .github/CODEOWNERS
+  - lab: quality-golden-path
+    label: scripts/test-guard.mjs · reads the "Test removed" line
+    path: scripts/test-guard.mjs
+  - lab: ai-provenance-action
+    label: README · what the Action records
+    path: README.md
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+**Who it's for:** testers and QA leads asked to "get ready for the audit", and anyone helping with an internal audit.
+
+**What you need:**
+- the audit scope and criteria (which standard or regulation, which products, which time period);
+- read access to your repositories, CI runs and pull requests;
+- an hour with the person who owns the release process.
+
+For why auditors ask what they ask, read [Audits for testers](/guides/audits-for-testers) first.
+
+## Prepare the evidence
+
+### 1. Map each question to where its evidence lives
+
+Write down the questions the auditor is likely to ask. Start from the list in [Audits for testers](/guides/audits-for-testers): process, traceability, records, exceptions, change management, test data and AI. For each one, write where the answer already lives. Don't answer the question yet. Just point at the record.
+
+### 2. Keep records the pipeline makes, not documents written for the audit
+
+Good evidence is a by-product of the work: a CI run, a review, a merged pull request with its checks. It has a date, an author and a commit, and nobody wrote it to impress an auditor. A document written last week to describe last year is weak evidence. If a record is missing, say so, and fix the process for the future. Don't write the record now, and don't ask an agent to. *(Author's reasoning, consistent with "Audit evidence should be verifiable" [1].)*
+
+### 3. Build an evidence index
+
+One table, kept with the process document. An example:
+
+| Question | Evidence | Where it lives | Kept for | Owner |
+|---|---|---|---|---|
+| Is there a test process? | Process page, its history | Repository docs, Git history | Forever (Git) | QA lead |
+| Which tests cover requirement X? | Test names that hold the requirement ID | Test files, risk list | Forever (Git) | Testers |
+| Did the tests pass for this release? | CI run of the merge commit | GitHub Actions run | 90 days by default [2] | Platform team |
+| Who approved the change? | Pull request reviews | GitHub pull request | Life of the repository | Code owners |
+| Who approved a removed test? | Code owner review, plus the reason line | Pull request | Life of the repository | Code owners |
+| Which changes were AI-assisted? | Commit trailers, provenance report | Git history, workflow artifact | Trailers: forever; artifact: retention period | Team lead |
+| Does test data hold personal data? | Data scan in CI, test data policy | CI run, docs | As CI run | Testers |
+
+### 4. Check retention
+
+GitHub keeps workflow logs and artifacts for 90 days by default [2]. For private repositories it can be set "anywhere between 1 day or 400 days" [2]. For public repositories the maximum is 90 days [2]. A single upload can set a shorter `retention-days`. If the audit period is a year, 90 days is not enough. Options *(author's reasoning)*:
+
+- raise the retention for private repositories, up to 400 days;
+- export the evidence that matters (test reports, mutation reports, provenance reports) to storage your company keeps for the audit period, from the pipeline, at the time;
+- rely on what GitHub keeps longer: Git history, pull requests and reviews.
+
+GitHub's docs also note that from October 1, 2026 these retention policies apply to checks, workflow runs and commit statuses too [2]. Check the current page before you decide.
+
+### 5. Practise sampling: trace one change end to end
+
+Auditors rarely read everything. They pick a few changes and follow each one from start to end. Do it yourself first. Here is one trace in the lab `quality-golden-path` at its pinned commit.
+
+**The requirement.** REQ-TL-1 says a transfer that reaches the daily limit exactly is allowed:
+
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="22-22" />
+
+**The risk.** `risks.yml` links the risk to the requirement, and writes down why its likelihood is high:
+
+<LabSnippet lab="quality-golden-path" path="risks.yml" lines="11-14" />
+
+**The tests.** The describe name holds both IDs, so a search for `REQ-TL-1` finds them:
+
+<LabSnippet lab="quality-golden-path" path="tests/send-transfer.test.ts" lines="15-16" lang="ts" />
+
+**The pull request.** The template's Tier 1 section asks for the requirement, the risks and the test intent:
+
+<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="7-13" />
+
+**The CI run.** The evidence job runs mutation testing on the changed code. Mutation testing makes small changes to the code and checks that a test fails for each one:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="203-207" />
+
+The `gate` job is the single required check. It passes only when every gate that applies passed:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="297-302" />
+
+**The approval.** Tests need a code owner's review, so GitHub records who approved:
+
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="6-8" lang="txt" />
+
+**The exception.** A removed or weakened test needs a code owner's review and a reason line in the pull request:
+
+<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="30-30" />
+
+The check reads that line:
+
+<LabSnippet lab="quality-golden-path" path="scripts/test-guard.mjs" lines="318-318" lang="js" />
+
+**AI provenance.** If the change was AI-assisted, `ai-provenance-action` can add a record. Its README says what it reads and keeps:
+
+<LabSnippet lab="ai-provenance-action" path="README.md" lines="13-15" />
+
+For one change, the auditor's trace is then: requirement, risk, tests, pull request, CI run of that commit, reviews, and any exception line. Write down the links for each. If one link is missing, that is your finding, before it is the auditor's.
+
+### 6. Run a mock audit
+
+- [ ] The process document matches what the team does today.
+- [ ] Every question in the evidence index points to a record that exists.
+- [ ] Pick three merged changes from the audit period, at random. Trace each one end to end.
+- [ ] The CI run for each sampled change still exists, or its report was kept elsewhere.
+- [ ] Every exception (skipped test, lowered threshold, waiver) has a platform-recorded approval and a reason.
+- [ ] Each approver is someone other than the author, and other than the person who ran the agent.
+- [ ] AI-assisted changes are marked, and were reviewed like any other.
+- [ ] Test data holds no real personal data, and a check shows it.
+- [ ] Nothing in the evidence was written after the fact.
+- [ ] Each person knows which records they own and can find them.
+
+## Check it works, and its limits
+
+It works if someone outside the team can take a random merged change and trace it end to end in a few minutes, using only the evidence index.
+
+Limits:
+- This prepares evidence. Whether a control is met is the auditor's decision.
+- A trace shows the records exist. It doesn't show the tests were good. That is what mutation testing and review are for.
+- Declared provenance shows only what people declared. A change without a trailer may still be AI-assisted.
+
+## Pitfalls
+
+- **Asking an agent to "generate the audit evidence".** It will produce neat documents that describe the past. They are not records. *(Author's reasoning.)*
+- **Finding out about retention during the audit.** Check retention when you build the index, not when the auditor picks a change from ten months ago.
+- **Text approvals.** A reason line in a PR description is a note, not an approval. The approval is the platform's review record.
+- **Too much evidence.** Hand over what was asked. A pile of exports slows the audit and hides the record that matters.
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISO 9001 Auditing Practices Group: Evidence collection (2016)](https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-EvidenceCollection.pdf) | Audit evidence should be verifiable |
+| 2 | [GitHub Docs: Configuring the retention period for artifacts and logs](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) | 90 days by default; 1 to 90 days public, 1 to 400 days private; the October 2026 note |
+
+<LabLinks labs={frontmatter.labs} />
