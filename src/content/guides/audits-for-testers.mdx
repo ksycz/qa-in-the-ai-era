@@ -26,7 +26,7 @@ Sooner or later someone asks a test team: "Show me that this was tested." Someti
 
 Testers are often the people who hold the answer. The tests, the CI runs and the review records live with them. So testers are asked to provide evidence. In some companies they also take part in internal audits of other teams.
 
-Standards that are often audited include ISO 9001 for quality management, ISO/IEC 27001 for information security, and ISO/IEC 42001 for AI management systems. Most ISO standards are paid documents, so this page does not quote what their clauses require. In the EU financial sector, the DORA regulation, Regulation (EU) 2022/2554, asks firms to "implement documented policies, procedures and controls for ICT change management" [1]. Service companies in the US often get a SOC 2 report, an auditor's report on controls relevant to security, availability, processing integrity, confidentiality or privacy [2].
+Standards that are often audited include ISO 9001 for quality management, ISO/IEC 27001 for information security, and ISO/IEC 42001 for AI management systems. Most ISO standards are paid documents, so this page does not quote what their clauses require. In the EU financial sector, the DORA regulation, Regulation (EU) 2022/2554, requires financial entities to "implement documented policies, procedures and controls for ICT change management" [1]. Service companies in the US often get a SOC 2 report, an auditor's report on controls relevant to security, availability, processing integrity, confidentiality or privacy [2].
 
 ## How it works
 
@@ -44,7 +44,7 @@ The ISO 9001 Auditing Practices Group is a group of ISO and IAF (International A
 
 - **Audit evidence** is what the auditor sees, such as records, statements and observations *(common usage)*. The APG paper says "Audit evidence should be verifiable" [4]. A CI log with a date and a commit is verifiable. A slide that says "we always test" is not.
 - **A finding** is the result of comparing evidence with the criteria. It can show that you conform, or that you don't. *(Common usage.)*
-- **A nonconformity** is "non-fulfillment of a requirement", the ISO 9000 definition quoted by the APG [5]. The paper adds: "If there is no audit evidence – there is no nonconformity." [5]
+- **A nonconformity** is "non-fulfillment of a requirement", the ISO 9000 definition quoted by the APG [5]. The paper adds: "If there is no audit evidence – there is no nonconformity." [5] This is a rule for the auditor, who needs evidence to raise a nonconformity. It doesn't make missing records safe: "It is the organization’s responsibility to provide objective evidence of conformity." [4]
 - **Major and minor.** Certification bodies usually grade nonconformities as major (the system fails, or a requirement is not met at all) or minor (a single lapse). The grading rules belong to each certification scheme. *(Common practice; not from the sources above.)*
 - **Correction and corrective action.** A correction fixes the problem you found. A corrective action is "action to eliminate the cause of a nonconformity" so that it does not happen again [6]. The APG says it "cannot be taken without first making a determination of the cause" [6].
 
@@ -56,7 +56,7 @@ These are common requests in audits of software teams *(common practice, not quo
 2. **Traceability.** From a requirement, to the tests that check it, to the result of the run that checked this version.
 3. **Records that the process was followed.** CI logs, approvals in pull requests, review records. The auditor picks a sample and checks each one.
 4. **How exceptions are approved.** A skipped test, a lowered threshold or a waiver: who approved it, when, and why.
-5. **Change management.** How a change gets from an idea to production, and who can approve each step. DORA asks that the change management process "be approved by appropriate lines of management" [1].
+5. **Change management.** How a change gets from an idea to production, and who can approve each step. DORA requires that the change management process "be approved by appropriate lines of management" [1].
 6. **Test data.** How tests avoid real personal data, or protect it when they can't.
 7. **For AI.** Which changes were AI-assisted, and how they were reviewed.
 
@@ -70,13 +70,13 @@ These are common requests in audits of software teams *(common practice, not quo
 ## Pitfalls
 
 - **Writing documents for the audit.** If the process document describes what you wish you did, every sampled change becomes a nonconformity. Write down what you do, then improve it.
-- **Records that expire.** CI logs and artifacts are deleted after a set time on most platforms. On GitHub the default is 90 days [7]. An audit can look back a full year.
+- **Records that expire.** CI logs and artifacts are deleted after a set time on most platforms. On GitHub the default is 90 days, and since October 2026 that includes check results [7]. An audit can look back a full year.
 - **Approvals that are only text.** A line in a PR description saying "approved by Ana" can be typed by anyone who can edit it, including an agent. The approval an auditor trusts is one the platform records, such as a GitHub review.
 - **Treating the auditor as the enemy.** The auditor checks the system, not you. Answer the question asked, show the record, and say "I don't know, I'll find out" when that is true.
 
 ## Remember
 
-- An audit compares evidence with criteria. No evidence, no finding either way.
+- An audit compares evidence with criteria. The auditor needs evidence to raise a nonconformity, and your team must be able to show evidence that it conforms.
 - Keep records your pipeline makes anyway; don't write new ones for the audit.
 - Trace one change end to end before the auditor does.
 - For AI-assisted changes, record who or what wrote it and who approved it, at the time.
@@ -89,13 +89,13 @@ All fetched and checked on 2026-12-13.
 
 | # | Source | What it supports |
 |---|---|---|
-| 1 | [Regulation (EU) 2022/2554 (DORA), EUR-Lex](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) | Article 9(4)(e): documented ICT change management, approved by management |
+| 1 | [Regulation (EU) 2022/2554 (DORA), EUR-Lex](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) | Article 9(4)(e): financial entities shall have documented ICT change management, approved by management |
 | 2 | [AICPA & CIMA: SOC suite of services](https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services) | SOC 2 covers controls relevant to security, availability, processing integrity, confidentiality or privacy |
 | 3 | [ISO/TC 176: ISO 9001 Auditing Practices Group](https://committee.iso.org/home/tc176/iso-9001-auditing-practices-group.html) | Who the APG is; its guidance is not definitive |
-| 4 | [APG: Evidence collection (2016)](https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-EvidenceCollection.pdf) | What an audit is; evidence should be verifiable |
+| 4 | [APG: Evidence collection (2016)](https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-EvidenceCollection.pdf) | What an audit is; evidence should be verifiable; the organization must provide evidence of conformity |
 | 5 | [APG: Nonconformity, documenting (2016)](https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-DocumentNonconformity.pdf) | Definition of nonconformity; no evidence, no nonconformity |
 | 6 | [APG: Nonconformity, review and closing (2016)](https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-ReviewNonconformity.pdf) | Correction and corrective action; cause first |
-| 7 | [GitHub Docs: Configuring the retention period for artifacts and logs](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) | 90 days by default |
+| 7 | [GitHub Docs: Configuring the retention period for checks, workflow runs, commit statuses, artifacts, and logs in your organization](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) | 90 days by default; since October 1, 2026 it covers checks too |
 
 Related pages: [No tests removed or skipped](/guides/no-tests-removed).
 

@@ -9,6 +9,8 @@ Every source was fetched on **2026-12-13**, and every quote was checked again wo
 | https://committee.iso.org/home/tc176/iso-9001-auditing-practices-group.html | The APG publishes free papers on auditing; its guidance is not definitive | "established in 2003 as an on-line source of papers on auditing"; "Guidance on these papers is not definitive." |
 | https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-EvidenceCollection.pdf | What an audit is | "process for obtaining audit evidence and evaluating it" |
 | same | Evidence should be verifiable | "Audit evidence should be verifiable." |
+| same | Missing records are not safe: the organization must show it conforms | "It is the organization’s responsibility to provide objective evidence of conformity." |
+| same | The "no evidence, no nonconformity" rule is about the auditor; the page does not say a missing record always counts against you | "if the auditor is not capable of finding evidence of conformity it should not necessarily be taken to infer that the auditee does not comply with the audit criteria" |
 | https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-DocumentNonconformity.pdf | Definition of nonconformity | "a nonconformity is non-fulfillment of a requirement" |
 | same | No evidence, no nonconformity | "If there is no audit evidence – there is no nonconformity." |
 | https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-ReviewNonconformity.pdf | Correction and corrective action | "Correction: action to eliminate a detected nonconformity"; "Corrective action: action to eliminate the cause of a nonconformity and to" |
@@ -19,6 +21,7 @@ Every source was fetched on **2026-12-13**, and every quote was checked again wo
 | URL | Claim in the draft | What the source says |
 |---|---|---|
 | https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng | DORA is Regulation (EU) 2022/2554 on digital operational resilience for the financial sector | "Regulation (EU) 2022/2554 of the European Parliament and of the Council of 14 December 2022 on digital operational resilience for the financial sector" |
+| same, Article 9(4) | DORA requires it of financial entities ("shall", a binding obligation) | "As part of the ICT risk management framework referred to in Article 6(1), financial entities shall:" |
 | same, Article 9(4)(e) | Documented ICT change management | "implement documented policies, procedures and controls for ICT change management" |
 | same, Article 9(4)(e) | Approved by management | "the ICT change management process shall be approved by appropriate lines of management" |
 | https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services (redirect from the SOC 2 topic page) | SOC 2 covers controls relevant to five areas | "Relevant to Security, Availability, Processing Integrity, Confidentiality, or Privacy" |
