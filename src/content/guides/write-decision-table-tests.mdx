@@ -158,7 +158,9 @@ A decision table test should fail when the order of checks is wrong. Prove it. I
 
 The lab's code checks in this order:
 
-<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="60-78" />
+<LabSnippet lab="quality-golden-path" path="src/transfer-limit.ts" lines="75-102" />
+
+Since the [payment reference](/guides/test-a-new-feature) was added, two reference checks (3c) sit between the maximum and the daily limit (REQ-TL-14). The table on this page covers only the three amount conditions.
 
 We ran the lab's eight-row test against three swaps. These tests failed:
 
