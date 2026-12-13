@@ -89,7 +89,7 @@ Each valid cell is one test. The test is a sequence of events: first get the sys
 
 For `decided` with the same body, the test sends once to reach `decided`, then repeats:
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="137-143" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="173-179" />
 
 The last line checks the action, not only the answer: the limit was used once. A repeat that returns the right answer but sends the money again would fail here.
 
@@ -102,7 +102,7 @@ Each invalid cell is one test too. Check two things:
 1. the system refuses in the way the requirement says (a status code, an error);
 2. **nothing happened**: no money moved, no state changed.
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="145-153" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="181-189" />
 
 Try **one invalid transition per test** [1]. If a test tries two, the first refusal can hide a bug in the second. The syllabus calls this "defect masking" [1].
 

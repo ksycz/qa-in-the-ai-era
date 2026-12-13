@@ -126,7 +126,7 @@ Keep valid and invalid rows apart if the checks differ. Here they share one chec
 
 The lab's amount test does this for REQ-TL-3. Each row is one invalid partition, named in the test, with the same valid total sent today:
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="50-61" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="53-64" />
 
 If the result depends on combinations of partitions, such as amount and customer status together, one row per partition is not enough. Use a [decision table](/guides/write-decision-table-tests) for the combinations. For state-dependent rules, see [Write state transition tests](/guides/write-state-transition-tests).
 

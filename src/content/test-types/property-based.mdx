@@ -40,7 +40,7 @@ import LabSnippet from '../../components/code/LabSnippet.astro';
 
 Each property names the requirement it comes from. This one is REQ-TL-4: what is left today is never negative, whatever the amounts.
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="79-87" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.property.test.ts" lines="86-94" />
 
 On a pull request the properties run with a fixed seed and 100 runs each, set once in a setup file, so a rerun gives the same result. A nightly workflow runs them with a random seed and 20,000 runs, and any failing input it finds becomes a permanent example in the test.
 
