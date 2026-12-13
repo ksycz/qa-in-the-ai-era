@@ -72,7 +72,7 @@ Some mutants behave exactly like the original code (*equivalent mutants*), so no
 - **Coverage targets do harm.** Agents reach 100% with tests that assert nothing. Don't set a coverage target. Use the mutation score as the gate and report coverage only as information.
 - **The tests must come from the requirement.** An agent that reads the code writes tests that agree with the code. Point it at the requirement (in `AGENTS.md`) and ask for both sides of every limit.
 - **A red gate outranks "looks good".** Agent code reads cleanly, so reviewers trust it more than they should. Surviving mutants give the reviewer a concrete place to look.
-- **The agent can fix it.** Given one sentence, *"Fix the failing gate, follow AGENTS.md"*, an agent read the requirement, wrote the €2,000.00 and €2,000.01 tests, saw the first fail and changed `<` to `<=`. The mutation score went from 75% to 100%.
+- **The agent can fix it.** Given one sentence, *"Fix the failing gate, follow AGENTS.md"*, an agent read the requirement, wrote the €2,000.00 and €2,000.01 tests, saw the first fail and changed `<` to `<=`. The mutation score went from 75% to above the 80% bar, and the gate turned green.
 
 ## Code
 

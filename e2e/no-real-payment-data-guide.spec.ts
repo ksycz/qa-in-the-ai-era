@@ -20,6 +20,12 @@ test.describe('no real payment data guide', () => {
     await expect(table).toContainText('False negative');
   });
 
+  test('names a card next to a short number as a false negative the lab handles', async ({ page }) => {
+    const table = page.locator('article table', { hasText: 'False positive' });
+    await expect(table.locator('tr', { hasText: 'next to another short number' })).toContainText('fails Luhn');
+    await expect(page.locator('article p', { hasText: 'cards next to short numbers' })).toBeVisible();
+  });
+
   test('links to the how-to for setting up the scan', async ({ page }) => {
     await expect(page.locator('article a[href="/guides/set-up-a-payment-data-scan"]').first()).toBeVisible();
   });

@@ -103,3 +103,13 @@ All pages fetched on **2026-12-11**. Quotes are short and verbatim from the fetc
 | QM | `RESULTS.md` | 23–24 | built (results table rows for steps 10a and 10b) |
 
 Planned only (owner's notes, Task 1b and 1c; not in the repo at the pin): hooks on `Read`/`Edit`/`Write`, the `ask` answer, rules `secret-file`, `secret-print`, `guild-file`, `npm-new-package`, `customer-data-read`, `customer-data-write`, `publish`, the keychain-held database password, and the audit-log, Stop and SessionStart hooks.
+
+## Added after the review (fetched 2026-12-13)
+
+| URL | Claim | Supporting text (verbatim) |
+|---|---|---|
+| https://code.claude.com/docs/en/memory | Claude Code reads `AGENTS.md` only when there is no `CLAUDE.md`; from v2.1.277 | "By default, Claude reads `AGENTS.md` only when you have no `CLAUDE.md` in your working directory or above it." / "Reading `AGENTS.md` directly requires Claude Code v2.1.277 or later." |
+| https://code.claude.com/docs/en/permissions | `Edit` rules cover every built-in editing tool; a `Write(path)` rule doesn't match | "`Edit` rules apply to all built-in tools that edit files." / "use `Edit(docs/**)` in place of `Write(docs/**)`." |
+| https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions | Copilot can use a root `CLAUDE.md` or `GEMINI.md` instead of `AGENTS.md` | "Alternatively, you can use a single `CLAUDE.md` or `GEMINI.md` file stored in the root of the repository." |
+
+These also support the same claims on `set-up-agents-md-and-hooks.mdx`.

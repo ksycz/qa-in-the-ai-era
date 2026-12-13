@@ -48,8 +48,8 @@ QA engineers sit right on this line. We own a lot of the rules agents should fol
 |---|---|---|
 | Many tools (Codex, Jules, Cursor, Copilot's coding agent, Gemini CLI and more) | `AGENTS.md` | An open format, "a README for agents". Plain Markdown, no required fields. The closest `AGENTS.md` to the edited file wins, and an explicit chat prompt overrides everything. |
 | OpenAI Codex | `AGENTS.md`, plus a global `~/.codex/AGENTS.md` | Builds one instruction chain when it starts. Files closer to the current folder come later and override earlier ones. Stops adding files at 32 KiB by default. |
-| Claude Code | `CLAUDE.md` (project, user, managed, and `CLAUDE.local.md`) | Read at the start of every session. Files in subfolders load on demand. Recent versions read `AGENTS.md` directly; a `CLAUDE.md` that imports it with `@AGENTS.md` works everywhere. |
-| GitHub Copilot | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` with `applyTo`, and `AGENTS.md` | Added to requests automatically. Path-specific and agent instructions are not supported by every Copilot feature yet. |
+| Claude Code | `CLAUDE.md` (project, user, managed, and `CLAUDE.local.md`) | Read at the start of every session. Files in subfolders load on demand. From v2.1.277, Claude Code reads `AGENTS.md` directly, but only when there is no `CLAUDE.md` or `CLAUDE.local.md` in the working folder or above it. If there is one, import `@AGENTS.md` from it. |
+| GitHub Copilot | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` with `applyTo`, and `AGENTS.md` (or a single root `CLAUDE.md` or `GEMINI.md` instead) | Added to requests automatically. Path-specific and agent instructions are not supported by every Copilot feature yet. |
 
 Three limits follow from how these files work.
 
@@ -97,7 +97,7 @@ CI runs on the server, not on one laptop, and no setting in the agent's tool can
 ## What changes with AI
 
 - **Instructions now have a reader that forgets.** A human reads the contributing guide once and remembers it. An agent reads AGENTS.md every session, weighs it against everything else in its context, and may decide a line doesn't apply. Write the file for that reader: short, specific, current.
-- **The same text goes to many tools.** One `AGENTS.md` can serve Codex, Copilot, Cursor and Claude Code (through an `@AGENTS.md` import). Write tool-specific details in the tool's own file, and keep the shared file shared.
+- **The same text goes to many tools.** One `AGENTS.md` can serve Codex, Copilot, Cursor and Claude Code (directly, or through an `@AGENTS.md` import when the repo also has a `CLAUDE.md`). Write tool-specific details in the tool's own file, and keep the shared file shared.
 - **The agent reads more than your instructions.** Pages, files and tool results land in the same context. A sentence on a web page can argue with your AGENTS.md. Limits that matter go in code, where text can't reach them.
 - **A guard is code, so test it like code.** Every rule has two sides: the dangerous command it blocks, and its safe twin it must allow. A guard that is too strict gets switched off, and then it protects nothing.
 - **Instructions need an owner.** If anyone can edit AGENTS.md, an agent can edit it too. Put it, the hooks and the CI config under CODEOWNERS.
@@ -120,9 +120,9 @@ A rule can live in two places. The strongest pairing is a line in AGENTS.md that
 |---|---|---|---|
 | Write tests from the requirement, not the code | AGENTS.md, plus a skill for the how | Needs judgment; applies to every change | GP `AGENTS.md` 5–7, `.claude/skills/writing-tests/SKILL.md` |
 | A test that fails under a planted bug has done its job: report it, don't heal it | AGENTS.md / CLAUDE.md, plus the subagent's own prompt | Telling an app bug from a test bug is judgment | PW `CLAUDE.md` 39–43, healer agent 47–49 |
-| Build and test commands, folder layout | AGENTS.md | Context the agent needs on every task | GP `AGENTS.md` 12–20 |
+| The change workflow and the one gate command | AGENTS.md | Context the agent needs on every task | GP `AGENTS.md` 12–20 |
 | Never run `git reset --hard`, force push, `rm -rf src` | Hook (or a deny rule for simple cases) | Must never happen; visible in the command | GP `command-guard.ts`, built |
-| Never edit `requirements/` | Deny permission rule, plus one line in CLAUDE.md | Must never happen; the path says it all | PW and GP `.claude/settings.json`, built |
+| Never edit `requirements/` | An `Edit(...)` deny rule (a `Write(...)` rule alone does nothing), plus one line in CLAUDE.md | Must never happen; the path says it all | PW and GP `.claude/settings.json`, built |
 | Never read `.env` or keys | Deny rule or hook, plus secrets kept out of files | Whatever the agent reads goes to the model | GP: **planned** (Task 1b) |
 | Ask a human before editing QA Guild files | Hook answering `ask`, plus CODEOWNERS | Sometimes right, always needs a human | GP: **planned** (Task 1b); CODEOWNERS built |
 | No new package without a reason; no package that doesn't exist | CI gate now; a hook answering `ask` later | Installing runs install scripts on the laptop before CI | GP: CI built (`check:deps`); hook **planned** |
@@ -157,11 +157,11 @@ All fetched and checked on 2026-12-11.
 | [Claude Code: Hooks reference](https://code.claude.com/docs/en/hooks) | Event list, `ask`/`allow` decisions, matcher, `CLAUDE_PROJECT_DIR`, "full user permissions" |
 | [Claude Code: Hooks guide](https://code.claude.com/docs/en/hooks-guide) | Deterministic control; exit code meanings |
 | [Claude Code: Settings](https://code.claude.com/docs/en/settings) | Project settings committed and shared; scopes; deny example for `.env` |
-| [Claude Code: Permissions](https://code.claude.com/docs/en/permissions) | Deny, then ask, then allow; allow can't override deny |
+| [Claude Code: Permissions](https://code.claude.com/docs/en/permissions) | Deny, then ask, then allow; allow can't override deny; `Edit` rules cover every built-in editing tool, and `Write(path)` rules don't match |
 | [Claude Code: Skills](https://code.claude.com/docs/en/skills) | Skill body loads only when used |
 | [Claude Code: Subagents](https://code.claude.com/docs/en/sub-agents) | Own context window, own tools, `.claude/agents/` |
 | [Claude Code: Best practices](https://code.claude.com/docs/en/best-practices) | Every line costs attention; rules without exceptions belong in a hook; prune by removing lines |
-| [GitHub: Adding repository custom instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions) | Copilot instruction file locations; AGENTS.md; added to requests automatically |
+| [GitHub: Adding repository custom instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions) | Copilot instruction file locations; AGENTS.md; added to requests automatically; a single root `CLAUDE.md` or `GEMINI.md` as an alternative |
 | [GitHub: About customizing Copilot responses](https://docs.github.com/en/copilot/concepts/prompting/response-customization) | Copilot may not always follow instructions; sent with every message |
 | [GitHub: About hooks (Copilot)](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-hooks) | `.github/hooks/*.json`; `preToolUse` can deny; hooks run code |
 | [GitHub: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | Automatic review requests; "Require review from Code Owners" |
