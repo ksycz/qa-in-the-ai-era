@@ -1,0 +1,102 @@
+---
+title: "Audits for testers: what auditors look for in testing"
+description: What an audit is, what auditors usually ask a test team for, and what changes when coding agents write some of the changes.
+section: audits
+order: 1
+format: concept
+pair: prepare-test-evidence-for-an-audit
+tldr: An audit compares what you do with what you said you would do, using records as evidence. For a test team that means a written process, a trace from requirement to test to result, and records made at the time. With coding agents, auditors also ask who or what wrote a change and who approved it.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [audits, compliance, evidence, traceability, change management, ai provenance]
+labs:
+  - lab: ai-provenance-action
+    label: README · what the Action records, and what it is not
+    path: README.md
+  - lab: quality-golden-path
+    label: .github/pull_request_template.md · the Tier 1 section and the approval lines
+    path: .github/pull_request_template.md
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+Sooner or later someone asks a test team: "Show me that this was tested." Sometimes it is a colleague from another team. Sometimes it is an auditor from outside the company, and the answer decides whether the company keeps a certificate or passes a regulator's review.
+
+Testers are often the people who hold the answer. The tests, the CI runs and the review records live with them. So testers are asked to provide evidence. In some companies they also take part in internal audits of other teams.
+
+Standards that are often audited include ISO 9001 for quality management, ISO/IEC 27001 for information security, and ISO/IEC 42001 for AI management systems. Most ISO standards are paid documents, so this page does not quote what their clauses require. In the EU financial sector, the DORA regulation, Regulation (EU) 2022/2554, asks firms to "implement documented policies, procedures and controls for ICT change management" [1]. Service companies in the US often get a SOC 2 report, an auditor's report on controls relevant to security, availability, processing integrity, confidentiality or privacy [2].
+
+## How it works
+
+### What an audit is
+
+The ISO 9001 Auditing Practices Group is a group of ISO and IAF (International Accreditation Forum) experts. It publishes free guidance papers on auditing, and says that its guidance "is not definitive" [3]. In its paper on evidence, an audit is a "process for obtaining audit evidence and evaluating it" objectively, to see how far the audit criteria are met [4]. The audit criteria are what you are measured against: a standard, a regulation, or your own written process.
+
+- **Internal audit.** Your own company checks itself, often called a first-party audit. Testers may be asked to audit another team.
+- **Second-party audit.** A customer audits you as a supplier.
+- **Third-party audit.** An independent body audits you, for example for a certificate. This is the external audit most people mean.
+
+*(Common usage in management-system auditing; not quoted from a source.)*
+
+### Evidence, findings and corrective actions
+
+- **Audit evidence** is what the auditor sees, such as records, statements and observations *(common usage)*. The APG paper says "Audit evidence should be verifiable" [4]. A CI log with a date and a commit is verifiable. A slide that says "we always test" is not.
+- **A finding** is the result of comparing evidence with the criteria. It can show that you conform, or that you don't. *(Common usage.)*
+- **A nonconformity** is "non-fulfillment of a requirement", the ISO 9000 definition quoted by the APG [5]. The paper adds: "If there is no audit evidence – there is no nonconformity." [5]
+- **Major and minor.** Certification bodies usually grade nonconformities as major (the system fails, or a requirement is not met at all) or minor (a single lapse). The grading rules belong to each certification scheme. *(Common practice; not from the sources above.)*
+- **Correction and corrective action.** A correction fixes the problem you found. A corrective action is "action to eliminate the cause of a nonconformity" so that it does not happen again [6]. The APG says it "cannot be taken without first making a determination of the cause" [6].
+
+### What auditors usually ask a test team for
+
+These are common requests in audits of software teams *(common practice, not quoted from a standard)*:
+
+1. **A documented process.** How you plan, write and run tests, and what "done" means. Written down, and current.
+2. **Traceability.** From a requirement, to the tests that check it, to the result of the run that checked this version.
+3. **Records that the process was followed.** CI logs, approvals in pull requests, review records. The auditor picks a sample and checks each one.
+4. **How exceptions are approved.** A skipped test, a lowered threshold or a waiver: who approved it, when, and why.
+5. **Change management.** How a change gets from an idea to production, and who can approve each step. DORA asks that the change management process "be approved by appropriate lines of management" [1].
+6. **Test data.** How tests avoid real personal data, or protect it when they can't.
+7. **For AI.** Which changes were AI-assisted, and how they were reviewed.
+
+## What changes with AI
+
+- **"Who wrote this?" has a new answer.** Auditors ask who or what wrote a change and who approved it. A commit by a person can now hold code an agent wrote. If your process says every change is reviewed by someone other than the author, the agent's operator can't be the only reviewer.
+- **Agent-written changes need the same evidence, or stronger.** The same tests, the same gates, the same approval. Many teams add checks for things agents do more often, such as removing a failing test. See [No tests removed or skipped](/guides/no-tests-removed).
+- **Provenance records help.** Provenance is a record of where a change came from. In the lab `ai-provenance-action`, the Action reads commit trailers such as `Co-authored-by: Claude …` or an `ai-assisted` label, applies a policy, and keeps a JSON report as a workflow artifact. Its README is honest about the limit: it records what contributors **declared**, and it is "Not AI detection" and "Not proof". A missing trailer does not prove a person wrote the code.
+- **Never let an agent write "evidence" after the fact.** Evidence is a record made at the time the work happened. A test report, a review note or a traceability table generated later, for the audit, is a new document about the past. It can be wrong, and an auditor who finds out will trust nothing else. An agent can help you *find* records. It must not *create* them.
+
+## Pitfalls
+
+- **Writing documents for the audit.** If the process document describes what you wish you did, every sampled change becomes a nonconformity. Write down what you do, then improve it.
+- **Records that expire.** CI logs and artifacts are deleted after a set time on most platforms. On GitHub the default is 90 days [7]. An audit can look back a full year.
+- **Approvals that are only text.** A line in a PR description saying "approved by Ana" can be typed by anyone who can edit it, including an agent. The approval an auditor trusts is one the platform records, such as a GitHub review.
+- **Treating the auditor as the enemy.** The auditor checks the system, not you. Answer the question asked, show the record, and say "I don't know, I'll find out" when that is true.
+
+## Remember
+
+- An audit compares evidence with criteria. No evidence, no finding either way.
+- Keep records your pipeline makes anyway; don't write new ones for the audit.
+- Trace one change end to end before the auditor does.
+- For AI-assisted changes, record who or what wrote it and who approved it, at the time.
+
+How to get ready: [Prepare test evidence for an audit](/guides/prepare-test-evidence-for-an-audit).
+
+## Sources
+
+All fetched and checked on 2026-12-12.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Regulation (EU) 2022/2554 (DORA), EUR-Lex](https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng) | Article 9(4)(e): documented ICT change management, approved by management |
+| 2 | [AICPA & CIMA: SOC suite of services](https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services) | SOC 2 covers controls relevant to security, availability, processing integrity, confidentiality or privacy |
+| 3 | [ISO/TC 176: ISO 9001 Auditing Practices Group](https://committee.iso.org/home/tc176/iso-9001-auditing-practices-group.html) | Who the APG is; its guidance is not definitive |
+| 4 | [APG: Evidence collection (2016)](https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-EvidenceCollection.pdf) | What an audit is; evidence should be verifiable |
+| 5 | [APG: Nonconformity, documenting (2016)](https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-DocumentNonconformity.pdf) | Definition of nonconformity; no evidence, no nonconformity |
+| 6 | [APG: Nonconformity, review and closing (2016)](https://committee.iso.org/files/live/sites/tc176/files/PDF%20APG%20New%20Disclaimer%2012-2023/ISO-TC%20176-TF_APG-ReviewNonconformity.pdf) | Correction and corrective action; cause first |
+| 7 | [GitHub Docs: Configuring the retention period for artifacts and logs](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) | 90 days by default |
+
+Related pages: [No tests removed or skipped](/guides/no-tests-removed).
+
+<LabLinks labs={frontmatter.labs} />
