@@ -59,7 +59,7 @@ If the requirement doesn't answer one of these, ask before you write a test. Don
 
 In the lab, the daily limit requirement answers all four. "Less than or equal to" makes it inclusive, amounts are whole cents, and the examples table shows both sides, with a row one cent under the limit, one exactly at it and one a cent over:
 
-<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="20-38" mark="13-15" />
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="20-40" mark="13-15" />
 
 ### 2. List partitions and boundaries in a table
 
@@ -85,13 +85,13 @@ Turn each row into one test case. Vitest's `test.each` (alias `it.each`) runs "t
 
 The lab's examples table, as a test:
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="11-30" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="11-33" />
 
 A failure reads as "sent €0 today, sends €5000.01 → LIMIT_EXCEEDED, €5000 left". You know the edge without opening the file.
 
 The row one cent under the limit, 4,999.99, has a test of its own beside the table:
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="32-40" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="35-43" />
 
 The maximum for one transfer gets the same three values, each as a test with the 20,000.00 limit from the requirement:
 

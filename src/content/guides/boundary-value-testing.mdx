@@ -94,11 +94,11 @@ Boundaries are not only "a number between 1 and 100". Look for them in:
 
 In the golden path the daily transfer limit is a requirement with an examples table. Five rows sit on the limit: one cent under (4,999.99), exactly 5,000.00, one cent over, the last cent, and two cents when one is left. That is all three values of 3-value BVA:
 
-<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="28-38" mark="5" />
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="28-40" mark="5" />
 
 The unit tests turn those rows into one test each, so a failure names the edge:
 
-<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="17-29" />
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="17-32" />
 
 The row one cent under the limit has a test of its own:
 
@@ -110,7 +110,7 @@ The idempotency key must be 1 to 100 characters, and the tests check both valid 
 
 The customer id has a requirement of its own, REQ-TL-10: 1 to 40 lowercase letters, digits or dashes. Its examples table states both edges and both neighbours, from the empty id to 41 characters:
 
-<LabSnippet lab="quality-golden-path" path="requirements/customer-id.md" lines="10-25" lang="md" />
+<LabSnippet lab="quality-golden-path" path="requirements/customer-id.md" lines="10-26" lang="md" />
 
 The tests check the empty id, 1 character, 40 characters and 41 characters:
 
