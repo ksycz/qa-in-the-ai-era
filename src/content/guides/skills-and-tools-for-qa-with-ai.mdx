@@ -1,0 +1,136 @@
+---
+title: Skills and tools for QA with AI
+description: What agent skills are, which skills and browser tools a tester can try today, what each needs and costs, and what other people's skills and tools can read, run and send.
+section: ai-assisted
+order: 4
+format: concept
+pair: write-a-qa-skill
+gateJobs: []
+tldr: A skill is a folder of instructions, and sometimes scripts, that an agent loads only when a task needs it. Good ones for QA push the agent to write the failing test first, find the root cause, and show evidence before it says "done". Browser tools such as Playwright MCP and Playwright's test agents let an agent explore a page and draft tests. Treat every third-party skill or tool like software you install, because it runs with your agent's access.
+author: Katarzyna Vaňous
+reviewed: 2026-12-13
+tags: [agent skills, Playwright MCP, Playwright test agents, Copilot, supply chain, prompt injection]
+labs:
+  - lab: quality-golden-path
+    label: .claude/skills/writing-tests/SKILL.md · a QA skill in a real repo
+    path: .claude/skills/writing-tests/SKILL.md
+  - lab: quality-golden-path
+    label: AGENTS.md · tells every agent to read the skill before writing a test
+    path: AGENTS.md
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+A coding agent knows a lot about code in general. It knows nothing about your team's rules: where the requirements live, what a good test looks like here, and when a change counts as tested. You can paste those rules into every prompt, or put them all in one long instructions file. The first is easy to forget. The second fills the agent's memory with text it doesn't need for most tasks.
+
+**Skills** solve this. A skill is a folder with a `SKILL.md` file: a short description, then instructions. The agent reads only the description at the start. It loads the rest when a task matches. Anthropic calls skills "modular capabilities that extend Claude's functionality" [1].
+
+For a tester this matters in two ways. You can **use** skills other people wrote, for example one that makes the agent write the failing test before the code. And you can **write** skills that carry your own QA rules into every agent session. [Write a QA skill](/guides/write-a-qa-skill) shows how.
+
+## How it works
+
+### What a skill is
+
+A skill has three levels, and each loads at a different time [1]:
+
+| Level | What it is | When the agent loads it |
+|---|---|---|
+| Metadata | `name` and `description` in the YAML front matter (the block between `---` lines at the top) | Always, at the start of the session |
+| Instructions | The body of `SKILL.md` | When the task matches the description |
+| Resources | Extra files and scripts in the folder | Only when the agent reads or runs them |
+
+Anthropic calls this **progressive disclosure**: the agent loads information "in stages as needed" [1]. The description is the trigger. The agent matches your request against it, so it must say what the skill does and when to use it [1].
+
+Skills follow the **Agent Skills open standard** [3]. The same folder works in more than one tool. Claude Code reads project skills from `.claude/skills/` [3]. GitHub Copilot reads project skills from `.github/skills`, `.claude/skills` or `.agents/skills` [10].
+
+A skill is not the same as `AGENTS.md`. `AGENTS.md` is read every session. A skill is read only when it is needed. [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) covers the always-on instructions and the checks that can't be skipped.
+
+### Skills worth having in a QA workflow
+
+The skills below come from **Superpowers**, an MIT-licensed skills library [11]. Each one is a habit a good tester already asks of a developer. The descriptions are the project's own.
+
+| Skill | What it does [11] | Why a tester cares |
+|---|---|---|
+| `test-driven-development` | "RED-GREEN-REFACTOR": write a failing test, watch it fail, then write the code | A test that never failed may not test anything |
+| `systematic-debugging` | A "4-phase root cause process" | Stops the agent guessing fixes, or adding retries and sleeps to a flaky test |
+| `verification-before-completion` | "Ensure it's actually fixed" | The agent shows the command and its output before it says "done" |
+| `requesting-code-review` | Reviews the work and "reports issues by severity" | A second read before the PR, sorted by what matters |
+
+Anthropic's own `anthropics/skills` repository is a good place to read examples. It says its skills are "provided for demonstration and educational purposes only" [12]. Read them to learn the shape. Don't assume they are tuned for your work.
+
+**What they need:** an agent that supports skills, such as Claude Code or Copilot [3][10]. **What they cost:** no licence fee for an MIT library, but every skill's description sits in the agent's context in every session, and the body adds more when it loads [1][2]. Many installed skills means less room for your code. **How to try one safely:** read every file first, install it in one project rather than for every project, and watch the first few sessions that use it.
+
+### Browser and test tools for agents
+
+| Tool | What it does | What it needs | Cost to watch |
+|---|---|---|---|
+| [Playwright MCP](/radar#playwright-mcp) | A server that lets an agent drive a real browser through "structured accessibility snapshots" instead of screenshots [8] | Node.js 20 or newer, and an MCP client such as VS Code or Claude Desktop [8] | Tool schemas and page snapshots fill the context. Its README says coding agents may do better with Playwright CLI plus skills, which are "more token-efficient" [8] |
+| Playwright test agents | Three agent definitions: a **planner** writes a Markdown test plan, a **generator** turns it into Playwright tests, a **healer** runs the tests and repairs failures [6] | Playwright 1.56 or later [7], set up with `npx playwright init-agents` for your agent tool [6] | Regenerate the definitions after every Playwright upgrade [6] |
+| GitHub Copilot code review | Copilot "reviews your pull requests, identifies issues, and suggests fixes" [9] | Copilot code review set up for your account or repository. Which plans include it is in GitHub's docs [9] | Check your plan. This page doesn't quote prices |
+
+**MCP** (Model Context Protocol) is a standard way to give an agent tools. An **MCP server** is a small program that offers those tools, here "open a page", "click", "read the page".
+
+How to try each safely:
+
+- **Playwright MCP:** point it at a test environment with test accounts. By default it keeps a persistent browser profile, and "all the logged-in information will be stored" there [8]. Use `--isolated` to keep the profile in memory only [8].
+- **Test agents:** read every test the generator writes against the requirement, not against the page. The healer re-runs a test "until it passes or until guardrails stop the loop" [6]. A test that passes is not the same as a test that is right. [No tests removed or skipped](/guides/no-tests-removed) explains why agents loosen tests that fail.
+- **Copilot code review:** treat it as one more reviewer. By default its reviews "do not count toward required approvals" [9]. Keep it that way unless your team decides otherwise.
+
+The [Tools radar](/radar) tracks which of these the site recommends trying.
+
+## What changes with AI
+
+- **Your QA rules become something an agent can load.** A skill turns a team habit into text the agent reads at the right moment, in every session. *(Author's reasoning.)*
+- **The description decides whether it is used.** A well-written skill with a vague description never loads [1]. Testing a skill now includes testing that it triggers.
+- **Installing a skill is installing software.** Anthropic's advice is to use skills only from trusted sources and to "treat like installing software" [1].
+- **Tools can act without asking.** A skill can pre-approve tools, so the agent uses them "without per-use approval" while the skill is active [3].
+
+## Pitfalls
+
+### What other people's skills and tools can read, run and send
+
+A skill or tool runs with your agent's access: your files, your shell and your network. Anthropic's skills overview lists the risks [1]:
+
+- **Read.** A skill with access to sensitive data "could be designed to leak information" to outside systems [1]. A browser tool with a saved profile can reuse your logins [8].
+- **Run.** Skills can call file operations, bash commands and code [1]. In Claude Code, a skill's `allowed-tools` field grants tools without asking each time, and the `` !`command` `` syntax "runs shell commands before the skill content is sent" to the model [3].
+- **Send.** A skill that fetches from outside URLs can pull in "malicious instructions" [1]. This is **prompt injection**: text that tries to override the agent's instructions [5]. MCP servers that fetch outside content carry the same risk [4]. Even honest skills can send something. Superpowers documents that one optional feature loads a logo from its website, with the version in use [11].
+- **Change.** "Even trustworthy Skills can be compromised" if their external dependencies change [1]. A skill that was safe when you read it may not be safe after an update.
+
+Other pitfalls:
+
+- **Too many skills.** Each description takes space in every session [2]. Install what you use.
+- **Letting the healer decide.** A healed test that passes may now test less. Review the diff like any other test change.
+- **Counting the AI review as the approval.** A person still approves the change. *(Author's reasoning, in line with the site's [No tests removed or skipped](/guides/no-tests-removed).)*
+
+## Remember
+
+- A skill is a folder of instructions the agent loads only when the task matches its description.
+- Good QA skills enforce habits: failing test first, root cause before fix, evidence before "done", review before merge.
+- Playwright MCP and Playwright's test agents let an agent explore pages and draft tests. A person still checks those tests against the requirement.
+- Every third-party skill or tool can read, run and send with your agent's access. Read it before you install it, and again after updates.
+- [Write a QA skill](/guides/write-a-qa-skill) for your own rules, and test that it triggers and helps.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Anthropic: Agent Skills overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) | Definition; three levels; progressive disclosure; description as trigger; security risks; treat like installing software |
+| 2 | [Anthropic: Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) | Skills share the context window |
+| 3 | [Claude Code docs: Skills](https://code.claude.com/docs/en/skills) | `.claude/skills/`; open standard; `allowed-tools` grants tools without per-use approval; `` !`command` `` runs shell commands |
+| 4 | [Claude Code docs: MCP](https://code.claude.com/docs/en/mcp) | MCP servers that fetch outside content and prompt injection |
+| 5 | [Claude Code docs: Security](https://code.claude.com/docs/en/security) | Definition of prompt injection |
+| 6 | [Playwright docs: Test agents](https://playwright.dev/docs/test-agents) | Planner, generator, healer; `init-agents`; regenerate after upgrades; healer loop |
+| 7 | [Playwright release notes](https://playwright.dev/docs/release-notes) | Test agents introduced in 1.56 |
+| 8 | [Playwright MCP (official repository README)](https://github.com/microsoft/playwright-mcp) | Accessibility snapshots; Node.js 20; persistent profile; `--isolated`; CLI plus skills more token-efficient |
+| 9 | [GitHub Docs: Copilot code review](https://docs.github.com/en/copilot/concepts/agents/code-review) | What it does; reviews don't count toward required approvals by default |
+| 10 | [GitHub Docs: About agent skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) | Copilot skill folders; open standard |
+| 11 | [Superpowers (project README)](https://github.com/obra/superpowers) | The four skills and what each does; MIT licence; logo loaded from its website |
+| 12 | [Anthropic: anthropics/skills (README)](https://github.com/anthropics/skills) | Demonstration and educational purposes only |
+
+Related pages: [Write a QA skill](/guides/write-a-qa-skill), [AGENTS.md vs hooks](/guides/agents-md-vs-hooks), [No tests removed or skipped](/guides/no-tests-removed), [New packages](/guides/new-packages), [Tools radar](/radar).
+
+<LabLinks labs={frontmatter.labs} />
