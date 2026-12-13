@@ -12,7 +12,7 @@ test.describe('read and write a GitHub Actions workflow guide (draft)', () => {
 
   test('follows the how-to skeleton', async ({ page }) => {
     await expect(page.locator('article h2')).toHaveText([
-      'Before you start', 'Read, then change a workflow', 'Check it works, and its limits', 'Pitfalls', 'Sources',
+      'Before you start', 'Read, then change a workflow', 'Check it works, and its limits', 'Pitfalls', 'Sources', 'See it in the lab',
     ]);
     await expect(page.locator('article h3').filter({ hasText: /^\d\. / })).toHaveText([
       '1. Read a real workflow, line by line',
