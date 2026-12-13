@@ -16,6 +16,7 @@ Every source was fetched on **2026-12-13**. Each claim below was checked against
 | same | Percentiles, worst case | "a high-order percentile, such as the 99th or 99.9th, shows you a plausible worst-case value" |
 | same | Choosing targets: safety margin, don't overachieve, few SLOs, avoid absolutes, perfection can wait | Headings "Keep a safety margin", "Don't overachieve", "Have as few SLOs as possible", "Avoid absolutes", "Perfection can wait"; "if you can't ever win a conversation about priorities by quoting a particular SLO, it's probably not worth having that SLO"; "It's better to start with a loose target that you tighten than to choose an overly strict target" |
 | https://sre.google/sre-book/embracing-risk/ | Past a point, more reliability is worse | "past a certain point, however, increasing reliability is worse for a service (and its users) rather than better!" |
+| same | Each nine is an order of magnitude (how-to pitfalls) | "Each additional nine corresponds to an order of magnitude improvement toward 100% availability." |
 | same | Decisions not driven by politics, fear or hope | "Nor should such decisions be driven by politics, fear, or hope." |
 | same | Error budget as an objective metric | "The error budget provides a clear, objective metric that determines how unreliable the service is allowed to be within a single quarter." |
 
