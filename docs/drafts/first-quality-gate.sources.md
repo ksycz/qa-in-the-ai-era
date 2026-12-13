@@ -19,6 +19,7 @@ Every source was fetched on **2026-12-12**, as Markdown through `https://docs.gi
 |---|---|---|
 | https://docs.github.com/en/actions/reference/security/secure-use | Read-only contents as the default token permission | "It's good security practice to set the default permission for the `GITHUB_TOKEN` to read access only for repository contents." |
 | same | Pin to a full commit SHA | "Pin actions to a full-length commit SHA"; "This helps mitigate the risk of a bad actor adding a backdoor to the action's repository" |
+| same | A lockfile comes first; SHA pinning where a lockfile can't be adopted | "The best measure is to **lock your workflow dependencies** with a lockfile." / "For repositories that **cannot** adopt a lockfile, you can: * **Pin actions to a full-length commit SHA**" (as quoted in `quality-gate-github-actions.sources.md`, same page, fetched 2026-12-12) |
 | same | Check the SHA is from the action's repo, not a fork | "When selecting a SHA, you should verify it is from the action's repository and not a repository fork." |
 | same | Tags can be moved | "a tag can be moved or deleted if a bad actor gains access to the repository storing the action" |
 | same | Dependabot can update actions; no alerts for SHA-pinned actions | "You can use Dependabot to ensure that references to actions and reusable workflows used in your repository are kept up to date."; "Dependabot only creates alerts for vulnerable actions that use semantic versioning and will not create alerts for actions pinned to SHA values." |

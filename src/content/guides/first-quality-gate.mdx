@@ -77,7 +77,7 @@ What each part does:
 
 ### 3. Pin each action to a full commit SHA
 
-`actions/checkout@v7` would also work. But `v7` is a tag, and the owner of the action's repository can move a tag to different code. GitHub warns that a tag "can be moved or deleted" if a bad actor gets access to that repository [4]. A full-length commit SHA (the 40-character ID of one exact commit) can't be moved, so GitHub recommends pinning to one [4][7].
+`actions/checkout@v7` would also work. But `v7` is a tag, and the owner of the action's repository can move a tag to different code. GitHub warns that a tag "can be moved or deleted" if a bad actor gets access to that repository [4]. A full-length commit SHA (the 40-character ID of one exact commit) can't be moved, so GitHub recommends pinning to one [4][7]. GitHub's secure-use reference now puts one step first: lock your workflow dependencies with a lockfile, and pin to SHAs where you can't adopt one [4]. Step 6 of [How to set up a quality gate in GitHub Actions](/guides/quality-gate-github-actions#6-lock-down-the-gate-workflow) covers the lockfile.
 
 How to do it:
 

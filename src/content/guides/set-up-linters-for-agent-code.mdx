@@ -103,10 +103,10 @@ added=$(git diff "$base"...HEAD -U0 \
   | grep -E '^\+' | grep -v '^\+\+\+' \
   | grep -cE 'eslint-disable|biome-ignore|oxlint-disable|# noqa|@ts-ignore|@ts-expect-error' || true)
 echo "New suppressions in this PR: $added"
-[ "$added" -eq 0 ] || { echo "::error::New lint suppressions need a code owner's review"; exit 1; }
+[ "$added" -eq 0 ] || { echo "::error::New lint suppressions: remove them or change the rule"; exit 1; }
 ```
 
-When the count isn't zero, the job fails until a code owner reviews the change. *(Author's design, following [No tests removed or skipped](/guides/no-tests-removed).)*
+When the count isn't zero, the job fails. A review doesn't turn it green: nothing in the script reads reviews, so it fails for as long as the suppression is in the diff. The team removes the suppression or changes the rule. For an approved exception, add a waiver line that CI checks against an approving review, as the [golden path's suppression guard](#suppression-guard-in-quality-golden-path) does. *(Author's design, following [No tests removed or skipped](/guides/no-tests-removed).)*
 
 ### 6. Add the other cheap checks
 

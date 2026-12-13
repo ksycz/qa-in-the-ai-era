@@ -37,7 +37,7 @@ Every source was fetched on **2026-12-12**. Each claim below was checked against
 | same | No logic in tests | "avoid manual string concatenation, logical conditions, such as `if`, `while`, `for`, and `switch`" |
 | same | Coverage isn't success | "A high code coverage percentage isn't an indicator of success" |
 | same | Stub or mock depends on asserting against it | "You run `Assert` operations against a mock object, but not against a stub." |
-| https://kentcdodds.com/blog/the-testing-trophy-and-testing-classifications | Trophy advice | "Write tests. Not too many. Mostly integration." |
+| https://kentcdodds.com/blog/the-testing-trophy-and-testing-classifications | Trophy advice | "Write tests. Not too many. Mostly integration." (the post credits the line to Guillermo Rauch: "my take on Guillermo Rauch's tweet", re-checked 2026-12-13) |
 | https://martinfowler.com/articles/2021-test-shapes.html | Pyramid vs honeycomb/trophy; "unit" is murky | The pyramid says "most testing done as unit tests"; the terms are "rather murky" |
 | same | Fail only for useful reasons | "only fail for useful reasons" |
 

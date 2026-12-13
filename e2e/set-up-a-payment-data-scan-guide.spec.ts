@@ -23,6 +23,18 @@ test.describe('set up a payment data scan guide', () => {
     );
   });
 
+  test('shows the whole card number search at the pinned commit', async ({ page }) => {
+    const cards = page.locator('.snippet', { hasText: 'every stretch of whole groups' });
+    await expect(cards.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/scripts\/payment-data\.mjs#L96-L119$/,
+    );
+  });
+
+  test('lists the card layouts the scan still misses', async ({ page }) => {
+    await expect(page.locator('article li', { hasText: 'A card number whose groups are split' })).toContainText('one space, dot or dash');
+    await expect(page.locator('article li', { hasText: 'right after a short number' })).toContainText('still flagged');
+  });
+
   test('says the scan runs in Stage 0, so docs-only changes are scanned', async ({ page }) => {
     const where = page.locator('article li', { hasText: 'docs-only' });
     await expect(where).toContainText('Stage 0');
