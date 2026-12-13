@@ -44,7 +44,7 @@ Every source was fetched on **2026-12-13**. Each claim below was checked against
 | same | 20% incident postmortem | "If a single incident consumes more than 20% of error budget over four weeks, then the team must conduct a postmortem." |
 | same | Escalation to CTO | "the issue should be escalated to the CTO to make a decision" |
 | same | Not a punishment | "This policy is not intended to serve as a punishment for missing SLOs." |
-| same | 70% of outages from changes | "Changes are a major source of instability, representing roughly 70% of our outages" |
+| https://sre.google/workbook/error-budget-policy/ (Appendix B, "Background" section) | 70% of outages from changes | "Changes are a major source of instability, representing roughly 70% of our outages" |
 | same | 1,000,000 requests, 1,000 errors | "If our service receives 1,000,000 requests in four weeks, a 99.9% availability SLO gives us a budget of 1,000 errors over that period." |
 | https://sre.google/workbook/alerting-on-slos/ | Burn rate definition | "Burn rate is how fast, relative to the SLO, the service consumes the error budget." |
 | same | Burn rate 1 over 30 days | "With an SLO of 99.9% over a time window of 30 days, a constant 0.1% error rate uses exactly all of the error budget: a burn rate of 1." |
@@ -52,12 +52,21 @@ Every source was fetched on **2026-12-13**. Each claim below was checked against
 | same | Alert starting points | "We recommend 2% budget consumption in one hour and 5% budget consumption in six hours as reasonable starting numbers for paging, and 10% budget consumption in three days as a good baseline for ticket alerts."; Table 5-6: "2% 1 hour 14.4 Page" |
 | same | Low traffic | "It's harder to automatically distinguish unimportant events in low-traffic services." |
 
-## AI and delivery stability
+## AI and delivery stability (DORA, DevOps Research and Assessment, dora.dev)
 
 | URL | Claim in the draft | What the source says |
 |---|---|---|
-| https://cloud.google.com/blog/products/devops-sre/announcing-the-2024-dora-report | 7.2% estimated drop in delivery stability as AI adoption rose (2024) | "As AI adoption increased, it was accompanied by an estimated decrease in delivery throughput by 1.5%, and an estimated reduction in delivery stability by 7.2%." |
+| https://dora.dev/ai/gen-ai-report/report/ | A 25% increase in AI adoption went with a 7.2% decrease in delivery stability | "a 25% increase in AI adoption is associated with a 1.5% decrease in delivery throughput and a 7.2% decrease in delivery stability" |
+| same | Larger batch sizes, slower to review | "it often leads to larger batch sizes, which are slower to review and more prone to creating system instability" |
+| https://dora.dev/research/2024/dora-report/ | 2024 report summary: AI hurts delivery stability | "it also negatively impacts software delivery stability and throughput" |
+| https://dora.dev/insights/dora-2025-year-in-review/ | 2025 report: throughput up, stability often down | "We found that AI improves throughput, but often at the cost of stability if your foundation isn't solid." (curly apostrophe in the original) |
 
+The Google Cloud blog post used in the first draft was removed: blogs are not allowed as sources. The 2025 report restates the stability cost, but finds throughput goes up, unlike the earlier figure.
+
+## AI points: release gate and quality SLIs (official docs)
+
+| URL | Claim in the draft | What the source says |
+|---|---|---|
 | https://sre.google/workbook/canarying-releases/ | SLOs and error budgets measure the impact of releases (AI point: release gate signal) | "you can use the concept of SLOs and error budgets to measure the impact of releases on your reliability" |
 | same | Canary verdict feeds the release process | "An evaluation process to evaluate if the canaried change is \"good\" or \"bad.\""; "Integration of the canary evaluations into the release process." (curly quotes in the original) |
 | https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/reliability | Quality metrics for AI features (AI point: quality SLIs) | "The rate of irrelevant or harmful responses."; "The rate of successful task completion by the agent." |
