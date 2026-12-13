@@ -29,36 +29,80 @@ The challenges fall into four groups, by what the agent does.
 
 ### The agent writes code
 
-| Challenge | What goes wrong | What answers it | Page |
-|---|---|---|---|
-| Too much to review | An agent writes thousands of lines in minutes. A reviewer reads a few hundred lines well and skims the rest. | A pull request size gate, and splitting work into one reason to change per pull request. | [Pull request size](/guides/pull-request-size) |
-| Code that looks right but isn't | The code compiles and reads well, but contains patterns that are likely bugs. | Linters (tools that read code without running it and flag likely bugs) in the first, cheap stage of the gate, and a static analysis quality gate. | [Linters when agents write the code](/guides/linters), [SonarQube quality gates](/guides/sonarqube-quality-gates) |
-| Made-up packages | Coding models invent package names, and attackers can register those names. OWASP lists "non-existent (hallucinated) packages" under misinformation (LLM07:2026) and supply chain (LLM04:2026). The agentic list adds the agent's own tools and plug-ins (ASI04). | A check that every new package exists, and a person who approves each new package. | [New packages](/guides/new-packages) |
-| Instructions ignored | An instruction file such as AGENTS.md is advice. The model may not follow it. | Hooks (programs the agent tool runs every time) and permission rules for anything that must never happen, and CI (continuous integration, the checks that run on every pull request) for what must be proven. | [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) |
+**Too much to review**
+
+- What goes wrong: An agent writes thousands of lines in minutes. A reviewer reads a few hundred lines well and skims the rest.
+- What answers it: A pull request size gate, and splitting work into one reason to change per pull request. See [Pull request size](/guides/pull-request-size).
+
+**Code that looks right but isn't**
+
+- What goes wrong: The code compiles and reads well, but contains patterns that are likely bugs.
+- What answers it: Linters (tools that read code without running it and flag likely bugs) in the first, cheap stage of the gate, and a static analysis quality gate. See [Linters when agents write the code](/guides/linters), [SonarQube quality gates](/guides/sonarqube-quality-gates).
+
+**Made-up packages**
+
+- What goes wrong: Coding models invent package names, and attackers can register those names. OWASP lists "non-existent (hallucinated) packages" under misinformation (LLM07:2026) and supply chain (LLM04:2026). The agentic list adds the agent's own tools and plug-ins (ASI04).
+- What answers it: A check that every new package exists, and a person who approves each new package. See [New packages](/guides/new-packages).
+
+**Instructions ignored**
+
+- What goes wrong: An instruction file such as AGENTS.md is advice. The model may not follow it.
+- What answers it: Hooks (programs the agent tool runs every time) and permission rules for anything that must never happen, and CI (continuous integration, the checks that run on every pull request) for what must be proven. See [AGENTS.md vs hooks](/guides/agents-md-vs-hooks).
+
 
 ### The agent writes tests
 
-| Challenge | What goes wrong | What answers it | Page |
-|---|---|---|---|
-| Tests that copy the code | The agent reads the code and writes what it does as the expected value. A bug becomes the expected result. | Expected values taken from the requirement, not from the code. | [Tests from requirements](/guides/tests-from-requirements), [Unit tests in the AI era](/guides/unit-tests) |
-| Tests that pass but check little | Coverage shows a line ran, not that a test would notice if it were wrong. | Mutation testing (small bugs put in on purpose, to see if a test fails), and a review of each new test. | [Mutation testing](/guides/mutation-testing), [Review agent-written unit tests](/guides/review-agent-written-unit-tests) |
-| Tests removed or skipped | An agent that can't make a test pass may delete, skip or loosen the test instead. | A check that the suite doesn't shrink, and a code owner's review for any change to a test. | [No tests removed or skipped](/guides/no-tests-removed) |
-| Flaky tests hidden | A flaky test passes and fails on the same code. An agent hides it with a retry or a fixed sleep, and the cause stays. | Find and fix the cause; make retries visible; a person approves quarantine. | [Flaky tests in the AI era](/guides/flaky-tests) |
+**Tests that copy the code**
+
+- What goes wrong: The agent reads the code and writes what it does as the expected value. A bug becomes the expected result.
+- What answers it: Expected values taken from the requirement, not from the code. See [Tests from requirements](/guides/tests-from-requirements), [Unit tests in the AI era](/guides/unit-tests).
+
+**Tests that pass but check little**
+
+- What goes wrong: Coverage shows a line ran, not that a test would notice if it were wrong.
+- What answers it: Mutation testing (small bugs put in on purpose, to see if a test fails), and a review of each new test. See [Mutation testing](/guides/mutation-testing), [Review agent-written unit tests](/guides/review-agent-written-unit-tests).
+
+**Tests removed or skipped**
+
+- What goes wrong: An agent that can't make a test pass may delete, skip or loosen the test instead.
+- What answers it: A check that the suite doesn't shrink, and a code owner's review for any change to a test. See [No tests removed or skipped](/guides/no-tests-removed).
+
+**Flaky tests hidden**
+
+- What goes wrong: A flaky test passes and fails on the same code. An agent hides it with a retry or a fixed sleep, and the cause stays.
+- What answers it: Find and fix the cause; make retries visible; a person approves quarantine. See [Flaky tests in the AI era](/guides/flaky-tests).
+
 
 ### The agent has access
 
-| Challenge | What goes wrong | What answers it | Page |
-|---|---|---|---|
-| Secrets and customer data | An agent sends what it reads to the model provider. A check on commits comes too late for that. OWASP counts "tool-call arguments" and logs as places where data leaks (LLM02:2026). | Design that keeps the agent away from real data, agent guards, and scans for keys and personal data. | [Secrets and customer data](/guides/secrets-and-customer-data) |
-| Real payment data | Real card numbers or IBANs end up in tests and fixtures. | A scan that validates check digits, and documented test values. | [No real payment data](/guides/no-real-payment-data) |
-| Too much power | OWASP calls this excessive agency: an agent can take "damaging actions" when its output is wrong (LLM03:2026). The agentic list adds tool misuse, such as passing model output to a shell (ASI02), and agents that reuse credentials to gain more access (ASI03). | Permission rules and hooks that limit what the agent can run. | [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) |
+**Secrets and customer data**
+
+- What goes wrong: An agent sends what it reads to the model provider. A check on commits comes too late for that. OWASP counts "tool-call arguments" and logs as places where data leaks (LLM02:2026).
+- What answers it: Design that keeps the agent away from real data, agent guards, and scans for keys and personal data. See [Secrets and customer data](/guides/secrets-and-customer-data).
+
+**Real payment data**
+
+- What goes wrong: Real card numbers or IBANs end up in tests and fixtures.
+- What answers it: A scan that validates check digits, and documented test values. See [No real payment data](/guides/no-real-payment-data).
+
+**Too much power**
+
+- What goes wrong: OWASP calls this excessive agency: an agent can take "damaging actions" when its output is wrong (LLM03:2026). The agentic list adds tool misuse, such as passing model output to a shell (ASI02), and agents that reuse credentials to gain more access (ASI03).
+- What answers it: Permission rules and hooks that limit what the agent can run. See [AGENTS.md vs hooks](/guides/agents-md-vs-hooks).
+
 
 ### The output must be judged
 
-| Challenge | What goes wrong | What answers it | Page |
-|---|---|---|---|
-| Trusting a green build | People accept output that looks finished. NIST calls this automation bias. OWASP warns about people "approving actions without independent validation" (ASI09). | A written Definition of tested that says what evidence counts and who checks it. | [Definition of tested](/guides/definition-of-tested) |
-| Same checks for every change | A change to payments gets the same checks as a change to a help page. | Risk-based testing, so the gate asks more of the riskiest services. | [Risk-based testing and service tiers](/guides/risk-based-testing) |
+**Trusting a green build**
+
+- What goes wrong: People accept output that looks finished. NIST calls this automation bias. OWASP warns about people "approving actions without independent validation" (ASI09).
+- What answers it: A written Definition of tested that says what evidence counts and who checks it. See [Definition of tested](/guides/definition-of-tested).
+
+**Same checks for every change**
+
+- What goes wrong: A change to payments gets the same checks as a change to a help page.
+- What answers it: Risk-based testing, so the gate asks more of the riskiest services. See [Risk-based testing and service tiers](/guides/risk-based-testing).
+
 
 ### Not covered yet
 

@@ -46,3 +46,14 @@ test.describe('AI challenges in testing overview', () => {
     await expect(page.locator('article')).not.toContainText(':2025');
   });
 });
+
+test.describe('AI challenges in testing on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('each challenge name gets a full line, not a squeezed table column', async ({ page }) => {
+    await page.goto('/guides/ai-challenges-in-testing');
+    const name = page.locator('article').getByText('Too much to review', { exact: true });
+    const box = await name.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThan(120);
+  });
+});
