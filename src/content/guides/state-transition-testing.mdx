@@ -137,7 +137,7 @@ The lab also has a model-based property for REQ-TL-9 in `tests/send-transfer.tes
 
 ## What changes with AI
 
-**Agents test the happy path through the states.** Asked to "test the payment flow", an agent usually writes authorize, then capture, then refund. That gives all states coverage, maybe valid transitions coverage. It rarely tries a refund before capture, or a capture after a void. The invalid cells are the ones a person needs to ask for by name.
+**Agents test the happy path through the states.** Asked to "test the payment flow", an agent usually writes authorize, then capture, then refund. That reaches three of the five states and two of the four valid transitions: not even all states coverage, and no invalid transition. It rarely tries a refund before capture, or a capture after a void. The invalid cells are the ones a person needs to ask for by name.
 
 **Agents can draw the state table; a person checks the empty cells.** An agent is good at reading a requirement and listing states and events. Ask it for the full table, every state against every event, with each cell either a target state or "invalid". Then read the cells it filled without a source in the requirement. A guess in a cell looks the same as a fact. Mark each guess as a question, as [Tests from requirements](/guides/tests-from-requirements) does for any unclear rule.
 

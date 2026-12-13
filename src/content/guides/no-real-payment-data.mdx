@@ -27,7 +27,7 @@ status: published
 ---
 *All data on this page is synthetic. The page has no card-number-shaped or IBAN-shaped strings on purpose.*
 
-A real card number or IBAN in a repo is a compliance problem and a privacy problem, and it never comes back out of git history cleanly. Agents make it more likely, because they reach for "realistic" data. The lab's check reads every tracked file on every pull request, docs-only ones included. It flags 13 to 19 digit numbers that pass the Luhn check, and IBANs whose MOD 97 check digits and length are right, in one piece or in groups of four, in any case. It lets through a short, named list of Stripe's documented test values. Card number ranges are not checked yet. How to set the check up, step by step, is on [Set up a payment data scan](/guides/set-up-a-payment-data-scan).
+A real card number or IBAN in a repo is a compliance problem and a privacy problem, and it never comes back out of git history cleanly. Agents make it more likely, because they reach for "realistic" data. The lab's check reads every tracked file on every pull request, docs-only ones included. It flags 13 to 19 digit numbers that pass the Luhn check, in one piece or in groups split by a space, dot or dash, also next to a date or a CVV. It flags IBANs whose MOD 97 check digits and length are right, in one piece or in groups of four, in any case, also inside JSON, CSV rows and string literals. A few layouts are still missed; the how-to lists them. It lets through a short, named list of Stripe's documented test values. Card number ranges are not checked yet. How to set the check up, step by step, is on [Set up a payment data scan](/guides/set-up-a-payment-data-scan).
 
 This page goes deep on one check. The wider picture (secrets, agent guards, GDPR and pseudonymised data) is on [Secrets and customer data](/guides/secrets-and-customer-data), and what to do after a leak is in [its how-to](/guides/set-up-secret-and-data-checks#if-something-leaks).
 
@@ -101,6 +101,7 @@ A regular expression describes a shape. Payment data has a shape, but so do many
 | **False positive** | An IBAN-shaped string that is not an IBAN | Two capitals, two digits, then letters and digits: part of a hash, a product code, a build ID |
 | **False positive** | A documented test value | A payment provider's published test card, which passes Luhn on purpose |
 | **False negative** | A card number glued to text | `card` followed directly by the digits, or `pan_` and the digits: no word boundary, no match |
+| **False negative** | A card number next to another short number | A date before it, or a CVV or an expiry date after it: a pattern that allows a space between digits takes them in, and the longer number fails Luhn |
 | **False negative** | An IBAN in its printed format | Groups of four separated by spaces, the way people write IBANs |
 | **False negative** | An IBAN in lower case | A value a person or an agent typed, or one normalised to lower case |
 | **False negative** | Data outside tracked files | PR descriptions, issues, CI logs, the agent's conversation |
@@ -108,7 +109,7 @@ A regular expression describes a shape. Payment data has a shape, but so do many
 
 False positives teach people to ignore the check or to add a blanket exception. False negatives let real data through. A good payment-data check fights both: it validates more than the shape, it reads spaces and case the way people write them, and it names every exception. *(Author's reasoning.)*
 
-The lab's check handles the IBAN false positives with MOD 97 and the country length, the test values with a named allowlist, and the glued card numbers, printed IBANs and lower-case IBANs with its patterns. Card number ranges, data outside the repo and encoded data are still open.
+The lab's check handles the IBAN false positives with MOD 97 and the country length, the test values with a named allowlist, and the glued card numbers, cards next to short numbers, printed IBANs and lower-case IBANs with its patterns. Card number ranges, data outside the repo, encoded data and [a few layouts](/guides/set-up-a-payment-data-scan#what-the-labs-check-still-misses) are still open.
 
 ### Safe test data
 

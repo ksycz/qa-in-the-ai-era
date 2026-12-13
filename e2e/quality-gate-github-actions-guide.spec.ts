@@ -27,15 +27,28 @@ test.describe('quality gate in GitHub Actions guide', () => {
     const gate = page.locator('.snippet', { hasText: 'name: "gate · can this PR merge?"' });
     await expect(gate).toContainText('if: always()');
     await expect(gate.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.github\/workflows\/quality\.yml#L297-L304$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.github\/workflows\/quality\.yml#L327-L334$/,
     );
   });
 
+  test('names the pinned commit and quotes the gate job lines at that pin', async ({ page }) => {
+    const pin = '81851dc4e61a95174f230d5517b90559c89323b1';
+    await expect(page.locator('article')).toContainText(`pinned at commit ${pin.slice(0, 7)}`);
+    await expect(page.locator('article')).toContainText('(lines 338-351)');
+    await expect(page.locator('article')).toContainText('(lines 328-329)');
+  });
+
+  test('keeps mutation evidence pass or fail, apart from failure reports', async ({ page }) => {
+    const evidence = page.locator('.snippet', { hasText: 'mutation-evidence-' });
+    await expect(evidence).toContainText('retention-days: 90');
+    await expect(evidence.getByRole('link', { name: /View in repo/ })).toHaveAttribute('href', /quality\.yml#L245-L255$/);
+  });
+
   test('the traps table lists every trap', async ({ page }) => {
-    const rows = page.locator('h2:has-text("Common traps") + table tbody tr');
+    const rows = page.locator('h2:has-text("Common traps") + .table-scroll table tbody tr');
     await expect(rows).toHaveCount(14);
     await expect(rows.first()).toContainText('paths-ignore');
-    await expect(page.locator('h2:has-text("Common traps") + table tr', { hasText: 'Script injection' }))
+    await expect(page.locator('h2:has-text("Common traps") + .table-scroll table tr', { hasText: 'Script injection' }))
       .toContainText('${{ github.event.pull_request.title }}');
   });
 
@@ -44,7 +57,7 @@ test.describe('quality gate in GitHub Actions guide', () => {
   });
 
   test('every source links out', async ({ page }) => {
-    const sources = page.locator('h2:has-text("Sources") ~ table a');
+    const sources = page.locator('h2:has-text("Sources") ~ .table-scroll table a');
     await expect(sources).toHaveCount(16);
     await expect(sources.first()).toHaveAttribute('href', 'https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax');
   });

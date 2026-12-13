@@ -34,9 +34,14 @@ test.describe('set up AGENTS.md and hooks guide', () => {
     await expect(page.locator('article')).toContainText('Task 1b');
   });
 
+  test('says the Edit rule protects requirements and a Write rule alone does nothing', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('The Edit(requirements/**) rule is what protects the folder');
+    await expect(page.locator('article')).toContainText(/Claude Code doesn.t match Write\(path\) rules/);
+  });
+
   test('every source links out', async ({ page }) => {
-    const sources = page.locator('h2:has-text("Sources") ~ table a');
-    await expect(sources).toHaveCount(9);
+    const sources = page.locator('h2:has-text("Sources") ~ .table-scroll table a');
+    await expect(sources).toHaveCount(10);
     await expect(sources.first()).toHaveAttribute('href', 'https://agents.md');
   });
 });

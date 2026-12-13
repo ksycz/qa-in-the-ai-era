@@ -1,0 +1,220 @@
+---
+title: Design pairwise tests
+description: List factors and values, write the constraints with a source for each, build a pairwise table with a tool or an orthogonal array, prove every pair is covered with a short script, and review an agent's model before any tests are generated.
+section: techniques
+order: 25.5
+format: how-to
+pair: pairwise-testing
+gateJobs: []
+tldr: List the factors and their values from the requirement. Write each constraint with its source. Generate the table with a tool such as PICT, or start from an orthogonal array. Check with a short script that every valid pair is in at least one row. Take the expected results from the requirement, keep the table in the repository, and review any model an agent drafted.
+author: Katarzyna Vaňous
+reviewed: 2026-12-12
+tags: [pairwise testing, combinatorial testing, test design, PICT, test review]
+labs: []
+status: published
+---
+
+## Before you start
+
+**Who it's for:** QA engineers and developers who test a feature with several inputs that can be combined, and who review test designs an agent drafted for them.
+
+**What you need:**
+
+- a requirement or specification that names the inputs and their allowed values;
+- a way to generate the table: a tool such as PICT [3] or NIST's ACTS [2], or a known orthogonal array for small cases;
+- Python, or any language, for a short coverage check;
+- access to the requirement owner, for questions about constraints.
+
+For the why, and the terms (factor, value, pair, covering array, strength), read [Pairwise testing](/guides/pairwise-testing) first.
+
+**The example is made up.** The golden path lab's transfer rules leave currency conversion out of scope and depend on each other through one sum, so they suit [decision tables](/guides/write-decision-table-tests), not pairwise. This page uses an invented transfer form instead. Its factors are:
+
+| Factor | Values | Count |
+|---|---|---|
+| Currency | EUR, USD, GBP | 3 |
+| Amount band | small, near limit, over limit | 3 |
+| Customer type | personal, business | 2 |
+| Channel | web, app, API | 3 |
+
+## Design the tests
+
+### 1. List the factors and values
+
+Read the requirement and list every input that can change the outcome. Include inputs that aren't on the screen: settings, flags, the customer's country, the channel.
+
+For each factor, pick values with [equivalence partitioning](/guides/write-equivalence-partition-tests): one value per group the system treats the same way. Add [boundary values](/guides/write-boundary-value-tests) where the edge matters. "Near limit" and "over limit" above are bands; in the test data, use real amounts at the edges, such as the limit and the limit plus one cent.
+
+Keep the value lists short. The table can't be smaller than the two largest counts multiplied together. Here that is 3 × 3 = 9.
+
+Write the source for each factor and each value next to it, for example a requirement ID.
+
+### 2. Count the full product
+
+Multiply the counts: 3 × 3 × 2 × 3 = **54** combinations. Write this number down. It is what pairwise saves you from, and it tells a reader how much is not tested.
+
+Also count the pairs. For each two factors, multiply their counts, then add them up:
+
+| Factor pair | Pairs |
+|---|---|
+| Currency × Amount | 9 |
+| Currency × Customer | 6 |
+| Currency × Channel | 9 |
+| Amount × Customer | 6 |
+| Amount × Channel | 9 |
+| Customer × Channel | 6 |
+| **Total** | **45** |
+
+### 3. Write the constraints, each with a source
+
+A constraint is a combination that can't happen or isn't allowed. In the example, suppose the product owner confirms: **the API channel is only for business customers.** So "personal, API" is invalid. That leaves 44 valid pairs.
+
+Write each constraint in plain words, with its source. Then give it to the tool, so it never generates the invalid combination [1]. If you can't find a source, it's a question for the requirement owner, not a guess. In PICT, the model file for this example is:
+
+```text
+Currency:  EUR, USD, GBP
+Amount:    small, near limit, over limit
+Customer:  personal, business
+Channel:   web, app, API
+
+IF [Channel] = "API" THEN [Customer] = "business";
+```
+
+The parameter lines and the `IF ... THEN ...;` constraint follow the format in the PICT documentation [3]. Running `pict model.txt` generates a pairwise table, because the default order is 2 [3].
+
+Don't model a rejection test as a constraint. If personal customers who try the API should get an error, that is a separate test. Write it on its own, with valid values for every other factor.
+
+### 4. Build the table
+
+Use a tool for real work. For this small example, you can also build the table by hand from an **orthogonal array**: a known table in which every pair appears exactly once [1].
+
+The orthogonal array for four factors with three values each has nine rows. Customer type has only two values, so its third value is replaced with one of the other two. That is no longer strictly orthogonal (some pairs now appear twice), but it is still a **covering array**: every pair at least once [1].
+
+Without the constraint, that table has two rows with "personal, API". Don't just delete them. Deleting them loses six valid pairs, such as USD with "over limit" and GBP with "small", because each appeared only in a deleted row. The PICT documentation gives the same warning [3].
+
+With the constraint in the model, a valid table still needs only nine rows:
+
+| # | Currency | Amount band | Customer | Channel |
+|---|---|---|---|---|
+| 1 | EUR | small | personal | web |
+| 2 | EUR | near limit | business | API |
+| 3 | EUR | over limit | business | app |
+| 4 | USD | small | business | API |
+| 5 | USD | near limit | personal | app |
+| 6 | USD | over limit | personal | web |
+| 7 | GBP | small | personal | app |
+| 8 | GBP | near limit | business | web |
+| 9 | GBP | over limit | business | API |
+
+So: **54 combinations, 45 of them valid, 9 tests.**
+
+### 5. Prove every pair is covered
+
+Don't trust the table, whether it came from a tool, an agent or your own hand. Check it with a script. This one lists the valid pairs, collects the pairs in the rows, and prints any that are missing:
+
+```python
+from itertools import combinations, product
+
+factors = {
+    "currency": ["EUR", "USD", "GBP"],
+    "amount": ["small", "near limit", "over limit"],
+    "customer": ["personal", "business"],
+    "channel": ["web", "app", "API"],
+}
+
+def invalid(row):
+    # Constraint: the API channel is only for business customers.
+    return row["channel"] == "API" and row["customer"] == "personal"
+
+rows = [dict(zip(factors, r)) for r in [
+    ("EUR", "small", "personal", "web"),
+    ("EUR", "near limit", "business", "API"),
+    ("EUR", "over limit", "business", "app"),
+    ("USD", "small", "business", "API"),
+    ("USD", "near limit", "personal", "app"),
+    ("USD", "over limit", "personal", "web"),
+    ("GBP", "small", "personal", "app"),
+    ("GBP", "near limit", "business", "web"),
+    ("GBP", "over limit", "business", "API"),
+]]
+
+names = list(factors)
+needed = {
+    (a, x, b, y)
+    for a, b in combinations(names, 2)
+    for x, y in product(factors[a], factors[b])
+    if not invalid({**dict.fromkeys(names), a: x, b: y})
+}
+covered = {(a, r[a], b, r[b]) for r in rows for a, b in combinations(names, 2)}
+
+print("rows:", len(rows), "invalid rows:", sum(map(invalid, rows)))
+print("pairs needed:", len(needed), "missing:", sorted(needed - covered))
+```
+
+For the table above it prints:
+
+```text
+rows: 9 invalid rows: 0
+pairs needed: 44 missing: []
+```
+
+Run the same check on the table with the two "personal, API" rows deleted, and it lists six missing pairs. Keep the script next to the tests. Run it again whenever someone edits the table.
+
+### 6. Add the expected results from the requirement
+
+The table gives inputs, not answers. For each row, write the expected result from the requirement, not from the code. Row 6 is a personal customer sending an amount over the limit in USD on the web: what does the requirement say should happen? If it doesn't say, ask.
+
+Then turn each row into a named test case, such as one row in a table-driven test. Put the row number in the test name, so a failure points back to the table.
+
+### 7. Raise the strength where the risk is high
+
+Pairwise is a default, not a ceiling. If a fault in one group of factors would be costly, cover that group 3-way. In PICT, `/o:3` raises the order for the whole model, and sub-models raise it for a chosen group only [3]. ACTS supports t-way coverage and constraints too [2]. Compare the row counts before you decide.
+
+### 8. Review an agent's model before it generates anything
+
+An agent can draft steps 1 to 4 quickly. Ask it to show the model as a table first: each factor, each value and each constraint, with a source for each. Then check:
+
+- **Factors:** is anything missing that can change the outcome, such as a setting, a flag or a country?
+- **Values:** do they match the partitions and boundaries in the requirement?
+- **Constraints:** does each one have a source in the requirement or the domain? Was any added only because the code rejects that combination?
+- **Expected results:** do they come from the requirement, not the code?
+- **Coverage:** did the step 5 check run, and does it show nothing missing?
+
+Only then let it generate the tests. A mistake in the model repeats in every row.
+
+## Check it works, and its limits
+
+**It works when:**
+
+- every factor, value and constraint has a source;
+- the full product and the number of rows are written down;
+- the coverage script shows no missing valid pairs, and no invalid rows;
+- every row has an expected result from the requirement;
+- the generated table is saved in the repository, so the same tests run each time.
+
+**Its limits:**
+
+- **It misses three-factor faults.** Pairwise covers pairs, not triples. Raise the strength for risky groups (step 7).
+- **It covers only the model.** A factor or value you didn't list is never tested.
+- **It can't find the right answer.** Expected results still come from the requirement.
+- **It doesn't fit linked rules.** When inputs combine in one business rule, use [decision tables](/guides/write-decision-table-tests). When order matters, use [state transition tests](/guides/write-state-transition-tests).
+
+## Pitfalls
+
+- **Deleting invalid rows instead of writing constraints.** Valid pairs disappear without a warning.
+- **Constraints taken from the code.** They hide the bugs you are looking for.
+- **Two invalid values in one test.** The first error hides the second. PICT calls this input masking [3].
+- **Long value lists.** Ten values on two factors means at least 100 rows. Use partitions.
+- **A new table on every run.** A failure you can't repeat is hard to fix. Save the table, or fix the random seed.
+- **Skipping the coverage check.** A hand edit or a wrong option can drop pairs. The script takes seconds.
+
+## Sources
+
+All fetched and checked on 2026-12-13.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Kuhn, Kacker and Lei, *Practical Combinatorial Testing*, NIST SP 800-142 (2010)](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-142.pdf) | Orthogonal and covering arrays; constraints that keep invalid combinations out |
+| 2 | [NIST CSRC: Downloadable tools](https://csrc.nist.gov/projects/automated-combinatorial-testing-for-software/downloadable-tools) | ACTS: t-way coverage and constraints |
+| 3 | [PICT documentation, doc/pict.md](https://github.com/microsoft/pict/blob/main/doc/pict.md) | Model file format; constraints; default order 2 and `/o`; sub-models; why not to delete rows; input masking; random seed |
+
+Related pages: [Pairwise testing](/guides/pairwise-testing), [Write equivalence partition tests](/guides/write-equivalence-partition-tests), [Write boundary value tests](/guides/write-boundary-value-tests), [Write decision table tests](/guides/write-decision-table-tests), [Write state transition tests](/guides/write-state-transition-tests), [Tests from requirements](/guides/tests-from-requirements).

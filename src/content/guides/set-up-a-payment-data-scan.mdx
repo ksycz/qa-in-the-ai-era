@@ -87,13 +87,13 @@ MOD 97, worked one character at a time so it fits in a JavaScript number, and th
 
 ### 4. Finding the values in text (built)
 
-The IBAN pattern matches two letters and two check digits, then letters or digits, in one piece or in groups of four separated by spaces, dots or hyphens, in upper or lower case. An IBAN may be stuck to letters before it, and to a letter after it where the letter case changes. It never starts right after a digit, so commit hashes stay quiet. It then tries each possible end until the check digits and length fit, because the text after an IBAN may be a word. Each IBAN found is blanked out of the line, so its digits are not read again as a card number, and the search goes on after it, so an IBAN right after a test IBAN is still found.
+The IBAN pattern matches two letters and two check digits, then letters or digits, in one piece or in groups of four separated by spaces, dots or hyphens, in upper or lower case. An IBAN may be stuck to letters before it, and to a letter after it where the letter case changes. It never starts right after a digit, so commit hashes stay quiet. It ends right before any character that is not a letter or digit (a space, dot, hyphen, quote, comma, bracket or tab, or the end of the line), or right before a letter in the other case. So an IBAN in a JSON value, a CSV row or a string literal is found. It tries each possible end until the check digits and length fit, because the text after an IBAN may be a word. Each IBAN found is blanked out of the line, so its digits are not read again as a card number, and the search goes on after it, so an IBAN right after a test IBAN is still found.
 
 The card pattern:
 
-<LabSnippet lab="quality-golden-path" path="scripts/payment-data.mjs" lines="95-100" mark="3" />
+<LabSnippet lab="quality-golden-path" path="scripts/payment-data.mjs" lines="96-119" mark="11" />
 
-No digit may come right before or after, so a card number stuck to letters (`pan_` and the digits) is found, but digits inside a longer number are not. Line 99 keeps only numbers that pass Luhn, are not all zeros and are not a listed test value.
+The pattern reads a run of digit groups, each split from the next by one space, dot or dash. Every stretch of whole groups with 13 to 19 digits is tried, from the left, shortest first. So a card number next to a date, a CVV, an expiry date or a single digit is still found, and found once. No digit may come right before or after a group, so a card number stuck to letters (`pan_` and the digits) is found, but digits inside one longer unbroken number are not. Lines 113 and 114 keep only numbers that pass Luhn, are not all zeros and are not a listed test value.
 
 `data-scan.mjs` keeps only the file loop. It skips `package-lock.json`, which is full of long hashes, and prints the file, line and kind of each hit, never the value:
 
@@ -109,7 +109,7 @@ The allowlist starts with a rule for keeping it and a link to the provider's pag
 
 In CI, in Stage 0, with the reason in the comment:
 
-<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="91-93" />
+<LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="101-103" />
 
 Locally, as one of the Stage 0 gates `npm run gates` runs:
 
@@ -156,8 +156,11 @@ PR #40's description reports a mutation score of 95.92% on the file. See [Mutati
 - **Cards from schemes that don't use Luhn.** A card number that fails Luhn is not flagged.
 - **Text outside the repo.** PR descriptions, issues and CI logs are not tracked files.
 - **IBANs from countries outside the eight-country table** are checked on MOD 97 and the 15 to 34 character range only, so a wrong length for that country is not caught.
-- **An IBAN followed by a letter in its own case, or right after a digit.** Where it ends, or starts, can't be told from ordinary text, so it is left alone to keep words and hashes quiet.
+- **An IBAN followed by a letter in its own case, or right after a digit.** Where it ends, or starts, can't be told from ordinary text, so it is left alone to keep words and hashes quiet. An IBAN in one piece directly followed by a digit is missed too, for the same reason.
 - **An IBAN split across two lines.** Each line is read on its own.
+- **A card number whose groups are split by anything but one space, dot or dash,** such as a comma and a space, a slash, two spaces or an underscore.
+- **A card number split across two lines.**
+- **Sometimes, a card number right after a short number.** About 1 time in 10, the short number and the card's first groups pass Luhn together. That stretch is reported instead, so the line is still flagged, but the rest of the card is not read again.
 - **A real IBAN with a typo.** The typo breaks its check digits, so it is not flagged, though it is still most of a real person's account number.
 
 ## Pitfalls

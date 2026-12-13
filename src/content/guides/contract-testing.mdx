@@ -112,7 +112,7 @@ The same thing happens with tests in general. An agent stuck on a red check may 
 Three rules help:
 
 1. **A contract file is a test.** Pact files, provider state handlers and OpenAPI files get the same protection as tests: a code owner, and no edits that only make a check pass.
-2. **A contract change needs both sides.** The provider team can't approve a change that breaks a consumer alone. The consumer's owner, or its pact, has to agree. With Pact this happens by itself: the provider can't deploy until the consumer publishes a new pact and `can-i-deploy` passes. With a schema diff, make a breaking change fail the check, and let only a person override it.
+2. **A contract change needs both sides.** The provider team can't approve a change that breaks a consumer alone. The consumer's owner, or its pact, has to agree. With Pact, if every pipeline runs `can-i-deploy` and `record-deployment`, the provider can't deploy the rename until a consumer version that accepts it is deployed in that environment. With a schema diff, make a breaking change fail the check, and let only a person override it.
 3. **Tell the agent.** Write it into the agent's instructions: a failing contract check means "stop and report", not "update the contract".
 
 Agents also help. They can write the first consumer test from a real client, or explain an oasdiff report. Treat what they write like any other test: a person checks it against what the consumer really reads.
