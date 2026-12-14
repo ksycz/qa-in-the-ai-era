@@ -19,15 +19,15 @@ The strategy types (analytical, methodical and so on) are **not** in CTFL v4.0.1
 |---|---|---|
 | https://glossary.istqb.org/en_US/term/test-strategy | "A description of how to perform testing to reach test objectives under given circumstances." (version 4) | |
 | https://glossary.istqb.org/en_US/term/test-approach | "The manner of implementing test tasks." (version 3) | |
-| https://glossary.istqb.org/en_US/term/test-plan | "Documentation that describes test objectives, means and schedule for achieving test coordination." | |
-| https://glossary.istqb.org/en_US/term/test-policy | "High-level documentation describing the principles, approach and major objectives of the organization regarding testing." | |
-| https://glossary.istqb.org/en_US/term/analytical-test-strategy | "A test strategy in which an analysis of the test basis determines the test conditions to cover." | Expert Test Management v2.0 (released_at 2026-10-30), Security Test Analyst v1.0 |
-| https://glossary.istqb.org/en_US/term/model-based-test-strategy | "A test strategy in which a model determines the test conditions to cover." | Expert TM v2.0 |
-| https://glossary.istqb.org/en_US/term/methodical-test-strategy | "A test strategy which uses a predetermined set of test conditions to be covered." | Expert TM v2.0 |
-| https://glossary.istqb.org/en_US/term/process-compliant-test-strategy | "A test strategy in which a set of predefined processes determines the test conditions to cover." | Expert TM v2.0 |
-| https://glossary.istqb.org/en_US/term/reactive-test-strategy | "A test strategy in which the test object received determines the test conditions to cover." | Expert TM v2.0 |
-| https://glossary.istqb.org/en_US/term/consultative-test-strategy | "A test strategy whereby the test team relies on the input of one or more key stakeholders to determine the details of the strategy." Synonym: "directed test strategy". | Expert TM 2011 and v2.0 |
-| https://glossary.istqb.org/en_US/term/regression-averse-test-strategy | "A test strategy in which the risk of regression to a component or system determines the test conditions to  cover." | Expert TM v2.0 |
+| https://glossary.istqb.org/en_US/term/test-plan | "Documentation that describes test objectives, means and schedule for achieving test coordination." (version 3) | |
+| https://glossary.istqb.org/en_US/term/test-policy | "High-level documentation describing the principles, approach and major objectives of the organization regarding testing." (version 1) | |
+| https://glossary.istqb.org/en_US/term/analytical-test-strategy | "A test strategy in which an analysis of the test basis determines the test conditions to cover." (version 2) | Expert Test Management v2.0 (released_at 2026-10-30), Security Test Analyst v1.0 |
+| https://glossary.istqb.org/en_US/term/model-based-test-strategy | "A test strategy in which a model determines the test conditions to cover." (version 2) | Expert TM v2.0 |
+| https://glossary.istqb.org/en_US/term/methodical-test-strategy | "A test strategy which uses a predetermined set of test conditions to be covered." (version 2) | Expert TM v2.0 |
+| https://glossary.istqb.org/en_US/term/process-compliant-test-strategy | "A test strategy in which a set of predefined processes determines the test conditions to cover." (version 2) | Expert TM v2.0 |
+| https://glossary.istqb.org/en_US/term/reactive-test-strategy | "A test strategy in which the test object received determines the test conditions to cover." (version 2) | Expert TM v2.0 |
+| https://glossary.istqb.org/en_US/term/consultative-test-strategy | "A test strategy whereby the test team relies on the input of one or more key stakeholders to determine the details of the strategy." Synonym: "directed test strategy". (version 1) | Expert TM 2011 and v2.0 |
+| https://glossary.istqb.org/en_US/term/regression-averse-test-strategy | "A test strategy in which the risk of regression to a component or system determines the test conditions to  cover." (version 2) | Expert TM v2.0 |
 | https://glossary.istqb.org/en_US/term/standard-compliant-test-strategy | Exists, but tagged only to Expert TM 2011 and Security Test Analyst. Not used on the page. | |
 
 ## CTAL-TM v3.0
@@ -41,7 +41,7 @@ The strategy types (analytical, methodical and so on) are **not** in CTFL v4.0.1
 | same | Documentation recommended, not necessarily a formal plan; contracts and regulators | "Documentation of the test strategy is recommended, but not necessarily in the form of a formal test plan." / "Documentation is also often required by contracts, agreements, regulatory bodies, or laws." |
 | 1.4.1 (p. 34) | Examples: maintainability by static analysis or review; usefulness with users | "code maintainability can often be evaluated more effectively and efficiently using static code analysis or code review" / "the usefulness of functionality may be better validated with users through collaboratively developed manual acceptance tests" |
 | 1.4.2 (pp. 34-35) | The seven factors | "Domain", "Organizational goals and overarching quality characteristics", "The project goals and type of project", "Test resources", "The software development lifecycle model used for the project", "Interfaces with other systems", "Availability of test data". CI example: "A software lifecycle with continuous integration requires more automated testing than one-off development using a waterfall model" |
-| 1.4.3 (p. 35) | SMART objectives | "This can be done by using the S.M.A.R.T. goal methodology" with "S = specific", "M = measurable", "A = achievable", "R = relevant", "T = timely" |
+| 1.4.3 (p. 36) | SMART objectives | "This can be done by using the S.M.A.R.T. goal methodology" with "S = specific", "M = measurable", "A = achievable", "R = relevant", "T = timely" |
 
 ## CTFL v4.0.1
 
@@ -58,7 +58,7 @@ The strategy types (analytical, methodical and so on) are **not** in CTFL v4.0.1
 | same | Model-based | "leverage models for various software aspects such as operational profiles, system architecture, data and behavior, or usage patterns. These test strategies work well when appropriate models exist, and tool support is available. Risks are related to insufficient data and domain knowledge for model construction" |
 | same | Methodical | "use quality standards or domain-specific test techniques"; "particularly valuable when test conditions are well-defined, and acceptance criteria are established. However, methodical test strategies require careful adaptation when project contexts, technologies, or priorities change." |
 | same | Process-compliant | "follow established standards like ISO, IEEE, the FDA, Agile software development, or organizational processes" / "Defects occur through misapplication, inadequate training, or forcing standards into incompatible situations." |
-| same (p. 19) | Reactive | "involve dynamic (heuristic and/or empirical) test techniques"; "excel in rapidly evolving environments"; "the primary risk lies in potential delays in identifying critical failures"; "Success depends on maintaining adequate visibility into coverage" |
+| same (p. 19) | Reactive: heuristic and empirical, adapts quickly | "involve dynamic (heuristic and/or empirical) test techniques"; "excel in rapidly evolving environments"; "the primary risk lies in potential delays in identifying critical failures"; "Success depends on maintaining adequate visibility into coverage" |
 | same | Consultative | "rely on stakeholders' input to define test objectives and priorities"; "Defects arise from conflicting stakeholders' priorities, inadequate stakeholders' knowledge, or insufficient consultation coverage." |
 | same | Regression-averse | "focus on preventing regression through extensive test automation and systematic confirmation testing. These test strategies are crucial for iterative development models but require automated test processes, dedicated and maintainable test automation infrastructure" / "insufficient test automation skills" |
 | same | Blending | "Test strategy blending often provides optimal solutions, combining complementary approaches while mitigating individual test strategy weaknesses." |
@@ -79,7 +79,7 @@ The strategy types (analytical, methodical and so on) are **not** in CTFL v4.0.1
 |---|---|
 | docs/test-strategy.md, lines 1-10 | One page; the planner reads it; `review-test-plan` checks the plan; risks ranked by cost to the visitor |
 | docs/test-strategy.md, lines 34-46 | AI and human roles |
-| docs/test-strategy.md, lines 22-31, 48-53, 62-71 | Read on the page as analytical, regression-averse and methodical (the author's reading; the lab doesn't use these names) |
+| docs/test-strategy.md, lines 22-31, 48-53, 62-71 | Read on the page as analytical and regression-averse, with test data from the analytical part (the author's reading; the lab doesn't use these names) |
 
 ## Not used
 

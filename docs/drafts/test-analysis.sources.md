@@ -14,10 +14,10 @@ Every source was fetched on **2026-12-14**. The ISTQB PDFs were downloaded from 
 
 | Source | Claim in the draft | What the source says |
 |---|---|---|
-| CTFL v4.0.1, 1.4.1 (p. 18) | Test analysis: testable features, conditions defined and prioritised by risk, test basis and test object evaluated for defects and testability | "Test analysis includes analyzing the test basis to identify testable features. Associated test conditions are defined and prioritized, taking the related risks and risk levels into account (see section 5.2). The test basis and the test object are also evaluated to identify defects they may contain and to assess their testability." |
+| CTFL v4.0.1, 1.4.1 (p. 19) | Test analysis: testable features, conditions defined and prioritised by risk, test basis and test object evaluated for defects and testability | "Test analysis includes analyzing the test basis to identify testable features. Associated test conditions are defined and prioritized, taking the related risks and risk levels into account (see section 5.2). The test basis and the test object are also evaluated to identify defects they may contain and to assess their testability." |
 | same | Analysis answers "what to test?" | "Test analysis answers the question “what to test?” in terms of measurable coverage criteria." |
 | same | Design answers "how to test?" | "Test design includes elaborating the test conditions into test cases and other testware (e.g., test charters)." / "Test design answers the question “how to test?”." |
-| CTFL v4.0.1, 1.4.3 (p. 19) | Analysis work products | "Test analysis work products include: (prioritized) test conditions (e.g., acceptance criteria, see section 4.5.2), and defect reports regarding defects in the test basis (if not fixed directly)." |
+| CTFL v4.0.1, 1.4.3 (p. 20) | Analysis work products | "Test analysis work products include: (prioritized) test conditions (e.g., acceptance criteria, see section 4.5.2), and defect reports regarding defects in the test basis (if not fixed directly)." |
 | same | Design work products | "Test design work products include: (prioritized) test cases, test charters, coverage items, test data requirements and test environment requirements." |
 | CTFL v4.0.1, 1.4.4 (p. 20) | Traceability from test basis to testware, results and defects | "it is important to establish and maintain traceability throughout the test process between the test basis elements, testware associated with these elements (e.g., test conditions, risks, test cases), test results, and defects." |
 | CTFL v4.0.1, 4.1 | Techniques support analysis and design | "Test techniques support the tester in test analysis (what to test) and in test design (how to test)." |
@@ -47,6 +47,7 @@ Every source was fetched on **2026-12-14**. The ISTQB PDFs were downloaded from 
 | Source | Claim in the draft | What the source says |
 |---|---|---|
 | CT-GenAI v1.1, 2.2.1 (p. 24) | GenAI supports generating, prioritising and mapping test conditions | "GenAI can support test analysis tasks by generating and prioritizing test conditions, identifying defects in the test basis and providing coverage analysis." Bullets include "Generating test conditions based on the test basis", "Prioritize test conditions based on risk level", "Support coverage analysis". |
+| CT-GenAI v1.1, 2.2.1 (HO-2.2.1b) | Human verification of each stage | "Practice prompt chaining and human verification to progressively analyze a given user story and refine acceptance criteria" (objective title, p. 25); the exercise has "human verification of the results of each stage." |
 | CT-GenAI v1.1, 3.1.1 | Hallucinated tests for criteria that don't exist | "suggesting test cases that verify non-existent acceptance criteria" |
 | CT-GenAI v1.1, 2.2.3 (regression testing, p. 27) | Output must be checked depending on risk | "However, the testers must be aware that GenAI can make mistakes. The generated output must therefore be carefully checked, depending on the associated risk (see chapter 3)." |
 
@@ -54,7 +55,8 @@ Every source was fetched on **2026-12-14**. The ISTQB PDFs were downloaded from 
 
 | File | Used for |
 |---|---|
-| requirements/order.md, line 11 | REQ-1.3, the worked example |
+| requirements/order.md, lines 9-16 | REQ-1.3, the worked example (line 11); REQ-1.1 and REQ-1.6 for the question that survives |
+| requirements/total.md, line 11 | REQ-3.3, each visitor is its own line item, answers "is a ticket a visitor?" |
 | .claude/skills/refine-requirements/SKILL.md, lines 8-20 | The agent only reports; checklist; silence becomes a question |
 | docs/test-strategy.md, lines 12-18 | Risks ranked by what a wrong result costs the visitor |
 
