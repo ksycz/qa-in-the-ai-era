@@ -70,7 +70,7 @@ test.describe('quality gate in GitHub Actions guide', () => {
 
   test('shows the whole CODEOWNERS file at the pin, Renovate config included', async ({ page }) => {
     const owners = page.locator('.snippet', { hasText: '/renovate.json' });
-    await expect(owners.getByRole('link', { name: /View in repo/ })).toHaveAttribute('href', new RegExp(`/blob/${pin}/\\.github/CODEOWNERS#L1-L24$`));
+    await expect(owners.getByRole('link', { name: /View in repo/ })).toHaveAttribute('href', new RegExp(`/blob/${pin}/\\.github/CODEOWNERS$`));
     await expect(page.locator('article')).toContainText('and renovate.json, which decides which dependency and action updates open as PRs');
   });
 

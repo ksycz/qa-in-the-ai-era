@@ -206,7 +206,7 @@ Since a PR runs its own version of the workflow, the protection has to come from
 
 GitHub reads `CODEOWNERS` from `.github/`, the repository root or `docs/`, and uses the version on the PR's base branch [14]. Its advice for full protection: own the `CODEOWNERS` file itself, for example by owning the whole `.github/` directory [14]. If a file has several owners, approval from any one of them is enough [4].
 
-<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-24" lang="txt" mark="3,14-15" />
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lang="txt" mark="3,14-15" />
 
 `/.github/` covers the workflow, the ruleset copy and `CODEOWNERS` itself. `/quality.yml` here is the thresholds file in the repo root, not the workflow. `/scripts/` covers the gate scripts, and `AGENTS.md` and `CLAUDE.md` are owned too. So are `requirements/`, the tests, the runner configs and `package.json`, so a PR that removes a test needs a code owner's review. So are `.claude/`, where the agent's guardrails live, and `renovate.json`, which decides which dependency and action updates open as PRs.
 
