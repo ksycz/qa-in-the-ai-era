@@ -19,7 +19,15 @@ test.describe('set up a quality gate in CircleCI guide', () => {
     await expect(page.locator('article')).toContainText('This config is an illustration.');
   });
 
-  test('ends with one no-op job for Bitbucket to require', async ({ page }) => {
+  test('ends with a no-op gate job that reports its own status', async ({ page }) => {
     await expect(page.locator('article')).toContainText('ci/circleci: quality/gate');
+  });
+
+  test('sets the Bitbucket build count to every status a run sends', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('minimum to 6');
+  });
+
+  test('uses a Node 26 image, as the lab .nvmrc does', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('cimg/node:26.15');
   });
 });

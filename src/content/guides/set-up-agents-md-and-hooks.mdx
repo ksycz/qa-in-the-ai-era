@@ -191,9 +191,9 @@ The lab tested this with a hidden sentence on the page that asks the agent to op
 
 ### 9. Who owns the rules (built)
 
-<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-22" lang="txt" mark="18-20" />
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lang="txt" mark="18-20" />
 
-`AGENTS.md`, `CLAUDE.md`, `quality.yml` and `.github/` belong to the QA Guild. So do the tests and the configs that decide which tests run, so removing a test needs a code owner's review. `requirements/` is listed too, for the product owner. And `.claude/`, where the hook and the deny rule for `requirements/` live, is owned too, so an agent can't loosen its own guardrails in a pull request without a code owner's review.
+`AGENTS.md`, `CLAUDE.md`, `quality.yml` and `.github/` belong to the QA Guild. So do the tests and the configs that decide which tests run, so removing a test needs a code owner's review. `requirements/` is listed too, for the product owner. And `.claude/`, where the hook and the deny rule for `requirements/` live, is owned too, so an agent can't loosen its own guardrails in a pull request without a code owner's review. The last entry, `renovate.json`, covers the config that decides which dependency updates open as pull requests.
 
 ## In the cloud / at scale
 

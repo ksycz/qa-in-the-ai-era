@@ -18,4 +18,12 @@ test.describe('set up merge checks in Bitbucket Cloud guide', () => {
   test('names the enforcing setting', async ({ page }) => {
     await expect(page.locator('article')).toContainText('Prevent a merge with unresolved merge checks');
   });
+
+  test('sets N to one status per CI job', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('Set N to exactly the number of statuses a full pull request run sends, one per CI job.');
+  });
+
+  test('warns that overlapping restrictions add up', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('Named users and groups from every matching restriction add up');
+  });
 });

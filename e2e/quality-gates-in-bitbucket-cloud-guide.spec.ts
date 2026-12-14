@@ -20,6 +20,14 @@ test.describe('quality gates in Bitbucket Cloud guide', () => {
   });
 
   test('says write access is the bypass', async ({ page }) => {
-    await expect(page.locator('article')).toContainText('Write access on `main` is the bypass'.replace(/`/g, ''));
+    await expect(page.locator('article')).toContainText('Write access on main is the bypass');
+  });
+
+  test('says N must equal every status a pull request run sends', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('Set N to exactly the number of statuses a full pull request run sends.');
+  });
+
+  test('warns that overlapping restrictions add up', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('Named users and groups from every matching restriction add up.');
   });
 });

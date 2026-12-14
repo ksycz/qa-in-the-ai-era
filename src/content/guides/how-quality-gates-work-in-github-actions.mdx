@@ -7,7 +7,7 @@ format: concept
 pair: quality-gate-github-actions
 tldr: A quality gate has two halves. The workflow decides pass or fail, and branch rules decide whether that answer blocks the merge. One summary job that needs every stage is easier to keep right than many required checks, because GitHub counts a skipped job as passing. When agents write the code, a PR can edit its own gate, so the gate files need owners of their own.
 author: Katarzyna Vaňous
-reviewed: 2026-12-11
+reviewed: 2026-12-14
 tags: [quality gates, github actions, ci, branch protection, rulesets, required status checks]
 labs:
   - lab: quality-golden-path
@@ -54,6 +54,8 @@ A job that depends on another can read `needs.<job_id>.result`. The value is `su
 | `failure` | Blocks | Fails the gate |
 | `cancelled` | Not a success state [2] | Fails the gate |
 | Never reported (whole workflow filtered out) | Stays "Pending" and blocks merging [2] | Can't help: the summary job never ran either |
+
+Other platforms split the same two halves differently. Bitbucket Cloud can't require one check by name, so a summary job there doesn't replace the others: see [Quality gates in CircleCI](/guides/quality-gates-in-circleci) and [Quality gates in Bitbucket Cloud](/guides/quality-gates-in-bitbucket-cloud).
 
 ## What changes with AI
 

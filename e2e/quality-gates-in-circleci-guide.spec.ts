@@ -22,4 +22,8 @@ test.describe('quality gates in CircleCI guide', () => {
   test('says security groups do not work on Bitbucket', async ({ page }) => {
     await expect(page.locator('article')).toContainText('Security groups do not work on Bitbucket');
   });
+
+  test('says the last gate job adds one to the Bitbucket build count', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('adds one to the count');
+  });
 });

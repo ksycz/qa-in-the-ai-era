@@ -5,7 +5,7 @@ section: foundations
 order: 1
 tldr: A quality gate in GitHub Actions is a set of jobs ordered with needs, plus one summary job that is the single required status check. Branch rules make it required. The workflow file alone enforces nothing, and when agents write the code, the gate files need owners of their own.
 author: Katarzyna Vaňous
-reviewed: 2026-12-12
+reviewed: 2026-12-14
 tags: [quality gates, github actions, ci, branch protection, rulesets, required status checks, codeowners]
 labs:
   - lab: quality-golden-path
@@ -206,7 +206,7 @@ Since a PR runs its own version of the workflow, the protection has to come from
 
 GitHub reads `CODEOWNERS` from `.github/`, the repository root or `docs/`, and uses the version on the PR's base branch [14]. Its advice for full protection: own the `CODEOWNERS` file itself, for example by owning the whole `.github/` directory [14]. If a file has several owners, approval from any one of them is enough [4].
 
-<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-24" lang="txt" mark="3,14-15" />
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lang="txt" mark="3,14-15" />
 
 `/.github/` covers the workflow, the ruleset copy and `CODEOWNERS` itself. `/quality.yml` here is the thresholds file in the repo root, not the workflow. `/scripts/` covers the gate scripts, and `AGENTS.md` and `CLAUDE.md` are owned too. So are `requirements/`, the tests, the runner configs and `package.json`, so a PR that removes a test needs a code owner's review. So are `.claude/`, where the agent's guardrails live, and `renovate.json`, which decides which dependency and action updates open as PRs.
 
@@ -272,6 +272,8 @@ The PR gate mutates only the changed code. A separate nightly workflow, `nightly
 - `pull_request`, not `pull_request_target`.
 - No `${{ github.event.* }}` inside `run:`; PR text goes through `env`.
 - A summary table in `$GITHUB_STEP_SUMMARY`; failed test reports kept as artifacts.
+
+On CircleCI with Bitbucket Cloud, the same stages need a different setup: see [Set up a quality gate in CircleCI](/guides/set-up-a-quality-gate-in-circleci) and [Set up merge checks in Bitbucket Cloud](/guides/set-up-merge-checks-in-bitbucket-cloud).
 
 ## Remember
 
