@@ -57,6 +57,8 @@ On a scratch clone at ce3c1db, after `npm ci --ignore-scripts` and `npm i --no-s
 
 - `npx vitest run tests/transfer-limit.test.ts --coverage.enabled --coverage.provider=v8 --coverage.include=src/transfer-limit.ts --coverage.reporter=text`: Statements 90.9% (20/22), Branches 90% (18/20), Functions 100% (2/2), Lines 90.47% (19/21), uncovered lines 89 and 92.
 - The same with the whole suite (`npx vitest run` and the same flags): 100% on all four (22/22, 20/20, 2/2, 21/21).
+- `npx vitest run tests/transfer-limit.test.ts -t "one cent under"` with the same coverage flags: Branches 65% (13/20), uncovered lines 65, 68, 78, 83, 89, 92, 102.
+- Changing `<=` to `<` on line 97 makes the examples table row "sent 0, sends 5,000.00, approved" fail: reasoned from the test table at line 19 (0 + 500000 < 500000 is false, so LIMIT_EXCEEDED); not run.
 
 ## Dropped
 
