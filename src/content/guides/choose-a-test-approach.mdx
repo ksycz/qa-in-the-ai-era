@@ -79,7 +79,7 @@ A strategy type says what decides the conditions. The **test approach** says how
 
 - **Levels:** which checks run as [unit](/guides/unit-tests), [integration](/guides/integration-testing), [API](/guides/api-testing) or [end-to-end](/guides/end-to-end-tests) tests. Test a rule at the lowest level that can see it, and check in the browser only that the screen shows it *(author's rule, as in the lab below)*.
 - **Types:** functional, and the non-functional ones that matter here, such as accessibility or performance.
-- **Techniques:** for analytical areas, [equivalence partitioning](/guides/equivalence-partitioning), [boundary values](/guides/boundary-value-testing), [decision tables](/guides/decision-table-testing). For reactive ones, [exploratory sessions](/guides/run-an-exploratory-session).
+- **Techniques:** for analytical areas, list the conditions first, as in [Find the test conditions in a requirement](/guides/find-test-conditions), then use [equivalence partitioning](/guides/equivalence-partitioning), [boundary values](/guides/boundary-value-testing), [decision tables](/guides/decision-table-testing). For reactive ones, [exploratory sessions](/guides/run-an-exploratory-session).
 
 The Advanced syllabus gives examples: maintainability is often checked best by static analysis or review, and usefulness with users in acceptance tests [1].
 
@@ -96,34 +96,21 @@ If a box stays unticked, change the type for that area, or add a second one that
 
 ### 6. Write a short sketch, and review it
 
-Keep the sketch to what someone needs to act on it *(author's outline)*:
+Keep the sketch to a few lines: the strategy type for each area, and why *(author's outline)*:
 
 ```markdown
 # Test approach: <product or project>
 
-## Context
-<one line per factor from step 1, and the open questions>
-
-## Objectives
-<three to five, each checkable>
-
-## Areas
-| Area | Main strategy | Second | Levels | Techniques |
-|---|---|---|---|---|
-
-## Who does what
-<who writes tests, who reviews agent output, who approves a changed test>
-
-## Out of scope
-<what we don't test, and why>
-
-## Review
-<when we revisit this: a date, and the changes that trigger it>
+| Area | Main strategy | Second | Why |
+|---|---|---|---|
+| Prices and discounts | Analytical (risk-based) | Regression-averse | Reviewed REQ ids; a wrong price costs money |
 ```
+
+Tiers, gates, owners and sign-off belong in the lead's one-page test strategy, a separate step.
 
 Review it with the people it affects: the product owner, developers and whoever approves releases. The Expert syllabus describes stakeholder review and approval as the last step before a strategy is used [3].
 
-Where it lives depends on your context. The Advanced syllabus says the strategy is usually documented in the test plan or other documents, and documentation is recommended but need not be a formal plan [1]. A lead's one-page strategy for the whole team is a separate step.
+Where it lives depends on your context. The Advanced syllabus says the strategy is usually documented in the test plan or other documents, and documentation is recommended but need not be a formal plan [1].
 
 ### 7. Revisit it when the context changes
 

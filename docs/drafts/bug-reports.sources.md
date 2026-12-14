@@ -41,4 +41,4 @@ Every source was fetched on **2026-12-14**. The ISTQB PDFs were downloaded from 
 ## Not used
 
 - ISO/IEC/IEEE 29119-3: iso.org and standards.ieee.org returned HTTP 403. Mentioned only through the CTFL sentence above.
-- GitHub Docs do not say in so many words that an issue created through the API or `gh issue create --body` skips the form's validation. The page states it only as the lab's rule and as the author's reasoning.
+- GitHub Docs do not say in so many words that an issue created through the API or `gh issue create --body` skips the form's validation. Checked again: no GitHub Docs page or gh manual entry says it. The page words it only as the lab's process (docs/bug-triage.md lines 68-72).

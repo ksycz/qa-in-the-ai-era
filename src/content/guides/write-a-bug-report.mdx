@@ -44,7 +44,7 @@ A failed test is not always a bug in the product. The Advanced Test Analyst syll
 - **The environment:** does it fail in a second, clean environment?
 - **The requirement:** did you read it the way its owner meant it? If unsure, ask before filing.
 
-If the cause is the requirement itself, file it as a defect in the requirement, or a question to its owner.
+If the cause is the requirement itself, file it as a defect in the requirement, or a question to its owner. [Find the test conditions in a requirement](/guides/find-test-conditions) shows how to word such a question.
 
 ### 3. Search for a duplicate
 
@@ -116,7 +116,7 @@ The prices, totals and test name come from the lab's issue #25. The commit, brow
 
 ### 1. Add an issue form
 
-GitHub issue forms are YAML files in `.github/ISSUE_TEMPLATE` [3]. They support text areas, dropdowns, file uploads, default labels and a default title [3][4]. This form follows the ISTQB contents [2]. It builds on the lab's form, shown further down, and adds the requirement, how often, and the context:
+GitHub issue forms are YAML files in `.github/ISSUE_TEMPLATE` [3]. They support text areas, dropdowns, file uploads, default labels and a default title [3][4]. This form follows the ISTQB contents [2]. The lab's form is shown further down:
 
 ```yaml
 # .github/ISSUE_TEMPLATE/bug.yml
@@ -235,7 +235,7 @@ People with read or triage access then see only the templates. People with write
 
 ### 3. Give agents the same headings
 
-An agent that files through the command line or the API writes a body, not a form. The lab writes this down in its triage rules: the agent uses the form's headings in the same order, sets "Filed by" to "AI agent", and adds the labels itself:
+An agent often files through the command line or the API, with the body as text. The lab's triage rules say what to do then: the agent uses the form's headings in the same order, sets "Filed by" to "AI agent", and adds the labels itself:
 
 <LabSnippet lab="playwright-ai-qa-workflow" path="docs/bug-triage.md" lines="68-72" lang="md" />
 
@@ -267,7 +267,7 @@ Its intro asks for one bug per report and says the severity stays a proposal unt
 
 - A form makes fields present, not good. "Steps: see above" passes every check. Triage still reads the report.
 - In a private repository, nothing forces the fields to be filled.
-- A report filed with a body through the command line or the API does not go through the form, so only the agent's instructions and triage keep it in shape. *(Author's reasoning, and the lab's rule.)*
+- The lab's process treats reports filed through the command line or the API as outside the form, so the agent's instructions and triage keep them in shape. Write the same rule into your own process.
 - A report can't fix a missing requirement. If there is no rule to cite, the question goes to the product owner first.
 
 ## Pitfalls
