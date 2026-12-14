@@ -38,8 +38,8 @@ What is done, what comes next, and what is left out on purpose. The site's [/roa
 - Audits tab (published): the tab, Audits for testers and Prepare test evidence for an audit. The pages on each standard are still next
 - SLIs, SLOs and error budgets, a concept page and a how-to, from the Google SRE book and workbook, linked from the SRE for QA map (published)
 - Skills and tools for QA with AI, and Write a QA skill, with the golden path's evaluation of its `writing-tests` skill, run with and without the skill; four tools added to the radar (published)
-- Test theory tab, after Guides in the main menu: a landing map of five areas (the test process, planning and strategy, test basis and requirements, test design techniques, defects) that links the existing technique, requirement and bug pages, and three new pairs: test analysis, bug reports with a ready-to-use issue form, and test strategy (draft)
-- Statement and branch coverage, a concept page and a how-to in Test techniques: coverage as a way to find untested code, not a gate, measured on the golden path (draft)
+- Test theory tab, after Guides in the main menu: a landing map of five areas (the test process, planning and strategy, test basis and requirements, test design techniques, defects) that links the existing technique, requirement and bug pages, and three new pairs: test analysis, bug reports with a ready-to-use issue form, and test strategy (published)
+- Statement and branch coverage, a concept page and a how-to in Test techniques: coverage as a way to find untested code, not a gate, measured on the golden path (published)
 
 ## Next
 - QA in fintech, the rest: card data and PSD2 strong customer authentication, audit trails, AI decisions under the EU AI Act, accessibility under the European Accessibility Act, and peak-load and failover drills. Several fit the planned "Fintech audits for QA" page on the Audits tab

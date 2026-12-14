@@ -46,7 +46,7 @@ For the techniques behind each step, see [tests from requirements](/guides/tests
 
 **What a tester does:** turns the request into rules and examples before anyone writes code. Each rule gets a source, and the requirement gets a risk tier with a reason.
 
-**Why:** the requirement is the test basis, the thing tests are designed from. The ISTQB Foundation syllabus says test analysis includes "analyzing the test basis to identify testable features". It is also where the expected results come from. A test compares actual results with expected results, so the expected result must not come from the code under test.
+**Why:** the requirement is the test basis, the thing tests are designed from. The ISTQB Foundation syllabus says test analysis includes "analyzing the test basis to identify testable features" ([Test analysis](/guides/test-analysis) explains it). It is also where the expected results come from. A test compares actual results with expected results, so the expected result must not come from the code under test.
 
 **In the lab:** the request was to let a customer add a payment reference. The requirement took its limits from the European Payments Council's SEPA documents: 140 characters at most, and only the EPC's basic Latin character set. It is Risk Tier 1, because the reference travels with money to the beneficiary, who uses it to match the payment to an invoice.
 

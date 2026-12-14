@@ -4,7 +4,7 @@
   description: "Demo: quality standards for teams where coding agents write the code. Tests from the requirement, a mutation-testing gate in CI, and a quality dashboard. Synthetic payment service, made-up data."
 - id: playwright-ai-qa-workflow
   repo: https://github.com/ksycz/playwright-ai-qa-workflow
-  commit: 32b47361cf47808c9c6f98c0f754caa975ed493a
+  commit: f4da02ec5ee22be2db3d9f30de2077ff03d106a4
   description: "AI-assisted QA workflow with Playwright: requirements, a human-written test strategy, AI-planned and generated tests, planted bugs, healing and a requirements-to-tests traceability report. Every AI step is reviewed and logged."
 - id: playwright-test-ai-inspector
   repo: https://github.com/ksycz/playwright-test-ai-inspector

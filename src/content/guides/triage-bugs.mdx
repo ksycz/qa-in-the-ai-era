@@ -127,6 +127,8 @@ body:
 
 There is no priority field in the form on purpose. Priority is set at triage, for example as a `P1` to `P4` label. A label in the form's `labels` list must already exist in the repository, or it is not added [6].
 
+This short form is enough for triage. For a fuller form, with fields for the requirement and how often the bug happens, see [Write a bug report](/guides/write-a-bug-report).
+
 ### 5. Run the triage routine
 
 Look at every issue labelled `needs-triage`, at a fixed time, for example twice a week. For each one:
@@ -161,7 +163,7 @@ It also has a P1 to P4 priority scale tied to time frames. The repo owner sets p
 
 The issue form in `.github/ISSUE_TEMPLATE/bug.yml` asks for a proposed severity and who filed the report, and has no priority field:
 
-<LabSnippet lab="playwright-ai-qa-workflow" path=".github/ISSUE_TEMPLATE/bug.yml" lines="64-85" />
+<LabSnippet lab="playwright-ai-qa-workflow" path=".github/ISSUE_TEMPLATE/bug.yml" lines="83-104" />
 
 ## Check it works, and its limits
 
