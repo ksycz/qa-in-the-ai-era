@@ -36,7 +36,7 @@ This page is for testers and leads who want a quality gate in GitHub Actions tha
 
 ## Step by step
 
-The worked example is the golden path lab, `ksycz/quality-golden-path`, pinned at commit `81851dc`. Its workflow is `.github/workflows/quality.yml`:
+The worked example is the golden path lab, `ksycz/quality-golden-path`, pinned at commit `7fa5d3f`. Its workflow is `.github/workflows/quality.yml`:
 
 1. `changes` decides from the changed files whether the PR is code or docs-only.
 2. Stage 0 · PR checks: the PR title and description, names, no real payment data, size, removed tests, switched-off checks and secrets. It runs at once, beside the rest. Stage 0 · New packages checks every package the PR adds, and every job that installs packages waits for it.
@@ -192,7 +192,7 @@ jobs:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="206-209" />
 
-**Use `pull_request`, not `pull_request_target`, for a gate that runs the PR's code.** `pull_request_target` runs in the context of the base repository's default branch, can have write access and secrets, and GitHub says to avoid it "if you need to build or run code from the pull request" [5][6]. On `pull_request` from a fork, secrets other than `GITHUB_TOKEN` are not passed, and the token is read-only [5]. The lab uses `pull_request` (lines 16-21).
+**Use `pull_request`, not `pull_request_target`, for a gate that runs the PR's code.** `pull_request_target` runs in the context of the base repository's default branch, can have write access and secrets, and GitHub says to avoid it "if you need to build or run code from the pull request" [5][6]. On `pull_request` from a fork, secrets other than `GITHUB_TOKEN` are not passed, and the token is read-only [5]. The lab uses `pull_request` (lines 16-20).
 
 **Never interpolate PR text into `run:`.** `${{ }}` expressions are filled in *before* the shell script runs, so a PR title like `a"; ls $GITHUB_WORKSPACE"` becomes a command [13]. Put the value in an environment variable and use the variable in the script [6][13]. In the lab, title and body reach the scripts through `env`, with a comment on each line saying so:
 
@@ -206,9 +206,9 @@ Since a PR runs its own version of the workflow, the protection has to come from
 
 GitHub reads `CODEOWNERS` from `.github/`, the repository root or `docs/`, and uses the version on the PR's base branch [14]. Its advice for full protection: own the `CODEOWNERS` file itself, for example by owning the whole `.github/` directory [14]. If a file has several owners, approval from any one of them is enough [4].
 
-<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-22" lang="txt" mark="3,14-15" />
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="1-24" lang="txt" mark="3,14-15" />
 
-`/.github/` covers the workflow, the ruleset copy and `CODEOWNERS` itself. `/quality.yml` here is the thresholds file in the repo root, not the workflow. `/scripts/` covers the gate scripts, and `AGENTS.md` and `CLAUDE.md` are owned too. So are `requirements/`, the tests, the runner configs and `package.json`, so a PR that removes a test needs a code owner's review, and `.claude/`, where the agent's guardrails live.
+`/.github/` covers the workflow, the ruleset copy and `CODEOWNERS` itself. `/quality.yml` here is the thresholds file in the repo root, not the workflow. `/scripts/` covers the gate scripts, and `AGENTS.md` and `CLAUDE.md` are owned too. So are `requirements/`, the tests, the runner configs and `package.json`, so a PR that removes a test needs a code owner's review. So are `.claude/`, where the agent's guardrails live, and `renovate.json`, which decides which dependency and action updates open as PRs.
 
 In the lab, `@ksycz` stands in for a team such as a QA guild. As noted in step 3, the live ruleset doesn't require code-owner review yet, because one account can't approve its own PR. In a team repo, turn it on.
 
@@ -306,6 +306,6 @@ All fetched and checked on 2026-12-11.
 | 15 | [GitHub Docs: Workflow commands, "Adding a job summary"](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) | `$GITHUB_STEP_SUMMARY`; step summaries grouped per job |
 | 16 | [GitHub Docs: Store and share data with workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data) | `retention-days` on `upload-artifact` |
 
-Worked example: [quality-golden-path](https://github.com/ksycz/quality-golden-path) at the pinned commit `81851dc`, files `.github/workflows/quality.yml`, `.github/rulesets/main.json`, `.github/CODEOWNERS`, `scripts/changes.mjs`, `scripts/ci-summary.mjs` and `README.md`. Second example: this site's own `.github/workflows/ci.yml`. The `integration_id` 15368 was checked against GitHub's API for the GitHub Actions app.
+Worked example: [quality-golden-path](https://github.com/ksycz/quality-golden-path) at the pinned commit `7fa5d3f`, files `.github/workflows/quality.yml`, `.github/rulesets/main.json`, `.github/CODEOWNERS`, `scripts/changes.mjs`, `scripts/ci-summary.mjs` and `README.md`. Second example: this site's own `.github/workflows/ci.yml`. The `integration_id` 15368 was checked against GitHub's API for the GitHub Actions app.
 
 <LabLinks labs={frontmatter.labs} />

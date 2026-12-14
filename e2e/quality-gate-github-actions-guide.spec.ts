@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+
+// The golden path pin from data/labs.yaml: the prose must name the commit the snippets are read from.
+const labs = readFileSync(new URL('../data/labs.yaml', import.meta.url), 'utf8');
+const pin = labs.match(/- id: quality-golden-path\n(?: {2}.*\n)*? {2}commit: ([0-9a-f]{40})/)?.[1] ?? '';
 
 test.describe('quality gate in GitHub Actions guide', () => {
   test.beforeEach(async ({ page }) => {
@@ -32,8 +37,9 @@ test.describe('quality gate in GitHub Actions guide', () => {
   });
 
   test('names the pinned commit and quotes the gate job lines at that pin', async ({ page }) => {
-    const pin = '81851dc4e61a95174f230d5517b90559c89323b1';
+    expect(pin).toMatch(/^[0-9a-f]{40}$/);
     await expect(page.locator('article')).toContainText(`pinned at commit ${pin.slice(0, 7)}`);
+    await expect(page.locator('article')).toContainText(`at the pinned commit ${pin.slice(0, 7)}`);
     await expect(page.locator('article')).toContainText('(lines 351-364)');
     await expect(page.locator('article')).toContainText('(lines 339-340)');
   });
@@ -61,6 +67,13 @@ test.describe('quality gate in GitHub Actions guide', () => {
     await expect(sources).toHaveCount(16);
     await expect(sources.first()).toHaveAttribute('href', 'https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax');
   });
+
+  test('shows the whole CODEOWNERS file at the pin, Renovate config included', async ({ page }) => {
+    const owners = page.locator('.snippet', { hasText: '/renovate.json' });
+    await expect(owners.getByRole('link', { name: /View in repo/ })).toHaveAttribute('href', new RegExp(`/blob/${pin}/\\.github/CODEOWNERS#L1-L24$`));
+    await expect(page.locator('article')).toContainText('and renovate.json, which decides which dependency and action updates open as PRs');
+  });
+
   test('every lab job has a timeout, and the waiver approver must be a code owner', async ({ page }) => {
     const article = page.locator('article');
     await expect(article).toContainText('every job in quality.yml sets timeout-minutes, from 2 minutes for gate to 15 for Evidence');

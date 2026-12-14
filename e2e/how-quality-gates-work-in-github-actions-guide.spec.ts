@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+
+// The golden path pin from data/labs.yaml: the prose must name the commit the snippets are read from.
+const labs = readFileSync(new URL('../data/labs.yaml', import.meta.url), 'utf8');
+const pin = labs.match(/- id: quality-golden-path\n(?: {2}.*\n)*? {2}commit: ([0-9a-f]{40})/)?.[1] ?? '';
 
 test.describe('how quality gates work in GitHub Actions guide', () => {
   test.beforeEach(async ({ page }) => {
@@ -10,6 +15,12 @@ test.describe('how quality gates work in GitHub Actions guide', () => {
       'Why it matters', 'How it works', 'What changes with AI', 'Remember', 'Sources', 'See it in the lab',
     ]);
     await expect(page.locator('article .format')).toHaveText('Concept');
+  });
+
+  test('names the commit the lab snippets are pinned at', async ({ page }) => {
+    expect(pin).toMatch(/^[0-9a-f]{40}$/);
+    await expect(page.locator('article')).toContainText(`at the pinned commit ${pin.slice(0, 7)}`);
+    await expect(page.locator('article')).toContainText('lines 339-341');
   });
 
   test('explains why one summary job is the only required check', async ({ page }) => {
