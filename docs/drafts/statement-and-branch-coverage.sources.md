@@ -66,19 +66,27 @@ URL: download "ISTQB CTAL-TTA Syllabus v4.0" from https://istqb.org/certificatio
 
 ## The lab (quality-golden-path at 7fa5d3ff52f3b93c65d6b3ad0a2e966275502714)
 
-| File | Claim in the draft | What it says |
+Read in a clone checked out at that commit. `src/transfer-limit.ts` and `tests/transfer-limit.test.ts` are unchanged from the earlier pin ce3c1db (no diff).
+
+| File and line | Claim in the draft | What it says |
 |---|---|---|
-| ROADMAP.md line 110 | Coverage as a gate is not planned | "**Code coverage as a gate.** Coverage shows what ran, not what was checked. Mutation score is the gate instead." |
-| package.json, vitest.config.ts | No coverage set up | No coverage script, no `coverage` block in vitest.config.ts, no `@vitest/coverage-v8` or `@vitest/coverage-istanbul` in devDependencies. The lockfile names both only as Vitest's optional peers. `.gitignore` line 2 has `coverage/`. |
+| ROADMAP.md line 111 | Coverage as a gate is not planned | "**Code coverage as a gate.** Coverage shows what ran, not what was checked. Mutation score is the gate instead." |
+| ROADMAP.md line 76 (Done, row 64) | The report is not a gate; options in the npm script because of the removed-tests check | "No thresholds and not part of `npm run gates`: mutation score stays the gate. The options live in the npm script, not in `vitest.config.ts`, because the removed-tests check reads that file's `include` and `exclude` as the list of test files" |
+| package.json line 16 | The `coverage` script: v8, the files Stryker mutates, text and html | "coverage": "vitest run --coverage.enabled --coverage.provider=v8 --coverage.include='src/**/*.ts' --coverage.include='.claude/hooks/**/*.ts' --coverage.include=scripts/payment-data.mjs --coverage.exclude=src/server.ts --coverage.reporter=text --coverage.reporter=html" |
+| package.json line 42 | Provider is a dev dependency | "@vitest/coverage-v8": "5.1.1" |
+| README.md line 78 | A report for reviewers, not a gate | "A report for reviewers, not a gate: coverage shows what ran, not what was checked, so mutation score stays the gate" |
+| scripts/test-guard.mjs line 209 | The removed-tests check stops if `include` or `exclude` is set twice | "throw new Error(`can't read which test files ${config} loads: it sets ${key} more than once`)" |
 | src/transfer-limit.ts lines 64-97 | Seven `if` decisions in `decideTransfer` | Lines 64, 67, 77, 82, 88, 91, 97 |
+| .claude/hooks/command-guard.ts lines 240-254 | Lines 242-253 read the git branch and run the hook's input and output | "The current git branch where the hook runs"; "Run by Claude Code: only the input and output; every decision is in hookAnswer." |
+| src/transfer-api.ts lines 121-123 | Line 123 rethrows an error that isn't a RangeError | "if (error instanceof RangeError) return badRequest(error.message);" then "throw error;" |
 
-## Author's run (not a published source)
+## Author's runs (not a published source)
 
-On a scratch clone at ce3c1db, after `npm ci --ignore-scripts` and `npm i --no-save @vitest/coverage-v8@5.1.1`:
+On a clone at 7fa5d3f, after `npm ci --ignore-scripts`:
 
-- `npx vitest run tests/transfer-limit.test.ts --coverage.enabled --coverage.provider=v8 --coverage.include=src/transfer-limit.ts --coverage.reporter=text`: Statements 90.9% (20/22), Branches 90% (18/20), Functions 100% (2/2), Lines 90.47% (19/21), uncovered lines 89 and 92.
-- The same with the whole suite (`npx vitest run` and the same flags): 100% on all four (22/22, 20/20, 2/2, 21/21).
-- `npx vitest run tests/transfer-limit.test.ts -t "one cent under"` with the same coverage flags: Branches 65% (13/20), uncovered lines 65, 68, 78, 83, 89, 92, 102.
+- `npm run coverage` (whole suite): Statements 97.92% (378/386), Branches 98.52% (333/338), Functions 97.95% (96/98), Lines 97.63% (289/296). The text table lists only `.claude/hooks/command-guard.ts` (uncovered 242-253) and `src/transfer-api.ts` (uncovered 123). `coverage/src/index.html` shows `transfer-limit.ts` at 100%, 22/22 statements and 20/20 branches.
+- `npx vitest run tests/transfer-limit.test.ts --coverage.enabled --coverage.provider=v8 --coverage.include=src/transfer-limit.ts --coverage.reporter=text`: Statements 90.9% (20/22), Branches 90% (18/20), Functions 100% (2/2), Lines 90.47% (19/21), uncovered lines 89 and 92. Same result as at ce3c1db.
+- The same with `-t "one cent under"`: Branches 65% (13/20), uncovered lines 65, 68, 78, 83, 89, 92, 102.
 - Changing `<=` to `<` on line 97 makes the examples table row "sent 0, sends 5,000.00, approved" fail: reasoned from the test table at line 19 (0 + 500000 < 500000 is false, so LIMIT_EXCEEDED); not run.
 
 ## Dropped

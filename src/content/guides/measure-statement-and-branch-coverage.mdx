@@ -6,7 +6,7 @@ order: 27.5
 format: how-to
 pair: statement-and-branch-coverage
 gateJobs: []
-tldr: List every decision in the function and its outcomes. Design a test for each outcome, with expected values from the requirement. Install @vitest/coverage-v8 and run vitest run --coverage. Read the branch column and the uncovered lines, then ask why nothing reached them. Stop when every branch is reached or explained, and let the mutation score tell you whether the tests check anything.
+tldr: List every decision in the function and its outcomes. Design a test for each outcome, with expected values from the requirement. Measure with Vitest's coverage provider. The lab runs npm run coverage, and your own repo needs @vitest/coverage-v8 and a coverage.include. Read the branch column and the uncovered lines, then ask why nothing reached them. Stop when every branch is reached or explained, and let the mutation score tell you whether the tests check anything.
 author: Katarzyna Vaňous
 reviewed: 2026-12-14
 tags: [statement coverage, branch coverage, vitest, mutation testing, test design]
@@ -18,8 +18,11 @@ labs:
     label: tests/transfer-limit.test.ts · the examples table
     path: tests/transfer-limit.test.ts
   - lab: quality-golden-path
-    label: vitest.config.ts · no coverage block
-    path: vitest.config.ts
+    label: package.json · the coverage script, the files Stryker mutates
+    path: package.json
+  - lab: quality-golden-path
+    label: README.md · npm run coverage, a report for reviewers, not a gate
+    path: README.md
 status: draft
 ---
 import LabLinks from '../../components/LabLinks.astro';
@@ -29,12 +32,12 @@ import LabLinks from '../../components/LabLinks.astro';
 This is for a QA engineer, or a developer who reviews an agent's tests, who wants to find the code those tests never reach. You need:
 
 - a function with a few decisions, and the requirement it implements;
-- Vitest, and its coverage provider `@vitest/coverage-v8` (installed in step 3);
+- Vitest, and its coverage provider `@vitest/coverage-v8` (step 3 shows how to add it);
 - if you have it, a mutation testing tool such as Stryker, to check the tests once they reach the code.
 
 For what the two measures mean, and why coverage is not a gate, read [Statement and branch coverage](/guides/statement-and-branch-coverage).
 
-The examples use `decideTransfer` from the golden path lab (`src/transfer-limit.ts` at the pinned commit). **The lab has no coverage set up.** It has no coverage script, no `coverage` block in `vitest.config.ts`, and no coverage provider in its dev dependencies. That fits its choice of mutation score as the gate. The numbers in step 4 come from the author's own run on a scratch copy, not from the lab's CI.
+The examples use `decideTransfer` from the golden path lab (`src/transfer-limit.ts` at the pinned commit). The lab runs coverage with `npm run coverage`. Its README calls it "a report for reviewers, not a gate". Mutation score stays the gate. The numbers in step 4 come from the author's own runs on a copy of the lab at the pinned commit, not from the lab's CI.
 
 ## Measure the coverage
 
@@ -64,24 +67,32 @@ In this function, every false outcome leads to the next check, so a test that en
 
 Eight is the minimum, not the goal. Branch coverage doesn't choose values, so add the edges as well: exactly at the limit, one cent over, a reference of 140 and 141 characters. [Write boundary value tests](/guides/write-boundary-value-tests) shows how. Where conditions combine, a [decision table](/guides/write-decision-table-tests) gives the rows.
 
-### 3. Install the provider and run with coverage
+### 3. Run the coverage report
 
-Vitest supports two providers, `v8` and `istanbul`. Both are optional packages, and `v8` is the default [1]. Install it, at the same version as Vitest:
+**In the lab**, run:
+
+```sh
+npm run coverage
+```
+
+The script in `package.json` runs Vitest once with the `v8` provider. It measures the same files Stryker mutates: `src/**/*.ts` without `src/server.ts`, the agent hooks in `.claude/hooks/`, and `scripts/payment-data.mjs`. It prints a table in the terminal and writes `coverage/index.html`. `@vitest/coverage-v8` 5.1.1 is a dev dependency, so there is nothing to install.
+
+**In your own repo**, add the provider. Vitest supports two, `v8` and `istanbul`. Both are optional packages, and `v8` is the default [1]. Install it at the same version as Vitest:
 
 ```sh
 npm i -D @vitest/coverage-v8
 ```
 
-Add a script, as the Vitest guide does [1]:
+Then add a script, as the Vitest guide does [1]:
 
 ```json
 { "scripts": { "coverage": "vitest run --coverage" } }
 ```
 
-By default, Vitest reports only files the tests imported [1]. A source file with no tests at all is missing from the report, not shown at 0%. Set `coverage.include` so every source file appears. *(An illustration for a project like the lab; the lab has no such block.)*
+By default, Vitest reports only files the tests imported [1]. A source file with no tests at all is missing from the report, not shown at 0%. Set `coverage.include` so every source file appears, in the config or on the command line as the lab does:
 
 ```ts
-// vitest.config.ts
+// vitest.config.ts (an illustration)
 export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
@@ -90,20 +101,36 @@ export default defineConfig({
 });
 ```
 
-The default reporters are `text`, `html`, `clover` and `json`, written to `./coverage` [2].
+The default reporters are `text`, `html`, `clover` and `json`, written to `./coverage` [2]. Add `coverage/` to `.gitignore`.
 
 ### 4. Read the report
 
 The `text` reporter prints a table with four columns: statements, branches, functions and lines. Read **% Branch** first. Then read **Uncovered Line #s**: the lines where something didn't run.
 
-The author ran only `tests/transfer-limit.test.ts` against `src/transfer-limit.ts`, on a scratch copy of the lab with `@vitest/coverage-v8` 5.1.1:
+**The whole suite.** The author's run of `npm run coverage` at the pinned commit:
+
+```text
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+All files          |   97.92 |    98.52 |   97.95 |   97.63 |
+  command-guard.ts |   94.57 |    97.38 |   94.59 |   94.11 | 242-253
+  transfer-api.ts  |   98.41 |     98.5 |     100 |   97.91 | 123
+```
+
+That is 333 of 338 branches. The table lists only files with something uncovered. `src/transfer-limit.ts` isn't in it, and the HTML report shows it at 100%: 20 of 20 branches.
+
+What a reviewer asks about each uncovered line:
+
+- **`command-guard.ts` lines 242-253.** These read the git branch and run the hook: read the input, write the output. Every decision is in a separate function, which the tests do cover. Ask: is it fine that only the wiring is untested? Usually yes, if the wiring has no logic. But check that nothing with a rule has moved into it.
+- **`transfer-api.ts` line 123.** The API turns a `RangeError` from `decideTransfer` into a 400 answer, and throws any other error on. No test sends an error that isn't a `RangeError`. Ask: what should happen then, and does a requirement say? If not, that is a question for the requirement's owner before anyone writes a test.
+
+**One test file.** The author also ran only `tests/transfer-limit.test.ts` against `src/transfer-limit.ts`, at the same commit:
 
 ```text
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
 transfer-limit.ts  |    90.9 |       90 |     100 |   90.47 | 89,92
 ```
 
-That is 18 of 20 branches. Lines 89 and 92 are the two reference rejections. That test file never sends a bad reference. With the whole suite, the report showed 100% on all four columns, because other test files, such as `tests/payment-reference.test.ts`, test the reference.
+That is 18 of 20 branches. Lines 89 and 92 are the two reference rejections. That test file never sends a bad reference. With the whole suite, the file is at 100%, because other test files, such as `tests/payment-reference.test.ts`, test the reference.
 
 Open `coverage/index.html` for the detail. It colours each line, and marks a branch that was never taken next to its decision.
 
@@ -147,6 +174,7 @@ Don't stop because a number reached 80% or 100%. And don't keep going to colour 
 - **Ignore comments to hide code.** `/* v8 ignore next */` takes code out of the report [1]. Every one needs a reason in the comment and a reviewer's yes.
 - **Running one file and trusting the number.** The lab's own figure moves from 90% to 100% branches depending on which test files run. Run the suite you mean.
 - **Comparing the tool's branch count with yours.** The tool counts parts of `&&` and `||`. Use your table to design, the tool to find gaps.
+- **A second `include` in the lab's Vitest config.** The lab keeps its coverage options in the npm script. Its removed-tests check reads `include` and `exclude` in `vitest.config.ts` as the list of test files, and stops with an error if either is set twice.
 - **Measuring only unit tests.** Code reached only by API or end-to-end tests shows as uncovered. That may be fine. Say which suite the number is for.
 
 ## Sources

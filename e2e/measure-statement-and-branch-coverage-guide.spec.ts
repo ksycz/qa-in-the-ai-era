@@ -15,8 +15,13 @@ test.describe('measure statement and branch coverage guide', () => {
     await expect(page.locator('article a[href="/guides/statement-and-branch-coverage"]').first()).toBeVisible();
   });
 
-  test('says plainly the lab has no coverage set up', async ({ page }) => {
-    await expect(page.locator('article')).toContainText('The lab has no coverage set up.');
+  test('runs the lab report with npm run coverage, a report and not a gate', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('The lab runs coverage with npm run coverage.');
+    await expect(page.locator('article')).toContainText('a report for reviewers, not a gate');
     await expect(page.locator('article')).toContainText('npm i -D @vitest/coverage-v8');
+  });
+
+  test('reads the whole-suite report: 333 of 338 branches', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('That is 333 of 338 branches.');
   });
 });
