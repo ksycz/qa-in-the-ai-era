@@ -19,6 +19,10 @@ test.describe('statement and branch coverage guide', () => {
     await expect(page.locator('article')).toContainText('100% branch coverage includes 100% statement coverage. Not the other way round.');
   });
 
+  test('notes that decision coverage is a separate ISTQB measure', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('decision coverage is 0 of 0, which is undefined');
+  });
+
   test('presents coverage as a way to find untested code, not a gate', async ({ page }) => {
     await expect(page.locator('article')).toContainText('Use it to find untested code, not as a gate.');
   });

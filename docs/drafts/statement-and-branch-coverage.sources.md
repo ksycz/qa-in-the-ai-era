@@ -20,6 +20,27 @@ URL: https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf
 | 4.3.3, p. 43 | Defects of omission | "if the software does not implement one or more requirements, white-box testing may not detect the resulting defects of omission" |
 | 4.3.3, p. 43 | Value: an objective measure, information for more tests | "White-box coverage measures provide an objective measurement of coverage and the necessary information to allow additional tests to be generated to increase this coverage" |
 
+## ISTQB Glossary (branch coverage and decision coverage)
+
+The Glossary is a JavaScript app, so curl returns only the app shell. The pages were rendered in a browser on 2026-12-14 and the text read from the page after load. Version shown: ISTQB Glossary, V4.8.2. These quotes could not be re-checked with curl.
+
+| URL | Claim in the draft | What the source says |
+|---|---|---|
+| https://glossary.istqb.org/en_US/term/branch-coverage | Branch coverage counts branches in the control flow graph | "The coverage of branches in a control flow graph." (Version 2 of the entry) |
+| https://glossary.istqb.org/en_US/term/decision-coverage | Decision coverage counts decision outcomes | "The coverage of decision outcomes." (Version 2 of the entry) |
+| https://glossary.istqb.org/en_US/term/branch | (context, not quoted on the page) What a branch is | "A transfer of control between two consecutive nodes in the control flow graph of a test item." |
+
+## ISTQB Certified Tester Advanced Level Technical Test Analyst Syllabus v4.0
+
+URL: download "ISTQB CTAL-TTA Syllabus v4.0" from https://istqb.org/certifications/certified-tester-advanced-level-technical-test-analyst-ctal-tta/ (the link is https://istqb.org/?sdm_process_download=1&download_id=3463). v4.0, dated 2021-06-30, 59 pages; SHA-1 552c6a5c3676adfbe1a52311fa57f037c092c8fd. Text extracted with macOS PDFKit. Section 2.3, p. 15.
+
+| Section | Claim in the draft | What the source says |
+|---|---|---|
+| 2.3, p. 15 | Decision coverage formula (supports "counts decision outcomes") | "Coverage is measured as the number of decision outcomes exercised by the tests divided by the total number of decision outcomes in the test object" |
+| 2.3, p. 15 | Often used interchangeably, because the same tests cover both | "Branch testing is often used interchangeably with decision testing, because covering all branches and covering all decision outcomes can be achieved with the same tests." |
+| 2.3, p. 15 | With no decisions: 0 of 0 for decisions, 100% for branches | "For programs with no decisions, the definition of decision coverage above results in a coverage of 0/0, which is undefined, no matter how many tests are run, while the single branch from entry to exit point (assuming one entry and exit point) will result in 100% branch coverage being achieved." |
+| 2.3, p. 15 | (not on the page) ISO 29119-4 closes the gap | "ISO 29119-4 requires at least one test to be run on code with no decisions to achieve 100% decision coverage" |
+
 ## Vitest
 
 | URL | Claim in the draft | What the source says |

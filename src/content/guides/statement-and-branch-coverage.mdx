@@ -49,7 +49,7 @@ A **branch** is a move from one point in the code to the next. The syllabus coun
 
 > branches taken by the tests ÷ all branches × 100%
 
-You will also hear **decision coverage**. For simple code it gives the same answer as branch coverage. This page uses "branch", as the syllabus does.
+You will also hear **decision coverage**. The ISTQB Glossary defines it as a separate measure: branch coverage counts branches in the control flow graph, and decision coverage counts decision outcomes [5]. The difference shows in code with no decisions. One test gives 100% branch coverage, but decision coverage is 0 of 0, which is undefined [6]. In most code the same tests reach both, so the Technical Test Analyst syllabus notes the two are "often used interchangeably" [6]. This page uses "branch coverage", as the Foundation syllabus and Vitest do.
 
 ### Working it out by hand
 
@@ -142,6 +142,8 @@ All fetched and checked on 2026-12-14.
 | 2 | Vitest docs: [Coverage guide](https://vitest.dev/guide/coverage), [coverage config](https://vitest.dev/config/coverage) | Branch counters per decision; ignore comments; only imported files reported by default |
 | 3 | [Stryker: Mutant states and metrics](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/) | Survived and No coverage states; mutation score |
 | 4 | [quality-golden-path ROADMAP.md, at the pinned commit](https://github.com/ksycz/quality-golden-path/blob/ce3c1dbc75a80e5d267597fea24e8604f9a3917c/ROADMAP.md) | Code coverage as a gate is not planned; mutation score is the gate |
+| 5 | ISTQB Glossary V4.8.2: [branch coverage](https://glossary.istqb.org/en_US/term/branch-coverage), [decision coverage](https://glossary.istqb.org/en_US/term/decision-coverage) | Branch coverage and decision coverage are separate measures |
+| 6 | [ISTQB Certified Tester Advanced Level Technical Test Analyst Syllabus v4.0 (2021), section 2.3](https://istqb.org/certifications/certified-tester-advanced-level-technical-test-analyst-ctal-tta/) | Decision coverage formula; 0 of 0 with no decisions; branch and decision testing used interchangeably |
 
 Related pages: [Measure statement and branch coverage](/guides/measure-statement-and-branch-coverage), [Boundary value testing](/guides/boundary-value-testing), [Decision table testing](/guides/decision-table-testing), [State transition testing](/guides/state-transition-testing), [Mutation testing](/guides/mutation-testing), [Definition of tested](/guides/definition-of-tested).
 
