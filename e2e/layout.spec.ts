@@ -13,7 +13,7 @@ test('nav has six sections, news first', async ({ page }) => {
   await page.goto('/');
   const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
   await expect(links).toHaveText([
-    /^News\s*AI \+ QA$/, 'Quality gates', 'Guides', 'SRE for QA', 'Audits', 'Tools radar',
+    /^News\s*AI \+ QA$/, 'Quality gates', 'Guides', 'Test theory', 'SRE for QA', 'Audits', 'Tools radar',
   ]);
   await expect(links.first()).toHaveAccessibleName('News on AI and QA');
 });

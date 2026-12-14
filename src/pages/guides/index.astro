@@ -6,7 +6,7 @@ import { SECTIONS } from '../../content/schemas';
 
 const guides = await getGuides();
 // Quality gate and audit pages have their own tabs.
-const groups = SECTIONS.filter((s) => s !== 'quality-gates' && s !== 'audits').map((s) => ({ s, items: guides.filter((g) => g.data.section === s) })).filter((g) => g.items.length);
+const groups = SECTIONS.filter((s) => s !== 'quality-gates' && s !== 'audits' && s !== 'theory').map((s) => ({ s, items: guides.filter((g) => g.data.section === s) })).filter((g) => g.items.length);
 ---
 <BaseLayout title="Guides" description="In-depth guides on quality when agents write the code.">
   <div class="container" data-pagefind-ignore>

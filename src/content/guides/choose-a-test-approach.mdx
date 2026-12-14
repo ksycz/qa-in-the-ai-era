@@ -1,0 +1,174 @@
+---
+title: Choose a test approach
+description: Analyse the context, pick and blend strategy types per area, turn them into test levels, types and techniques, and check the result against the ways strategies fail. With a filled-in example and a sketch to copy.
+section: theory
+order: 16.5
+gateJobs: []
+format: how-to
+pair: test-strategy
+tldr: Write down the context first, using the factors ISTQB lists. Split the product into areas and choose a main strategy type for each, from what decides the test conditions there. Blend them, then turn the blend into test levels, test types and techniques. Check the choice against the known failure patterns, review it with the people it affects, and revisit it when the context changes, for example when agents start writing code.
+author: Katarzyna Vaňous
+reviewed: 2026-12-14
+tags: [test strategy, test approach, test planning, ISTQB]
+labs:
+  - lab: playwright-ai-qa-workflow
+    label: docs/test-strategy.md · risks, levels, AI roles, data, scope, done
+    path: docs/test-strategy.md
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This is for a QA engineer or lead who has to decide how a product or project will be tested, or who suspects the current approach no longer fits. You need to know the product, its main risks, and who decides on scope and release. For the terms and the seven strategy types, read [Test strategy](/guides/test-strategy).
+
+This page is about choosing. It ends with a short sketch, not a finished strategy document.
+
+## Choose the approach
+
+### 1. Write down the context
+
+The Advanced Test Management syllabus lists the factors to analyse before choosing an approach [1]. Fill in one line for each:
+
+| Factor | Question | Example: an online ticket shop |
+|---|---|---|
+| Domain | Which rules, standards or regulators apply? | Consumer law on prices; payment provider rules |
+| Organisational goals | What does the organisation want from testing? | Release weekly without a manual test phase |
+| Project goals and type | Budget, time, quality? One customer or a market? | Market product, price errors cost money and trust |
+| Test resources | Which tools, environments, skills? | Two testers, CI, Playwright, Vitest; no performance environment |
+| Lifecycle | Sequential, iterative, continuous? | Continuous integration, coding agents write most code |
+| Interfaces | Which other systems or teams? | A payment provider, an email service |
+| Test data | What data can you use or create? | Synthetic data only, no real customer data |
+
+The Foundation syllabus adds stakeholders and team members to the context [2]. If a cell is empty, that is a finding: ask before you choose.
+
+### 2. Name the test objectives
+
+Write three to five objectives, each one checkable. The Advanced syllabus suggests SMART goals, which are specific, measurable, achievable, relevant and timely [1]. For example:
+
+- Every pricing rule has a test that names its requirement id before release.
+- No release with an open S1 bug on the checkout flow.
+- A pull request gets its test result in under 10 minutes.
+
+### 3. Pick a main strategy type per area
+
+Split the product into areas with different risks. For each, ask: what should decide the test conditions here? Then pick the type that matches *(author's guide, built on the descriptions in [3])*:
+
+| If, in this area... | Lean on | Because |
+|---|---|---|
+| Requirements are written and reviewed, and risks are known | **Analytical** | The test basis can decide the conditions |
+| A regulator or standard says what must be tested | **Process-compliant** or **methodical** | The conditions are given |
+| Behaviour is a clear model: states, flows, data domains | **Model-based** | The model decides the conditions, and can generate them |
+| It is new, changing weekly, or poorly specified | **Reactive** | Learn while testing, in sessions with charters |
+| Only a few people know what "right" means | **Consultative** | Their input decides, so book their time |
+| It works today and must keep working on every change | **Regression-averse** | Automated tests decide, on every change |
+
+For the ticket shop:
+
+| Area | Main type | Second type |
+|---|---|---|
+| Prices and discounts | Analytical (risk-based, from REQ ids) | Regression-averse |
+| Order screen | Analytical | Reactive (exploratory sessions) |
+| Payment provider integration | Process-compliant (the provider's test cases) | Regression-averse (contract tests) |
+| Accessibility | Methodical (a WCAG checklist) | Reactive |
+
+### 4. Turn the blend into levels, types and techniques
+
+A strategy type says what decides the conditions. The **test approach** says how you test them: the test levels, test types and techniques [1]. For each area, name them:
+
+- **Levels:** which checks run as [unit](/guides/unit-tests), [integration](/guides/integration-testing), [API](/guides/api-testing) or [end-to-end](/guides/end-to-end-tests) tests. Test a rule at the lowest level that can see it, and check in the browser only that the screen shows it *(author's rule, as in the lab below)*.
+- **Types:** functional, and the non-functional ones that matter here, such as accessibility or performance.
+- **Techniques:** for analytical areas, list the conditions first, as in [Find the test conditions in a requirement](/guides/find-test-conditions), then use [equivalence partitioning](/guides/equivalence-partitioning), [boundary values](/guides/boundary-value-testing), [decision tables](/guides/decision-table-testing). For reactive ones, [exploratory sessions](/guides/run-an-exploratory-session).
+
+The Advanced syllabus gives examples: maintainability is often checked best by static analysis or review, and usefulness with users in acceptance tests [1].
+
+### 5. Check it against the ways strategies fail
+
+The Expert Level Test Management syllabus names common failure patterns [3]. Ask each as a question:
+
+- **Context mismatch:** is any area on a methodical strategy while it changes every week? Is any area consultative while its stakeholders lack the knowledge?
+- **Capability:** does every regression-averse area have the automation skills and infrastructure? Does model-based have the expertise?
+- **Execution:** do analytical areas have usable requirements? Do consultative ones have stakeholders who will actually take part?
+- **Measurement:** will you see if the strategy misses its objectives? Which number tells you?
+
+If a box stays unticked, change the type for that area, or add a second one that covers the gap. The syllabus calls these pivoting and blending [3].
+
+### 6. Write a short sketch, and review it
+
+Keep the sketch to a few lines: the strategy type for each area, and why *(author's outline)*:
+
+```markdown
+# Test approach: <product or project>
+
+| Area | Main strategy | Second | Why |
+|---|---|---|---|
+| Prices and discounts | Analytical (risk-based) | Regression-averse | Reviewed REQ ids; a wrong price costs money |
+```
+
+Tiers, gates, owners and sign-off belong in the lead's one-page test strategy, a separate step.
+
+Review it with the people it affects: the product owner, developers and whoever approves releases. The Expert syllabus describes stakeholder review and approval as the last step before a strategy is used [3].
+
+Where it lives depends on your context. The Advanced syllabus says the strategy is usually documented in the test plan or other documents, and documentation is recommended but need not be a formal plan [1].
+
+### 7. Revisit it when the context changes
+
+The Expert syllabus says strategies must be reviewed regularly as projects change [3]. Triggers to write into the sketch:
+
+- A new risk, such as a new payment method or a new regulation.
+- A change in who writes the code, such as coding agents taking over most of it.
+- Objectives missed twice in a row.
+- A large change in the number or speed of tests.
+
+## In the lab
+
+The owner's lab keeps its strategy on one page, and its agents read it. The planning agent reads it before it plans, and a review skill checks the plan against it:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="docs/test-strategy.md" lines="1-10" lang="md" />
+
+Read with the types from [Test strategy](/guides/test-strategy) *(author's reading, the lab does not use these names)*:
+
+- **Analytical, risk-based:** risks are ranked by what a wrong result costs the visitor, and each names its REQ ids.
+- **Regression-averse:** unit tests prove every pricing rule, and CI runs lint, unit and end-to-end tests.
+
+Its test data also follows the analytical part: values come from equivalence classes and boundary values of the requirements, not guesswork.
+
+It also has a section for AI and human roles, which most strategy templates don't have yet:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="docs/test-strategy.md" lines="34-46" lang="md" />
+
+## Check it works, and its limits
+
+**It works when:**
+
+- Anyone on the team can say, for a new feature, which strategy applies and at which level it is tested.
+- An agent given the sketch generates tests at the levels and with the techniques it names. Check a sample. The ISTQB syllabus on generative AI suggests checking that generated testware represents the defined strategy [4].
+- Each objective has a number you look at, and it is looked at.
+
+**Its limits:**
+
+- A sketch is not a plan. It says how, not who does what by when.
+- The types are a vocabulary for choosing. They don't make a bad context good: no strategy fixes missing requirements on its own.
+- A blend of everything is not a choice. If every area has four types, you have not decided where effort goes.
+
+## Pitfalls
+
+- **Choosing from tools.** "We have Playwright, so we do end-to-end tests" puts the tool before the risk.
+- **Skipping the context.** The same approach is right for one product and wrong for another.
+- **One strategy for the whole product.** Prices and a marketing banner don't carry the same risk.
+- **No owner for agent output.** If the sketch doesn't say who reviews generated tests, nobody does.
+- **No review date.** The sketch is right for the context you wrote it in. Contexts change.
+
+## Sources
+
+All fetched and checked on 2026-12-14. Quotes are in `docs/drafts/test-strategy.sources.md`.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB, Certified Tester Advanced Level Test Management Syllabus v3.0 (2024)](https://istqb.org/wp-content/uploads/2026/08/ISTQB_CTAL-TM_Syllabus_v3.0.pdf), sections 1.4.1 to 1.4.3 | Choosing levels, types and techniques; examples; the factors to analyse; SMART objectives; where the strategy is documented |
+| 2 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1 (2024)](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf), section 1.4.2 | Context factors, including stakeholders and team members |
+| 3 | [ISTQB, Certified Tester Expert Level Test Management Syllabus v2.0 (2026)](https://istqb.org/wp-content/uploads/2026/11/CTEL-TM-Expert-Level-Syllabus-Test-Management-V2.0-Release.pdf), sections 1.2.1 to 1.2.3 | Strategy types; failure patterns; pivoting and blending; review and approval; regular review |
+| 4 | [ISTQB, Certified Tester Testing with Generative AI Syllabus v1.1 (2026)](https://istqb.org/certifications/gen-ai/), section 3.1.2 | Generated testware should represent the strategy |
+
+<LabLinks labs={frontmatter.labs} />
