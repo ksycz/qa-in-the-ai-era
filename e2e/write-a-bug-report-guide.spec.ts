@@ -22,7 +22,7 @@ test.describe('write a bug report guide', () => {
   test('shows the lab form with a required "Filed by" field, at a pinned commit', async ({ page }) => {
     const form = page.locator('.snippet', { hasText: 'Filed by' }).filter({ hasText: 'S1 Critical' });
     await expect(form.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/playwright-ai-qa-workflow\/blob\/[0-9a-f]{40}\/\.github\/ISSUE_TEMPLATE\/bug\.yml#L64-L85$/,
+      'href', /^https:\/\/github\.com\/ksycz\/playwright-ai-qa-workflow\/blob\/[0-9a-f]{40}\/\.github\/ISSUE_TEMPLATE\/bug\.yml#L83-L104$/,
     );
   });
 });

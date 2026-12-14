@@ -23,7 +23,7 @@ labs:
   - lab: playwright-ai-qa-workflow
     label: docs/test-strategy.md · risks ranked by what a wrong result costs
     path: docs/test-strategy.md
-status: draft
+status: published
 ---
 import LabSnippet from '../../components/code/LabSnippet.astro';
 import LabLinks from '../../components/LabLinks.astro';
@@ -32,9 +32,11 @@ import LabLinks from '../../components/LabLinks.astro';
 
 This is for a QA engineer who has a user story or a requirement and wants to know what to test before writing any test. You need the requirement text with an id per rule, someone who can answer questions about it (usually the product owner), and the team's list of risks if there is one. For what test analysis is and how it differs from test design, read [Test analysis](/guides/test-analysis).
 
-The example below uses one rule from the owner's lab, a ticket price calculator: REQ-1.3, the ticket limit.
+The example below uses one rule from the owner's lab, a ticket price calculator: REQ-1.3, the ticket limit. The rule as it is now:
 
 <LabSnippet lab="playwright-ai-qa-workflow" path="requirements/order.md" lines="11-11" lang="md" />
+
+The analysis below ran on the [earlier version](https://github.com/ksycz/playwright-ai-qa-workflow/blob/32b47361cf47808c9c6f98c0f754caa975ed493a/requirements/order.md#L11-L11), which did not have the sentence "When the 11th visitor is refused, the typed age stays in the field". Step 3 shows how that sentence got there.
 
 ## Analyse the requirement
 
@@ -52,7 +54,7 @@ If one is missing, you can still start, but write down what you assumed.
 
 Read the rule sentence by sentence. For each sentence, ask: what separate things could go wrong here? Each one is a **test condition**, a testable aspect of the system [2].
 
-REQ-1.3 has four sentences, and they hold at least six conditions:
+The earlier REQ-1.3 had four sentences, and they held at least six conditions:
 
 | Id | Test condition | From |
 |---|---|---|
@@ -87,7 +89,7 @@ One gap survives that check:
 
 1. REQ-1.3: after the limit refusal, does the age field keep the typed age, or is it cleared? REQ-1.6 keeps the text only when an age is rejected, and REQ-1.1 clears it only after a successful add. A valid age refused by the limit is neither.
 
-In the lab, the product owner answered: the typed age stays in the field, as for a rejected age. That answer goes into the requirement text.
+In the lab, the product owner answered: the typed age stays in the field, as for a rejected age. The answer is now the fourth sentence of REQ-1.3, shown above, and it adds a seventh condition: C1.3-7, after a refusal at the limit, the typed age stays in the field.
 
 A question is a finding. Send it to the requirement owner, and put the answer into the requirement text, not only into a test. [Write requirements you can test from](/guides/write-testable-requirements) has a review checklist for the requirement itself. A defect in the requirement can also be filed as a report, as in [Write a bug report](/guides/write-a-bug-report).
 
@@ -156,7 +158,7 @@ Then check its table with the list in step 5. Expect to delete some rows and add
 
 - **Writing test cases instead of conditions.** Exact inputs too early hide the conditions you skipped.
 - **Answering the questions yourself.** The test then checks your guess, and the product owner never hears about the gap.
-- **One condition per rule.** REQ-1.3 holds six. One test per rule leaves five untested.
+- **One condition per rule.** REQ-1.3 now holds seven. One test per rule leaves six untested.
 - **No ids.** Without them, nobody can say whether a rule is covered.
 - **Keeping an agent's invented conditions.** If it can't quote the source, it is not in the requirement.
 
