@@ -1,0 +1,285 @@
+---
+title: "How to set up a quality gate in CircleCI"
+description: The golden path's stages written as a CircleCI config for a Bitbucket Cloud repository. Job order, an npm cache keyed by the lockfile, test results, time limits, mutation testing on pull requests only, and one last job for Bitbucket to require.
+section: quality-gates
+order: 9.5
+format: how-to
+pair: quality-gates-in-circleci
+gateJobs: []
+tldr: Write each stage as a CircleCI job and order them with requires. Cache the npm cache folder under a key made from the lockfile checksum, store test results as JUnit XML, and set no_output_timeout on slow steps. Filter mutation testing to branches other than main, and end with one no-op job that requires every stage, so Bitbucket has one build status to require.
+author: Katarzyna Vaňous
+reviewed: 2026-12-14
+tags: [quality gates, circleci, bitbucket cloud, ci, caching, mutation testing]
+labs:
+  - lab: quality-golden-path
+    label: quality.yml · the GitHub Actions stages this config copies
+    path: .github/workflows/quality.yml
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This page is for testers and leads who need a quality gate in CircleCI, for a repository on Bitbucket Cloud. You need a CircleCI project connected to the repository, and permission to edit `.circleci/config.yml` and the project settings. Why each part is there, and how CircleCI terms map to GitHub Actions, is on [Quality gates in CircleCI](/guides/quality-gates-in-circleci).
+
+**This config is an illustration.** The golden path lab, `ksycz/quality-golden-path`, runs on GitHub Actions, not CircleCI. The config below copies the stages of its `.github/workflows/quality.yml` (pinned commit `7fa5d3f`). It parses as YAML, but it has not run on CircleCI.
+
+## Step by step
+
+### 1. Map the lab's stages to jobs
+
+| Lab job (`quality.yml`) | CircleCI job | Runs after |
+|---|---|---|
+| `cheap` · Stage 0 · PR checks | `pr-checks` | Nothing: starts at once |
+| `fast` · Stage 1 · lint, types, tests | `fast` | Nothing |
+| `evidence` · mutation testing on changed code | `mutation` | `fast`, pull request branches only |
+| `smoke` · Stage 2 | `smoke` | `fast` |
+| `e2e` · Stage 3 | `e2e` | `smoke` |
+| `gate` · can this PR merge? | `gate` | Every job above |
+
+The lab also has a `changes` job (code or docs-only) and a separate new-packages job. They are left out here to keep the example short. Step 7 covers docs-only changes.
+
+### 2. Write the config
+
+Put this in `.circleci/config.yml`:
+
+```yaml title=".circleci/config.yml (illustration)"
+version: 2.1
+
+# Illustration only: the golden path lab runs on GitHub Actions, not CircleCI.
+
+executors:
+  node:
+    docker:
+      - image: cimg/node:22.12   # pick the cimg/node tag that matches .nvmrc
+    resource_class: medium
+
+commands:
+  install:
+    description: Restore the npm cache, install exactly the lockfile, save the cache
+    steps:
+      - restore_cache:
+          keys:
+            - npm-v1-{{ checksum "package-lock.json" }}
+      - run:
+          name: Install exact dependencies
+          command: npm ci --ignore-scripts
+      - save_cache:
+          key: npm-v1-{{ checksum "package-lock.json" }}
+          paths:
+            - ~/.npm
+
+jobs:
+  pr-checks:
+    executor: node
+    steps:
+      - checkout
+      - run:
+          name: Name guard
+          command: node scripts/name-guard.mjs
+      - run:
+          name: No real payment data
+          command: node scripts/data-scan.mjs
+
+  fast:
+    executor: node
+    steps:
+      - checkout
+      - install
+      - run: npm run lint
+      - run: npm run typecheck
+      - run:
+          name: Unit tests, written as JUnit XML to test-results/
+          command: npm test
+          no_output_timeout: 5m
+      - store_test_results:
+          path: test-results
+
+  mutation:
+    executor: node
+    steps:
+      - checkout
+      - install
+      - run:
+          name: Mutation testing on changed code
+          command: npm run mutation:changed
+          no_output_timeout: 10m
+          environment:
+            BASE_REF: origin/main
+      - store_artifacts:
+          path: reports/mutation
+          destination: mutation
+
+  smoke:
+    executor: node
+    steps:
+      - checkout
+      - install
+      - run:
+          name: Smoke tests against the running API
+          command: npm run smoke
+          no_output_timeout: 2m
+      - store_test_results:
+          path: test-results
+
+  e2e:
+    docker:
+      - image: cimg/node:22.12-browsers   # a variant with browser libraries
+    steps:
+      - checkout
+      - install
+      - run: npx playwright install --with-deps chromium
+      - run:
+          name: End-to-end tests in Chromium
+          command: npm run e2e
+          no_output_timeout: 5m
+      - store_test_results:
+          path: test-results
+      - store_artifacts:
+          path: playwright-report
+          destination: playwright-report
+
+  gate:
+    type: no-op
+
+workflows:
+  quality:
+    jobs:
+      - pr-checks
+      - fast
+      - mutation:
+          requires: [fast]
+          filters: pipeline.git.branch != "main"
+      - smoke:
+          requires: [fast]
+      - e2e:
+          requires: [smoke]
+      - gate:
+          requires: [pr-checks, fast, mutation, smoke, e2e]
+```
+
+What each part does:
+
+- **`executors:`** names the Docker image once, so every job uses the same Node version [1].
+- **`commands: install`** is a reusable command: restore the cache, install, save the cache [1].
+- **`workflows: quality:`** sets the order with `requires` [1]. Stage 0 and Stage 1 start at once, as in the lab.
+
+### 3. Order the jobs with `requires`
+
+Jobs run at the same time unless you list dependencies under `requires` [1]. In the config:
+
+- `pr-checks` and `fast` have no `requires`, so they start together. Stage 0 costs seconds and runs on every change, as in the lab.
+- `smoke` and `mutation` require `fast`. They run side by side, as Smoke and Evidence do in the lab (lines 235 and 273 of `quality.yml`).
+- `e2e` requires `smoke`. If the service doesn't start, the slow browser stage doesn't run (line 302).
+
+### 4. Cache installs by lockfile checksum
+
+The cache key is `npm-v1-{{ checksum "package-lock.json" }}` [1][3]. When the lockfile changes, the key changes, and CircleCI saves a new cache. CircleCI caching is manual: you choose what to cache and the key [3].
+
+The config caches `~/.npm`, npm's download cache, not `node_modules`. The reason is `npm ci`: if a `node_modules` folder is there, npm removes it before it installs [4]. A restored `node_modules` would be deleted at once. `npm ci` still installs exactly the lockfile, and with a warm `~/.npm` it downloads nothing. CircleCI's own npm example caches `~/.npm` too [3].
+
+The `v1` in the key is a version you change by hand when you need a clean cache. Caches are kept for 15 days by default, which is also the most [3].
+
+### 5. Store test results and reports
+
+- **`store_test_results`** reads JUnit XML. Configure your test runner to write JUnit XML into `test-results/`. You get the Tests tab, timing data and flaky test detection [5].
+- **`store_artifacts`** keeps the Playwright report and the mutation report, for 30 days at most [6].
+- Both run even if a test step failed. They don't run if the job is cancelled or times out [1]. If you need the report in those cases too, use `teardown` on the step [1].
+
+### 6. Set time limits
+
+CircleCI has two limits, and neither is like GitHub's `timeout-minutes`:
+
+- **`no_output_timeout` on a `run` step.** The step fails if it prints nothing for that long. The default is 10 minutes [1]. The config sets shorter ones on test steps, such as `2m` for smoke.
+- **The plan's job limit.** A job can run for at most 1 hour (Free), 3 hours (Performance) or 5 hours (Scale) [1].
+
+The configuration reference has no key for a whole job's time limit. A test that keeps printing can run until the plan limit. So also cap the test runner itself. The lab does this for smoke and end to end with Playwright's `--global-timeout` (comments on lines 276-278 and 305-308 of `quality.yml`).
+
+### 7. Run mutation testing only on pull requests
+
+The `mutation` job has an expression filter [1]:
+
+```yaml
+- mutation:
+    requires: [fast]
+    filters: pipeline.git.branch != "main"
+```
+
+This runs it on every branch except `main`. To make "every branch" mean "every branch with a pull request", turn on **Only build pull requests** in the project's advanced settings [7]. CircleCI still builds every commit on the default branch [7].
+
+On `main`, the filter removes `mutation`. CircleCI then ignores it as a dependency of `gate` [1], so `gate` still runs. That is on purpose here. The lab runs mutation testing on `main` too (line 236), so this is a change from the lab. Decide it for your team.
+
+The same filters skip heavy stages for docs-only changes, but only if the pipeline knows which files changed. Expression filters only see pipeline values such as the branch. For changed files you need dynamic configuration with the `circleci/path-filtering` orb [8][9]. Make unknown files mean "run everything", as the lab's `changes.mjs` does.
+
+### 8. End with one gate job
+
+```yaml
+jobs:
+  gate:
+    type: no-op
+```
+
+A `no-op` job has no steps [1]. In the workflow, `gate` requires every stage. It runs only when they all succeed, or were filtered out [1]. CircleCI reports one status per job to Bitbucket. A no-op job shows as `ci/circleci: quality/gate`, with the workflow name first [10].
+
+Bitbucket Cloud can't require that one status by name. Its build check counts the successful statuses on the last commit and blocks on any failed or in-progress one ([Set up merge checks in Bitbucket Cloud](/guides/set-up-merge-checks-in-bitbucket-cloud)). On a pull request this workflow reports six statuses: `pr-checks`, `fast`, `mutation`, `smoke`, `e2e` and `gate`. Set the check's minimum to 6. `gate` gives people one status that means the whole gate passed. Two rules for `gate`:
+
+- **When you add a stage, add it to `gate`'s `requires`.** If you forget, the gate passes without it.
+- **Keep at least one job in `requires` that always runs.** If filters remove all of a job's dependencies, the job doesn't run [1]. Here, `pr-checks` and `fast` always run.
+
+### 9. Turn on the project settings
+
+In the CircleCI project's advanced settings [7][11]:
+
+- **Auto-cancel redundant workflows:** on. A new push on a branch cancels the older run. The default branch is never auto-cancelled [11].
+- **Only build pull requests:** on, if mutation testing should run only for pull requests (step 7).
+- **Build forked pull requests:** decide on purpose. It is off by default [7].
+- **Pass secrets to builds from forked pull requests:** leave it off [7].
+
+## Check it works, and its limits
+
+Check the config before you push. CircleCI's CLI has a command for it, `circleci config validate` [12]. This page didn't run it: we didn't install the CLI.
+
+Then open a test pull request and check:
+
+- The CircleCI pipeline shows the six jobs in the right order.
+- Bitbucket shows a build status for each job, and one named `ci/circleci: quality/gate`.
+- Break a unit test on purpose. `fast` fails, `smoke`, `mutation`, `e2e` and `gate` don't run, and `gate` never reports success.
+- On `main`, `mutation` doesn't run and `gate` still passes.
+- The Tests tab shows test names, and the Artifacts tab has the reports.
+
+Limits:
+
+- **Untested.** The config has not run on CircleCI. Image tags and paths may need changes.
+- **No PR text checks.** The lab's Stage 0 reads the PR title and description from GitHub. CircleCI doesn't give a Bitbucket PR's title or description as a pipeline value we could verify, so those checks need another source, such as Bitbucket's API.
+- **No new-packages job.** In the lab, every install waits for it. Add it as a job that every installing job requires.
+- **`gate` can't explain a failure.** It never runs when a stage fails. The failing job's own status in Bitbucket shows why.
+
+## Pitfalls
+
+- **Forgetting a new stage in `gate`'s `requires`.** The gate passes without it.
+- **Caching `node_modules` with `npm ci`.** `npm ci` deletes it first [4]. Cache `~/.npm`.
+- **Using `filters: branches: only:`.** Deprecated. Use an expression filter [1].
+- **Leaving `no_output_timeout` at the default.** A hung step waits 10 minutes, every time [1].
+- **Putting a context on a job that runs pull request code.** It gets the secrets, whatever the code does. Keep contexts for deploy jobs.
+- **Requiring every job in Bitbucket.** Each rename or new stage then means a change in Bitbucket as well. Require `gate` only.
+
+## Sources
+
+All fetched and checked on 2026-12-14. Quotes are in `docs/drafts/quality-gates-in-circleci.sources.md`.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [CircleCI Docs: Configuration reference](https://circleci.com/docs/reference/configuration-reference/) | Executors, commands, `requires`, filtered dependencies, no-op jobs, expression filters, `store_*`, `teardown`, `no_output_timeout`, job runtime limits |
+| 2 | [CircleCI Docs: Workflows](https://circleci.com/docs/guides/orchestrate/workflows/) | Approval jobs |
+| 3 | [CircleCI Docs: Caching dependencies](https://circleci.com/docs/guides/optimize/caching/) | Caching is manual; `checksum "package-lock.json"`; `~/.npm`; 15 days |
+| 4 | [npm Docs: npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci) | `npm ci` removes `node_modules` first |
+| 5 | [CircleCI Docs: Collect test data](https://circleci.com/docs/guides/test/collect-test-data/) | JUnit XML, Tests tab, timing data |
+| 6 | [CircleCI Docs: Store build artifacts](https://circleci.com/docs/guides/optimize/artifacts/) | 30 days at most |
+| 7 | [CircleCI Docs: Pull request build settings](https://circleci.com/docs/guides/integration/pull-request-build-settings/) | Only build pull requests; default branch always built; forks |
+| 8 | [CircleCI Docs: Dynamic configuration](https://circleci.com/docs/guides/orchestrate/dynamic-config/) | Setup workflows |
+| 9 | [CircleCI Docs: Using dynamic configuration](https://circleci.com/docs/guides/orchestrate/using-dynamic-configuration/) | The path-filtering orb |
+| 10 | [CircleCI Docs: Status updates overview](https://circleci.com/docs/guides/integration/status-updates/) | One status per job; no-op job names |
+| 11 | [CircleCI Docs: Skip CI, auto-cancel and block new pipelines](https://circleci.com/docs/guides/orchestrate/skip-build/) | Auto-cancel redundant workflows |
+| 12 | [CircleCI Docs: CircleCI CLI](https://circleci.com/docs/guides/toolkit/circleci-cli/) | `circleci config validate` |
+
+<LabLinks labs={frontmatter.labs} />
