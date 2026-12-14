@@ -5,7 +5,7 @@ section: foundations
 order: 1
 tldr: A quality gate in GitHub Actions is a set of jobs ordered with needs, plus one summary job that is the single required status check. Branch rules make it required. The workflow file alone enforces nothing, and when agents write the code, the gate files need owners of their own.
 author: Katarzyna Vaňous
-reviewed: 2026-12-12
+reviewed: 2026-12-14
 tags: [quality gates, github actions, ci, branch protection, rulesets, required status checks, codeowners]
 labs:
   - lab: quality-golden-path
@@ -272,6 +272,8 @@ The PR gate mutates only the changed code. A separate nightly workflow, `nightly
 - `pull_request`, not `pull_request_target`.
 - No `${{ github.event.* }}` inside `run:`; PR text goes through `env`.
 - A summary table in `$GITHUB_STEP_SUMMARY`; failed test reports kept as artifacts.
+
+On CircleCI with Bitbucket Cloud, the same stages need a different setup: see [Set up a quality gate in CircleCI](/guides/set-up-a-quality-gate-in-circleci) and [Set up merge checks in Bitbucket Cloud](/guides/set-up-merge-checks-in-bitbucket-cloud).
 
 ## Remember
 
