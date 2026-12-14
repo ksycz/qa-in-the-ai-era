@@ -11,6 +11,7 @@ export const SECTION_LABEL: Record<(typeof SECTIONS)[number], string> = {
   techniques: 'Test techniques',
   leading: 'Leading quality',
   audits: 'Audits',
+  theory: 'Test theory',
 };
 export const FORMAT_LABEL: Record<(typeof GUIDE_FORMATS)[number], string> = { concept: 'Concept', 'how-to': 'How-to' };
 export const LAYER_LABEL: Record<(typeof LAYERS)[number], string> = {

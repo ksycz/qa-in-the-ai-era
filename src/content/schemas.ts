@@ -1,6 +1,6 @@
 import { z } from 'astro/zod';
 
-export const SECTIONS = ['ai-assisted', 'agents', 'quality-gates', 'foundations', 'techniques', 'leading', 'audits'] as const;
+export const SECTIONS = ['ai-assisted', 'agents', 'quality-gates', 'foundations', 'techniques', 'leading', 'audits', 'theory'] as const;
 export const LAYERS = ['unit', 'service', 'system', 'across', 'production', 'meta'] as const;
 export const KINDS = ['functional', 'non-functional'] as const;
 export const NEWS_CATEGORIES = ['tools', 'agents', 'research', 'practices', 'testing-ai'] as const;

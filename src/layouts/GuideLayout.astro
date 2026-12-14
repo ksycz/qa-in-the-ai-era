@@ -19,7 +19,7 @@ const current = `/guides/${entry.id}`;
 // Guides that don't place it get the lab links at the end, so they are never lost.
 const pair = await getPair(entry);
 // Sections with their own main menu tab: their guides mark that tab, not Guides.
-const SECTION_TAB: Partial<Record<typeof d.section, string>> = { 'quality-gates': '/quality-gates', audits: '/audits' };
+const SECTION_TAB: Partial<Record<typeof d.section, string>> = { 'quality-gates': '/quality-gates', audits: '/audits', theory: '/theory' };
 const placesLabLinks = /<LabLinks\b/.test(entry.body ?? '');
 ---
 <BaseLayout title={d.title} description={d.description} tab={SECTION_TAB[d.section]}>

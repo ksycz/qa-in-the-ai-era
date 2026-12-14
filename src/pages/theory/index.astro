@@ -1,0 +1,44 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { theoryAreas } from '../../lib/theory';
+import { getGuides } from '../../lib/content';
+import { slugify } from '../../lib/slug';
+import PageTabs from '../../components/nav/PageTabs.astro';
+
+// getGuides() returns only the guides built in this build, so a draft never shows as a link in production.
+const areas = theoryAreas(new Set((await getGuides()).map((g) => g.id)));
+---
+<BaseLayout title="Test theory" description="The theory behind testing: the test process, strategy, the test basis, test design techniques and defects, with what changes when agents write the code.">
+  <div class="container page">
+    <h1>Test theory</h1>
+    <p class="muted lede">The ideas every tester uses, whoever writes the code: what to test, how to choose tests, and how to report what is wrong. Each concept page says what changes when an agent writes the code or the tests.</p>
+    <p class="notice">Topics marked planned get their pages one by one. See the <a href="/roadmap">roadmap</a>.</p>
+    <PageTabs items={areas.map((a) => ({ id: slugify(a.title), label: a.title }))} />
+    {areas.map((area) => (
+      <section id={slugify(area.title)}>
+        <h2>{area.title}</h2>
+        <p class="muted">{area.text}</p>
+        <ul class="topics">
+          {area.topics.map((t) => (
+            <li>
+              {t.href ? <a class="topic-title" href={t.href}>{t.title}</a> : <span class="topic-title">{t.title}</span>}
+              {!t.href && <span class="planned">planned</span>}
+              <p>{t.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</BaseLayout>
+<style>
+  .page { padding-top: 36px; max-width: 900px; }
+  .notice { border-left: 3px solid var(--flaky); padding: 8px 14px; background: var(--panel); border-radius: 0 10px 10px 0; font-size: 0.9rem; }
+  section { margin-top: 32px; }
+  .topics { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .topics li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .topic-title { font: 800 1rem var(--font-head); color: var(--txt); }
+  a.topic-title { color: var(--pass); }
+  .planned { margin-left: 8px; font: 600 0.68rem var(--font-mono); color: var(--flaky); border: 1px solid currentColor; border-radius: 999px; padding: 1px 6px; vertical-align: 2px; }
+  .topics p { margin: 6px 0 0; color: var(--muted); font-size: 0.88rem; }
+</style>
