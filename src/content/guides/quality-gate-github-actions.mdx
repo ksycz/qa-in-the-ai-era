@@ -192,7 +192,7 @@ jobs:
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="206-209" />
 
-**Use `pull_request`, not `pull_request_target`, for a gate that runs the PR's code.** `pull_request_target` runs in the context of the base repository's default branch, can have write access and secrets, and GitHub says to avoid it "if you need to build or run code from the pull request" [5][6]. On `pull_request` from a fork, secrets other than `GITHUB_TOKEN` are not passed, and the token is read-only [5]. The lab uses `pull_request` (lines 16-21).
+**Use `pull_request`, not `pull_request_target`, for a gate that runs the PR's code.** `pull_request_target` runs in the context of the base repository's default branch, can have write access and secrets, and GitHub says to avoid it "if you need to build or run code from the pull request" [5][6]. On `pull_request` from a fork, secrets other than `GITHUB_TOKEN` are not passed, and the token is read-only [5]. The lab uses `pull_request` (lines 16-20).
 
 **Never interpolate PR text into `run:`.** `${{ }}` expressions are filled in *before* the shell script runs, so a PR title like `a"; ls $GITHUB_WORKSPACE"` becomes a command [13]. Put the value in an environment variable and use the variable in the script [6][13]. In the lab, title and body reach the scripts through `env`, with a comment on each line saying so:
 
