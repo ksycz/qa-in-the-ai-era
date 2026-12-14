@@ -5,7 +5,7 @@ section: quality-gates
 order: 10
 format: concept
 pair: set-up-merge-checks-in-bitbucket-cloud
-tldr: In Bitbucket Cloud, branch restrictions decide who can push and merge, and merge checks decide when a pull request may merge. On the Free and Standard plans, merge checks only warn. Only Premium can block the merge. The build check counts any build status on the last commit, not one named job, and anyone with write access to the branch can push around the checks. Code owners only suggest reviewers.
+tldr: In Bitbucket Cloud, branch restrictions decide who can push and merge, and merge checks decide when a pull request may merge. On the Free and Standard plans, merge checks only warn. Only Premium can block the merge. The build check counts build statuses on the last commit, not one named job, so its minimum must equal every status a pull request run sends. Anyone with write access to the branch can push around the checks, and the user lists of overlapping restrictions add up. Code owners only suggest reviewers.
 author: Katarzyna Vaňous
 reviewed: 2026-12-14
 tags: [quality gates, bitbucket cloud, branch restrictions, merge checks, code review, access tokens]
@@ -13,7 +13,7 @@ labs:
   - lab: quality-golden-path
     label: .github/CODEOWNERS · the ownership rules to translate
     path: .github/CODEOWNERS
-status: draft
+status: published
 ---
 import LabLinks from '../../components/LabLinks.astro';
 
@@ -26,7 +26,7 @@ Two limits surprise people who come from GitHub:
 - **On the Free and Standard plans, merge checks only warn.** A person can still press Merge. Blocking needs the Premium plan [1][2].
 - **The build check counts builds, not a named job.** It asks for a number of successful builds on the last commit, with no failed or running builds [1]. It does not ask for "the job called `gate`".
 
-If you set up a gate without knowing both, you may have a gate that looks strict and blocks nothing.
+If you set up a gate without knowing both, you may have a gate that looks strict and blocks nothing. The steps are in [Set up merge checks in Bitbucket Cloud](/guides/set-up-merge-checks-in-bitbucket-cloud).
 
 ## How it works
 
@@ -46,63 +46,73 @@ The built-in merge checks are [1]:
 | Merge check | What it asks |
 |---|---|
 | Minimum number of approvals | A number of approvals. The author's own approval doesn't count. |
-| Minimum number of approvals from default reviewers | A number of approvals from the repository's default reviewers |
+| Minimum number of approvals from default reviewers | A number of approvals from the default reviewers |
 | No changes are requested | No reviewer has "Changes requested" |
 | No unresolved pull request tasks | Every task on the pull request is done |
 | Minimum number of successful builds for the last commit with no failed builds and no in progress builds | The build check (below) |
 | Maximum number of commits behind destination branch | The branch is not too far behind |
+| Reset requested changes when the source branch is modified | Clears "Changes requested" after a new push |
+| Allow automatic merge when builds pass | Lets a person select Merge while the build runs. The merge happens if the build passes, and is blocked if it fails. |
 
-Premium adds "Reset approvals when the source branch is modified", "Keep approvals if there is no change to the diff" and the one that matters most: **"Prevent a merge with unresolved merge checks"** [1].
+Premium adds "Reset approvals when the source branch is modified", "Keep approvals if there is no change to the diff in the pull request" and the one that matters most: **"Prevent a merge with unresolved merge checks"** [1].
 
-Workspace admins can also add **custom merge checks**, written as Forge apps (Atlassian's app platform) [5].
+Workspace admins can also add **custom merge checks**, written as Forge apps (Atlassian's app platform) [5][21]. A Forge merge check can stop a pull request from merging until conditions that you define are met [23]. On Premium, you can mark a custom check as required, so it must pass before a merge [21]. Custom checks at project or workspace level need Premium, and Forge apps don't work on personal workspaces [21].
 
 ### Which plan enforces them
 
-Atlassian's merge check page says it plainly. Without Premium, "we'll warn users when they have unresolved merge checks, but they'll still be able to merge" [1]. To block, you need Premium and the setting "Prevent a merge with unresolved merge checks" [1]. The pricing page lists "enforced merge checks" as a Premium feature [2]. Atlassian's plan names are Free, Standard and Premium [2].
+Atlassian's merge check page says it plainly. Without Premium, "we'll warn users when they have unresolved merge checks, but they'll still be able to merge" [1]. To block, you need Premium and the setting "Prevent a merge with unresolved merge checks" [1]. The pricing page lists "Merge checks" on Free, Standard and Premium, and "Enforced merge checks" on Premium only [2].
 
-So on Free or Standard, merge checks are a checklist for people. They are not a gate.
+So on Free or Standard, merge checks are a checklist for people. They are not a gate. No Atlassian page puts a plan limit on branch permissions, so test them on your own plan. On Standard, the control that really holds a merge back is **merge access**: who may merge a pull request at all. Keep that list to a few people, and treat the build check as advice.
 
 ### Build statuses
 
 A CI tool reports a result by posting a **build status** to a commit through the commit status REST API [6][7]. Each status has a `key` that tells it apart from other statuses on the same commit, and a `state`, such as `SUCCESSFUL` or `FAILED` [6][7]. CircleCI reports a build status to Bitbucket in this way: see [Quality gates in CircleCI](/guides/quality-gates-in-circleci).
 
-The build merge check counts the build statuses on the **last commit** of the pull request: at least N successful, none failed, none in progress [1]. Three things follow:
+The build merge check counts the build statuses on the **last commit** of the pull request: at least N successful, none failed, none in progress [1]. Four things follow:
 
-- **It counts statuses. It does not name one.** Any status with the state `SUCCESSFUL` counts toward N. So N should match the number of statuses a full pull request run really sends. Some CI tools, CircleCI among them, send one status per job, and each one counts. A final job that requires every other job, like GitHub's summary job, still helps people read the result, but it adds one to N instead of replacing it.
-- **"No failed builds" is your safety net.** If any reported job fails, the check fails, even when other statuses are green.
-- **A status that never arrives blocks, but only on Premium.** With N = 1 and no status, the check is unresolved. On Free or Standard, that is a warning.
+- **It counts statuses. It does not name one.** Any status with the state `SUCCESSFUL` counts toward N. CircleCI sends one status per job, and each one counts. So N must equal every status a full pull request run sends: 6 in [Set up a quality gate in CircleCI](/guides/set-up-a-quality-gate-in-circleci). A final `gate` job that requires every other job, like GitHub's summary job, helps people read the result. It adds one to N. It does not replace the others.
+- **A smaller N is not safe.** With N too small, the check can pass as soon as the first jobs report green, before the later jobs have sent any status. The pull request can then merge without them. Set N exactly.
+- **"No failed builds" catches a red job from an honest CI. It is not a safety net against a token holder.** If a status is posted with a key that already exists, "the existing status object will be overwritten" [7]. So anyone with a token that may post statuses can turn a `FAILED` status into `SUCCESSFUL` under the same key. The defence is approval from people (see [What changes with AI](#what-changes-with-ai)).
+- **A status that never arrives blocks, but only on Premium.** If N is 6 and only 5 statuses arrive, the check is unresolved. On Free or Standard, that is a warning.
 
 ### Default reviewers and code owners
 
-**Default reviewers** are users that Bitbucket adds to every new pull request in the repository [5][8]. A merge check can ask for a number of approvals from them [1].
+**Default reviewers** are users that Bitbucket adds to every new pull request [5][8]. You can set them on a repository, or on a project, where they apply to every repository in it unless the repository's settings say otherwise [22]. A merge check can ask for a number of approvals from them [1].
 
 **Code owners exist in Bitbucket Cloud today**, in a file called `CODEOWNERS` in a `.bitbucket` directory at the root of the repository [9]. It maps paths to users, groups or teams. Bitbucket reads it from the pull request's destination branch, and uses it to "automatically add suggested reviewers" [9]. Reviewers from default reviewers and from code owners are added together [8].
 
-What code owners do **not** do, in the current docs: there is no merge check for "approval from a code owner" [1][9]. The GitHub rule "a pull request that changes a test needs its owner's approval" has no direct equivalent. The closest you can get is to make the owners default reviewers and require approvals from default reviewers [1][10]. That applies to every pull request, not only to the ones that touch owned files.
+What code owners do **not** do, in the current docs: there is no built-in merge check for "approval from a code owner" [1][9]. The GitHub rule "a pull request that changes a test needs its owner's approval" has no built-in equivalent. The closest built-in setup is to make the owners default reviewers and require approvals from default reviewers [1][10]. That applies to every pull request, not only to the ones that touch owned files. On Premium, a custom merge check (a Forge app) can be marked as required [21]. A check you write could look for a code owner's approval, or for one named status [23].
 
 ### Who can get around the checks
 
 Bitbucket Cloud has no bypass list like a GitHub ruleset. The way around merge checks is **write access**. Merge checks apply to pull requests. If someone with write access merges locally and pushes the merge commit to `main`, the pull request is marked as merged "bypassing merge checks" [11]. Atlassian's fix is to restrict direct pushes to the branch [11].
 
-So the list of people and groups with write access on `main` **is** your bypass list. Keep it empty, or as short as you can.
+So the people and groups with write access on `main`, in every restriction that matches `main`, **are** your bypass list. Keep it empty.
 
-Repository admins can also edit or remove branch restrictions. The `repository:admin` token scope includes "View and edit branch permissions" [12].
+Repository admins can also edit or remove branch restrictions and default reviewers. So can a token with an admin scope. The scope is called `repository:admin` for OAuth, Connect apps and access tokens, and `admin:repository:bitbucket` for API tokens [12]. Both include editing branch restrictions and default reviewers [12].
 
-### Repository, project and workspace levels
+### Repository and project levels
 
-You can set branch restrictions on a **repository**, or on a **project**, where they apply to every repository in it [13]. The two don't override each other: Bitbucket applies whichever is more restrictive [14]. A repository can't loosen a project rule. Put the loosest rule at project level and the stricter ones on each repository [14].
+You can set branch restrictions on a **repository**, or on a **project**, where they apply to every repository in it [13]. A repository can't relax a project rule: Bitbucket applies "whichever is the most restrictive" [14]. For a merge check, the stricter value wins. A project build check of 1 still applies when a repository turns the check off [14].
 
-The **branching model** names your development and production branches and branch types, such as `release/` [15]. A restriction can target a branch name, a pattern with `*` such as `release/*`, or a branch type [3]. If two restrictions match the same branch, both apply [3].
+User lists work differently. When two restrictions match the same branch, both apply [3]. Atlassian's overlap table shows that:
+
+- two named lists **add up**: `*` with Alana and `main` with Harvey gives both of them access [3][13];
+- a named list beats "Everybody", and an empty list doesn't cancel a named list elsewhere [3][13].
+
+So a `*` rule, a branch type rule or a project rule that names a group gives that group access to `main`, even if the `main` rule names nobody. Named users and groups from every matching restriction add up.
+
+The **branching model** names your development and production branches and branch types, such as `release/` [15]. A restriction can target a branch name, a pattern with `*` such as `release/*`, or a branch type [3].
 
 ### From GitHub to Bitbucket Cloud
 
 | GitHub | Bitbucket Cloud | Difference |
 |---|---|---|
-| Ruleset or branch protection rule on `main` | Branch restriction on `main` (repository or project) | Close match |
-| Require a pull request before merging | Write access: nobody, or only specific people [3][11] | Anyone with write access can push around the checks |
-| Required status check `gate` | "Minimum number of successful builds … no failed builds" [1] | Counts statuses; can't name one |
+| Ruleset or branch protection rule on `main` | Branch restriction on `main` (repository or project) | User lists of every matching restriction add up [3] |
+| Require a pull request before merging | Write access: nobody [3][11] | Anyone with write access can push around the checks |
+| Required status check `gate` | "Minimum number of successful builds … no failed builds" [1] | Counts statuses; the built-in check can't name one. On Premium, a required Forge check you write could [21][23] |
 | Required approvals | "Minimum number of approvals" [1] | Enforced only on Premium |
-| CODEOWNERS plus "Require review from Code Owners" | `.bitbucket/CODEOWNERS` suggests reviewers [9]; no code owner merge check | Nearest: default reviewers plus "approvals from default reviewers" [10] |
+| CODEOWNERS plus "Require review from Code Owners" | `.bitbucket/CODEOWNERS` suggests reviewers [9]; no built-in code owner merge check | Nearest built-in: default reviewers plus "approvals from default reviewers" [10]. On Premium: a required Forge check [21] |
 | Dismiss stale approvals | "Reset approvals when the source branch is modified" (Premium) [1] | Premium only |
 | Block force pushes, restrict deletions | Branch permissions: rewriting history and deleting off [4] | Close match |
 | Bypass list | Write access and admin rights on the branch [11][12] | No separate list |
@@ -110,30 +120,32 @@ The **branching model** names your development and production branches and branc
 ## What changes with AI
 
 - **Agents open many pull requests.** Each one is a chance for a red build to merge. On Free or Standard, a merge check that warns is easy to click past, for a person or for an agent with merge rights.
-- **An agent needs a token, and the token decides what it can do.** Atlassian's API docs now say: "App passwords are deprecated. Use API tokens." [12]. Bitbucket offers two replacements:
+- **An agent needs a token, and the token decides what it can do.** App passwords have been disabled since 9 June 2026, the date Atlassian set for the final phase of their removal [20]. Bitbucket offers two kinds of token instead:
   - **API tokens** belong to one user and can be limited to scopes and to one workspace [16]. An agent that uses a person's API token acts as that person, with that person's write and admin rights.
   - **Access tokens** belong to a repository, project or workspace, not a user, and have their own scopes [17]. A repository access token is limited to one repository [18]. Project and workspace access tokens need Premium [17].
-- **Give the agent the least it needs.** For opening pull requests: read and write on the repository and pull requests. Never `repository:admin`, which can edit branch permissions [12]. And never a token whose user or token is listed under write access on `main`, because write access is the bypass [11].
-- **A build status is easy to post.** Atlassian's API reference lists only a read scope for creating a build status [7]. Check on your own workspace which tokens can post one. The build check can't tell which tool sent a status. Keep "no failed builds" on, and require approval from a person as well, so a green status alone is never enough.
+- **Pull request Write is not least privilege.** For a repository access token, it gives access to "create, comment, approve, decline, and merge pull requests" [19]. So an agent that can open pull requests can also approve and merge them. Keep bots and agent users out of merge access and write access on `main` [11]. Require approvals from default reviewers, and make the default reviewers people only, so a bot's approval doesn't count [1][22]. Never give an agent an admin scope, which can edit branch restrictions and default reviewers [12].
+- **A build status is easy to post, and to overwrite.** Atlassian's API reference lists only a read scope for creating one [7], and the build check can't tell which tool sent it. So a green status alone must never be enough: require approval from default reviewers who are people, and on Premium reset approvals when the source branch is modified [1].
 - **The pull request carries its own CI config.** As on GitHub, an agent can edit the CircleCI config or a test in the same pull request. Code owners can ask the right reviewer to look, but only an approval merge check can make that look required.
 
 ## Pitfalls
 
-- **Setting merge checks on Standard and calling it a gate.** They warn. Check your plan first [1][2].
-- **N in the build check bigger than the number of statuses your CI sends.** Every pull request stays blocked. N smaller than the real number is fine only because "no failed builds" still catches a red job.
+- **Setting merge checks on Standard and calling it a gate.** They warn. Check your plan first [1][2]. On Standard, limit merge access to a few people.
+- **N in the build check not equal to the number of statuses your CI sends.** Too big, and every pull request stays blocked. Too small, and a pull request can merge before the later jobs have reported. Set N exactly.
 - **Trusting `CODEOWNERS` to enforce review.** In Bitbucket Cloud it suggests reviewers [9]. It doesn't block.
 - **Leaving people with write access on `main`.** Their local merge skips every check [11].
-- **A loose project rule plus a strict repository rule, or the other way round.** The stricter one wins [14]. You can't relax a project rule from a repository.
-- **Old pages that say "Merge checks are a Premium feature".** Some Atlassian pages say that [3][13]. The merge check page is more precise: the checks exist on every plan, enforcement is Premium [1].
+- **Reading one restriction alone.** The user lists of every restriction that matches `main` add up, from patterns, branch types and the project too [3][13]. A `*` rule that names a group gives it write access to `main`.
+- **Some current pages say "Merge checks are a Premium feature".** The branch permission pages say that [3][13]. The merge check page and the pricing page are more precise: merge checks exist on every plan, and only enforcement is Premium [1][2].
 
 ## Remember
 
 - Branch permissions decide who; merge checks decide when.
-- On Free and Standard, merge checks warn. Only Premium can block.
-- The build check counts statuses on the last commit. Set N to the number of statuses a full pull request run sends.
+- On Free and Standard, merge checks warn. Only Premium can block. On Standard, merge access is the lever that holds.
+- The build check counts statuses on the last commit. Set N to exactly the number of statuses a full pull request run sends.
 - Write access on `main` is the bypass. Keep it empty.
-- Code owners suggest reviewers. To require their approval, make them default reviewers.
-- App passwords are deprecated. Give agents scoped API or access tokens, never admin.
+- Named users and groups from every matching restriction add up. Read them together.
+- A token that can post statuses can overwrite a red one. Require approval from people.
+- Code owners suggest reviewers. To require their approval, make them default reviewers, or on Premium use a required Forge check.
+- App passwords are switched off. Give agents scoped API or access tokens, never admin, and keep them out of merge access.
 
 ## Sources
 
@@ -142,23 +154,28 @@ All fetched and checked on 2026-12-14. Exact quotes are in `docs/drafts/quality-
 | # | Source | What it supports |
 |---|---|---|
 | 1 | [Atlassian Support: Suggest or require checks before a merge](https://support.atlassian.com/bitbucket-cloud/docs/suggest-or-require-checks-before-a-merge/) | The merge checks; warn without Premium; "Prevent a merge with unresolved merge checks"; author's approval doesn't count |
-| 2 | [Atlassian: Bitbucket pricing](https://www.atlassian.com/software/bitbucket/pricing) | Plan names Free, Standard, Premium; enforced merge checks in Premium |
-| 3 | [Atlassian Support: Use branch permissions](https://support.atlassian.com/bitbucket-cloud/docs/use-branch-permissions/) | Write and merge access; patterns; branch types; overlap |
+| 2 | [Atlassian: Bitbucket pricing](https://www.atlassian.com/software/bitbucket/pricing) | Plan names Free, Standard, Premium; "Merge checks" on every plan; "Enforced merge checks" on Premium |
+| 3 | [Atlassian Support: Use branch permissions](https://support.atlassian.com/bitbucket-cloud/docs/use-branch-permissions/) | Write and merge access; patterns; branch types; overlap table |
 | 4 | [Atlassian Support: Merge checks comparison between Bitbucket server vs Bitbucket cloud](https://support.atlassian.com/bitbucket-cloud/kb/merge-checks-comparison-between-bitbucket-server-vs-bitbucket-cloud/) | "Allow deleting this branch", "Allow rewriting branch history" |
 | 5 | [Atlassian Support: Pull request and merge settings](https://support.atlassian.com/bitbucket-cloud/docs/pull-request-and-merge-settings/) | Default reviewers; custom merge checks as Forge apps |
 | 6 | [Atlassian Support: Integrate your build system with Bitbucket Cloud](https://support.atlassian.com/bitbucket-cloud/docs/integrate-your-build-system-with-bitbucket-cloud/) | Build status fields `key` and `state` |
-| 7 | [Bitbucket Cloud REST API: Commit statuses](https://developer.atlassian.com/cloud/bitbucket/rest/api-group-commit-statuses/) | Creating a build status; scopes listed |
+| 7 | [Bitbucket Cloud REST API: Commit statuses](https://developer.atlassian.com/cloud/bitbucket/rest/api-group-commit-statuses/) | Creating a build status; scopes listed; an existing key is overwritten |
 | 8 | [Atlassian Support: Use pull requests for code review](https://support.atlassian.com/bitbucket-cloud/docs/use-pull-requests-for-code-review/) | Default reviewers and code owners are additive |
 | 9 | [Atlassian Support: Set up and use code owners](https://support.atlassian.com/bitbucket-cloud/docs/set-up-and-use-code-owners/) | `.bitbucket/CODEOWNERS`; suggested reviewers; read from the destination branch |
 | 10 | Source 4, same page | No "all reviewers" check; default reviewers as the workaround |
 | 11 | [Atlassian Support: Why a pull request is merged despite failing the merge checks](https://support.atlassian.com/bitbucket-cloud/kb/why-a-pull-request-is-merged-despite-failing-the-merge-checks/) | A local merge pushed to the branch bypasses merge checks; restrict direct push |
-| 12 | [Bitbucket Cloud REST API: Introduction](https://developer.atlassian.com/cloud/bitbucket/rest/intro/) | App passwords deprecated; `repository:admin` edits branch permissions |
-| 13 | [Atlassian Support: Configure a project's branch restrictions](https://support.atlassian.com/bitbucket-cloud/docs/configure-a-projects-branch-restrictions/) | Project restrictions apply to every repository in the project |
-| 14 | [Atlassian Support: Cannot override project level merge check at repository level](https://support.atlassian.com/bitbucket-cloud/kb/cannot-override-project-level-merge-check-at-repository-level/) | The most restrictive rule applies |
+| 12 | [Bitbucket Cloud REST API: Introduction](https://developer.atlassian.com/cloud/bitbucket/rest/intro/) | `repository:admin` and `admin:repository:bitbucket` edit branch restrictions and default reviewers |
+| 13 | [Atlassian Support: Configure a project's branch restrictions](https://support.atlassian.com/bitbucket-cloud/docs/configure-a-projects-branch-restrictions/) | Project restrictions apply to every repository in the project; overlap table |
+| 14 | [Atlassian Support: Cannot override project level merge check at repository level](https://support.atlassian.com/bitbucket-cloud/kb/cannot-override-project-level-merge-check-at-repository-level/) | The most restrictive merge check applies |
 | 15 | [Atlassian Support: Configure a project's branching model](https://support.atlassian.com/bitbucket-cloud/docs/configure-a-projects-branching-model/) | Development and production branches; branch types |
 | 16 | [Atlassian Support: API tokens](https://support.atlassian.com/bitbucket-cloud/docs/api-tokens/) | User-based; scopes; one workspace; replace app passwords |
 | 17 | [Atlassian Support: Access tokens](https://support.atlassian.com/bitbucket-cloud/docs/access-tokens/) | Repository, project, workspace tokens; Premium for project and workspace |
 | 18 | [Atlassian Support: Access tokens for a repository](https://support.atlassian.com/bitbucket-cloud/docs/repository-access-tokens/) | Tied to one repository, not a user |
+| 19 | [Atlassian Support: Repository access token permissions](https://support.atlassian.com/bitbucket-cloud/docs/repository-access-token-permissions/) | Pull request Write can approve and merge |
+| 20 | [Atlassian blog: Bitbucket Cloud enters phase two of app password deprecation](https://www.atlassian.com/blog/bitbucket/bitbucket-cloud-enters-phase-2-of-app-password-deprecation) | App passwords disabled on 9 June 2026 (an exception to the source rules, approved by the site owner) |
+| 21 | [Atlassian Support: Set up and use custom merge checks](https://support.atlassian.com/bitbucket-cloud/docs/set-up-and-use-custom-merge-checks/) | Required custom checks on Premium; project and workspace level on Premium; no Forge apps on personal workspaces |
+| 22 | [Atlassian Support: Add default reviewers to a project](https://support.atlassian.com/bitbucket-cloud/docs/add-default-reviewers-to-a-project/) | Default reviewers per project |
+| 23 | [Forge: Bitbucket custom merge check](https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check/) | A Forge check can prevent merging until conditions are met |
 
 The GitHub ideas translated here come from the golden path lab, [quality-golden-path](https://github.com/ksycz/quality-golden-path): its ruleset (one required `gate` check, code owner review, no bypass list) and `.github/CODEOWNERS`.
 

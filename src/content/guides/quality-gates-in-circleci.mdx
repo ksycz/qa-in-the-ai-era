@@ -6,7 +6,7 @@ order: 9
 format: concept
 pair: set-up-a-quality-gate-in-circleci
 gateJobs: []
-tldr: In CircleCI, each stage of a gate is a job, and a workflow orders the jobs with requires. Each job reports its own build status to Bitbucket Cloud. A last job that requires every stage gives Bitbucket one status to wait for. A job filtered out of the workflow is ignored by the jobs that require it, so every filter needs to be a decision. Secrets live in contexts, and on Bitbucket you can't restrict a context by team.
+tldr: In CircleCI, each stage of a gate is a job, and a workflow orders the jobs with requires. Each job reports its own build status to Bitbucket Cloud, and Bitbucket's build check counts them. It can't require one by name, so its minimum must match every status a full pull request run sends. A last job that requires every stage gives people one status to read, and adds one to that count. A job filtered out of the workflow is ignored by the jobs that require it, so every filter needs to be a decision. Secrets live in contexts, and on Bitbucket you can't restrict a context by team.
 author: Katarzyna Vaňous
 reviewed: 2026-12-14
 tags: [quality gates, circleci, bitbucket cloud, ci, workflows, contexts]
@@ -14,7 +14,7 @@ labs:
   - lab: quality-golden-path
     label: quality.yml · the stages this page maps to CircleCI
     path: .github/workflows/quality.yml
-status: draft
+status: published
 ---
 import LabLinks from '../../components/LabLinks.astro';
 
@@ -24,7 +24,7 @@ A quality gate has two halves. The CI system decides *pass or fail*. The code ho
 
 The rules that change are the ones that open holes. Which jobs count as "done" when one is filtered out? Which status does the code host see? Which secrets does a pull request from a fork get? If you copy a GitHub Actions gate to CircleCI without checking these, the gate can look green while a stage never ran.
 
-This page covers the CircleCI half. On the Bitbucket side, branch restrictions and merge checks block the merge until the required builds pass: see [Quality gates in Bitbucket Cloud](/guides/quality-gates-in-bitbucket-cloud).
+This page covers the CircleCI half. On the Bitbucket side, merge checks decide whether a pull request can merge. The build check counts successful builds on the last commit, and it blocks the merge only on the Premium plan: see [Quality gates in Bitbucket Cloud](/guides/quality-gates-in-bitbucket-cloud). To write the config itself, see [How to set up a quality gate in CircleCI](/guides/set-up-a-quality-gate-in-circleci).
 
 ## How it works
 
@@ -50,7 +50,7 @@ One rule matters most for a gate. When a required job doesn't run because a **fi
 
 A job with `type: approval` stops the workflow until a person clicks Approve in the CircleCI web app, or calls the API [1][2]. Anyone with push access to the repository can approve it [2]. The approval job has no steps. It only holds the jobs that require it [1].
 
-Use it before a deploy, or before a job that uses a restricted context (see below). Don't use it as a quality gate on a pull request: a person who can push can also approve.
+Use it before a deploy. Don't use it as a quality gate on a pull request: a person who can push can also approve. On Bitbucket, an approval job is only a pause, because CircleCI can't check who approved it (see Contexts, below).
 
 ### Filters on branches
 
@@ -60,7 +60,7 @@ Filters decide whether a job runs in this pipeline. Branch and tag filters writt
 
 - **`store_test_results`** uploads JUnit XML files that your test runner writes. You get a Tests tab with passing and failing tests, timing data for test splitting, and flaky test detection [4].
 - **`store_artifacts`** keeps files such as an HTML report or a mutation report. By default artifacts are kept for 30 days, and 30 days is also the most you can set [5].
-- Both steps run even after an earlier step failed. But they don't run when the job is cancelled or hits its runtime limit [1]. For that case there is `teardown`, a list of steps that run when the job ends, "including on failure, cancellation, or timeout" [1].
+- Both steps run even after an earlier step failed. But they don't run when the job is cancelled or hits its runtime limit [1]. For that case, a `run` step can have a `teardown` attribute: a list of steps that run when the job ends, "including on failure, cancellation, or timeout" [1].
 
 ### Test splitting and parallelism
 
@@ -77,14 +77,14 @@ Contexts can be restricted in three ways: security groups, project restrictions 
 - **Security groups do not work on Bitbucket.** The docs say Bitbucket "do not provide an API" for this, and only GitHub-type organizations support security group restrictions [8].
 - **Project restrictions** limit a context to listed projects [8].
 - **Expression restrictions** are rules such as `pipeline.git.branch == "main"`, so a deploy key is only used on `main` [8]. Only organization administrators can set them [8].
-- **An approval job can guard a context.** Put the context on a job that requires an approval job [8].
+- **An approval job is only a pause on Bitbucket.** The docs show an approval job before a job with a restricted context. "Any member of the project can approve this job" [8]. The jobs after it check the approver only through a security group [8], and Bitbucket has none. So on Bitbucket the approval means "someone clicked", not "the right person agreed".
 
 ### Pull requests from forks
 
 CircleCI's pull request settings page covers Bitbucket Cloud. For Bitbucket, fork support needs an OAuth-type organization, with a slug like `bitbucket/<org>` [9].
 
 - By default, CircleCI does **not** build pull requests from forks. You turn on "Build forked pull requests" in the project's advanced settings [9].
-- By default, fork builds get **no secrets**. CircleCI hides environment variables set in the app, deploy and user keys, private SSH keys and AWS settings [9].
+- By default, CircleCI "does not pass secrets to builds from forked PRs for open source projects" [9]. It hides environment variables set in the app, deploy and user keys, private SSH keys and AWS settings [9]. The page states this default for open source projects only, so check the setting on a private project too.
 - You can turn on "Pass secrets to builds from forked pull requests". Only do it if you are comfortable sharing those secrets with anyone who opens a pull request [9].
 
 The reason is the same as on GitHub: a fork's pull request runs the fork's code, including its copy of `.circleci/config.yml`.
@@ -95,18 +95,18 @@ For Bitbucket, CircleCI sends **one commit status for each job** [10]. A normal 
 
 On GitHub you can require only the last job. Bitbucket Cloud's build check can't name a status: it counts the successful statuses on the last commit and blocks on any failed or in-progress one ([Quality gates in Bitbucket Cloud](/guides/quality-gates-in-bitbucket-cloud)). So with CircleCI, every job's status counts, and the check's number should match the statuses a full pull request run reports.
 
-A last job that requires every stage is still worth having. A job of `type: no-op` has no steps and still reports a status [1][10]. If a stage fails, the last job never runs, so it never reports success. It gives people one status that says the whole gate passed, but in Bitbucket it adds to the count instead of replacing it.
+A last job that requires every stage is still worth having. A job of `type: no-op` has no steps and still reports a status [1][10]. If a stage fails, the last job never runs, so it never reports success. It gives people one status that says the whole gate passed, but in Bitbucket it adds one to the count instead of replacing it. The how-to's six jobs send six statuses, so its minimum is 6.
 
 ### Running only what a change needs
 
 Two tools:
 
 - **Expression filters** in one workflow, as above. Simple, but they only see pipeline values such as the branch, not which files changed.
-- **Dynamic configuration.** You turn on "Enable dynamic config using setup workflows" in the project settings, and add `setup: true` to `config.yml` [11]. That file then runs a small **setup workflow**, which decides what to run and continues the pipeline with a second config file [11][12]. The `circleci/path-filtering` orb does this from the changed files: each line of its `mapping` is a path pattern, a pipeline parameter and a value [12].
+- **Dynamic configuration.** "Projects created after December 1st 2023 have dynamic config enabled by default" [11]. On an older project you turn on "Enable dynamic config using setup workflows" in the project settings. Then you add `setup: true` to `config.yml` [11]. That file then runs a small **setup workflow**, which decides what to run and continues the pipeline with a second config file [11][12]. The `circleci/path-filtering` orb does this from the changed files: each line of its `mapping` is a path pattern, a pipeline parameter and a value [12].
 
 Dynamic configuration has limits. The setup config must allow only one workflow per pipeline, a pipeline can be continued only once, and only within six hours [11]. You can't rerun a setup workflow; you start a new pipeline [11].
 
-A path filter is a classification, like the lab's `changes` job. Write it so that unknown files mean "run everything".
+A path filter is a classification, like the lab's `changes` job. Write it so that unknown files mean "run everything". With Bitbucket Cloud, mind the count: the build check's minimum is a fixed number, so a run that skips jobs may send fewer statuses than the minimum and stay blocked. Check what a skipped job reports on your project, or keep every job in the run and let a job finish early when it has nothing to check.
 
 ### Cancelling old runs
 
@@ -126,16 +126,16 @@ A path filter is a classification, like the lab's `changes` job. Write it so tha
 | `needs` | `requires` | |
 | `if:` on a job | `filters:` on the job in the workflow | Expression filters; map filters are deprecated |
 | Skipped job counts as passing | Filtered job is ignored as a dependency | Same hole, different words |
-| Environment with required reviewers | Approval job (`type: approval`) | |
+| Environment with required reviewers | Approval job (`type: approval`) | On Bitbucket only a pause: any project member can approve |
 | Secrets and environments | Contexts and project environment variables | No team restrictions on Bitbucket |
-| `actions/cache` | `save_cache` and `restore_cache` | Key with `{{ checksum "package-lock.json" }}` |
+| `actions/cache` | `save_cache` and `restore_cache` | Key with `{{ checksum "package-lock.json" }}` [3] |
 | `actions/upload-artifact` | `store_artifacts` | 30 days at most on CircleCI |
 | Test report action | `store_test_results` | JUnit XML |
 | `strategy.matrix` or sharding | `parallelism` and test splitting | |
 | `timeout-minutes` | `no_output_timeout` per step, plan limit per job | See the how-to |
 | `concurrency` with `cancel-in-progress` | Auto-cancel redundant workflows | A project setting |
 | `paths` filters | Dynamic configuration with path filtering | |
-| Required status check | Bitbucket required builds, set in Bitbucket | |
+| Required status check | Bitbucket build check, set in Bitbucket | Counts successful builds, can't name one; blocks only on Premium |
 
 ## What changes with AI
 
@@ -143,11 +143,12 @@ A path filter is a classification, like the lab's `changes` job. Write it so tha
 - **The gate is in the same repository as the code.** An agent told "make CI pass" can edit `.circleci/config.yml`: add a filter, drop a job from `requires`, or raise a timeout. CircleCI runs the config from the commit it builds. Review changes to `.circleci/` like changes to the tests, and give the folder an owner in Bitbucket.
 - **A filter is the quietest way to switch a stage off.** A filtered-out job is ignored by the jobs that require it [1]. Nothing turns red. Read every new `filters:` line in review.
 - **Secrets near agent-written code.** A job with a context gets its secrets, whatever code it runs. Keep contexts off the jobs that run pull request code, and use expression restrictions for deploy secrets [8].
-- **Faster feedback matters more.** An agent waits for the gate before its next step. Cache installs, and run cheap checks first.
+- **A skip tag in a commit message.** `[skip ci]` or `[ci skip]` in the latest commit's message skips the pipeline [13]. On a pull request, that commit then has no statuses, so Bitbucket's build check is unresolved and, on Premium, blocks. Merging is the risk. If you squash on merge, the squashed message can carry a tag from any original commit. Then "the resulting pipeline will be skipped" [13], and `main` goes unbuilt. Agents write many commit messages: read the squashed one before you merge.
+- **Faster feedback matters more.** An agent waits for the gate before its next step. Cache installs [3], and run cheap checks first.
 
 ## Pitfalls
 
-- **Copying `needs` and `if:` one for one.** A GitHub job with `if: always()` has no direct match. In CircleCI, a job runs after its required jobs reach the statuses you list, and the default is success [1].
+- **Copying `needs` and `if:` one for one.** In CircleCI, a job runs after its required jobs reach the statuses you list, and the default is success [1]. The match for a GitHub job with `if: always()` is `requires` with the status `terminal`, which covers every end status [1].
 - **Using deprecated branch filters.** Many older examples use `filters: branches: only:`. It is deprecated; use an expression filter [1].
 - **A gate job whose dependencies are all filtered out.** Then the gate job doesn't run at all [1]. Make it require at least one job that always runs.
 - **Thinking `store_test_results` always runs.** It runs after a failed step, but not after a cancel or a timeout [1].
@@ -160,9 +161,10 @@ A path filter is a classification, like the lab's `changes` job. Write it so tha
 - CircleCI decides pass or fail. Bitbucket decides whether that blocks the merge.
 - One stage is one job. `requires` sets the order.
 - A filtered-out job is ignored by the jobs that require it. Make every filter a decision.
-- Each job sends its own status to Bitbucket. One last job that requires every stage gives Bitbucket one status to require.
+- Each job sends its own status to Bitbucket, and the build check counts them. Set its minimum to every status a full pull request run sends. A last job that requires every stage is for people, and adds one to the count.
+- Bitbucket blocks a merge only on the Premium plan.
 - Use expression filters. Map filters are deprecated.
-- Forks get no secrets by default. Keep it that way.
+- Fork builds are off by default, and open source projects pass no secrets to them. Keep it that way, and check the setting on private projects.
 - Treat `.circleci/` as part of the gate, and review it like tests.
 
 ## Sources
@@ -171,19 +173,19 @@ All fetched and checked on 2026-12-14. Quotes are in `docs/drafts/quality-gates-
 
 | # | Source | What it supports |
 |---|---|---|
-| 1 | [CircleCI Docs: Configuration reference](https://circleci.com/docs/reference/configuration-reference/) | Orbs, executors, commands; `requires` and its statuses; filtered dependencies ignored; approval and no-op jobs; expression filters; map filters and `branches` deprecated; `store_*` and `teardown`; `no_output_timeout`; job runtime limits; `parallelism`; `setup` |
-| 2 | [CircleCI Docs: Workflows](https://circleci.com/docs/guides/orchestrate/workflows/) | Approval jobs; who can approve |
-| 3 | [CircleCI Docs: Caching dependencies](https://circleci.com/docs/guides/optimize/caching/) | Cache keys with `checksum`; caching is manual; 15-day retention |
+| 1 | [CircleCI Docs: Configuration reference](https://circleci.com/docs/reference/configuration-reference/) | Orbs, executors, commands; `requires` and its statuses, `terminal`; filtered dependencies ignored; approval and no-op jobs; expression filters; map filters and `branches` deprecated; `store_*` and `teardown`; `no_output_timeout`; job runtime limits; `parallelism`; `setup` |
+| 2 | [CircleCI Docs: Workflows](https://circleci.com/docs/guides/orchestrate/workflows/) | Approval jobs; anyone with push access can approve |
+| 3 | [CircleCI Docs: Caching dependencies](https://circleci.com/docs/guides/optimize/caching/) | Cache keys with `checksum` |
 | 4 | [CircleCI Docs: Collect test data](https://circleci.com/docs/guides/test/collect-test-data/) | JUnit XML; Tests tab, timing data, flaky test detection |
 | 5 | [CircleCI Docs: Store build artifacts](https://circleci.com/docs/guides/optimize/artifacts/) | 30 days by default and at most |
 | 6 | [CircleCI Docs: Pipeline values and parameters](https://circleci.com/docs/guides/orchestrate/pipeline-variables/) | Pipeline values, including for Bitbucket Cloud |
 | 7 | [CircleCI Docs: Test splitting and parallelism](https://circleci.com/docs/guides/optimize/parallelism-faster-jobs/) | Split by name, size or timing; `circleci testsuite` preferred |
-| 8 | [CircleCI Docs: Using contexts](https://circleci.com/docs/guides/security/contexts/) | What contexts are; restrictions; no security groups on Bitbucket; expression restrictions; approval before a restricted context |
-| 9 | [CircleCI Docs: Pull request build settings](https://circleci.com/docs/guides/integration/pull-request-build-settings/) | Bitbucket Cloud; fork builds off by default; secrets hidden; OAuth organizations only |
+| 8 | [CircleCI Docs: Using contexts](https://circleci.com/docs/guides/security/contexts/) | What contexts are; restrictions; no security groups on Bitbucket; expression restrictions; approval before a restricted context; any project member can approve |
+| 9 | [CircleCI Docs: Pull request build settings](https://circleci.com/docs/guides/integration/pull-request-build-settings/) | Bitbucket Cloud; fork builds off by default; secrets hidden for open source projects; OAuth organizations only |
 | 10 | [CircleCI Docs: Status updates overview](https://circleci.com/docs/guides/integration/status-updates/) | One commit status per job for Bitbucket; status names |
-| 11 | [CircleCI Docs: Dynamic configuration](https://circleci.com/docs/guides/orchestrate/dynamic-config/) | Setup workflows; `setup: true`; constraints |
+| 11 | [CircleCI Docs: Dynamic configuration](https://circleci.com/docs/guides/orchestrate/dynamic-config/) | On by default since December 2023; setup workflows; `setup: true`; constraints |
 | 12 | [CircleCI Docs: Using dynamic configuration](https://circleci.com/docs/guides/orchestrate/using-dynamic-configuration/) | The path-filtering orb and its mapping |
-| 13 | [CircleCI Docs: Skip CI, auto-cancel and block new pipelines](https://circleci.com/docs/guides/orchestrate/skip-build/) | Auto-cancel redundant workflows; never on the default branch |
+| 13 | [CircleCI Docs: Skip CI, auto-cancel and block new pipelines](https://circleci.com/docs/guides/orchestrate/skip-build/) | Auto-cancel redundant workflows; never on the default branch; skip tags, also in squashed commits |
 
 Related pages: [How quality gates work in GitHub Actions](/guides/how-quality-gates-work-in-github-actions), [Faster quality gates](/guides/faster-quality-gates), [Mutation testing](/guides/mutation-testing).
 
