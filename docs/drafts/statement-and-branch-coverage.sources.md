@@ -64,7 +64,7 @@ URL: download "ISTQB CTAL-TTA Syllabus v4.0" from https://istqb.org/certificatio
 | same | No coverage state | "The mutant isn't covered by one of your tests and survived as a result." |
 | same | Mutation score | "Mutation score detected / valid * 100" |
 
-## The lab (quality-golden-path at ce3c1dbc75a80e5d267597fea24e8604f9a3917c)
+## The lab (quality-golden-path at 7fa5d3ff52f3b93c65d6b3ad0a2e966275502714)
 
 | File | Claim in the draft | What it says |
 |---|---|---|
