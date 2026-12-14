@@ -64,11 +64,11 @@ So on Free or Standard, merge checks are a checklist for people. They are not a 
 
 ### Build statuses
 
-A CI tool reports a result by posting a **build status** to a commit through the commit status REST API [6][7]. Each status has a `key` that tells it apart from other statuses on the same commit, and a `state`, such as `SUCCESSFUL` or `FAILED` [6][7]. CircleCI reports a build status to Bitbucket in this way.
+A CI tool reports a result by posting a **build status** to a commit through the commit status REST API [6][7]. Each status has a `key` that tells it apart from other statuses on the same commit, and a `state`, such as `SUCCESSFUL` or `FAILED` [6][7]. CircleCI reports a build status to Bitbucket in this way: see [Quality gates in CircleCI](/guides/quality-gates-in-circleci).
 
 The build merge check counts the build statuses on the **last commit** of the pull request: at least N successful, none failed, none in progress [1]. Three things follow:
 
-- **It counts statuses. It does not name one.** Any status with the state `SUCCESSFUL` counts toward N. That is why the CI should send one final status for the whole gate, as GitHub's summary job does, and N should match the number of statuses your CI really sends.
+- **It counts statuses. It does not name one.** Any status with the state `SUCCESSFUL` counts toward N. So N should match the number of statuses a full pull request run really sends. Some CI tools, CircleCI among them, send one status per job, and each one counts. A final job that requires every other job, like GitHub's summary job, still helps people read the result, but it adds one to N instead of replacing it.
 - **"No failed builds" is your safety net.** If any reported job fails, the check fails, even when other statuses are green.
 - **A status that never arrives blocks, but only on Premium.** With N = 1 and no status, the check is unresolved. On Free or Standard, that is a warning.
 
@@ -114,7 +114,7 @@ The **branching model** names your development and production branches and branc
   - **API tokens** belong to one user and can be limited to scopes and to one workspace [16]. An agent that uses a person's API token acts as that person, with that person's write and admin rights.
   - **Access tokens** belong to a repository, project or workspace, not a user, and have their own scopes [17]. A repository access token is limited to one repository [18]. Project and workspace access tokens need Premium [17].
 - **Give the agent the least it needs.** For opening pull requests: read and write on the repository and pull requests. Never `repository:admin`, which can edit branch permissions [12]. And never a token whose user or token is listed under write access on `main`, because write access is the bypass [11].
-- **A build status is easy to post.** Atlassian's API reference lists only a read scope for creating a build status [7]. A token that can read the repository may be able to post `SUCCESSFUL` on a commit. The build check can't tell which tool sent it. Keep "no failed builds" on, and require approval from a person as well, so a green status alone is never enough.
+- **A build status is easy to post.** Atlassian's API reference lists only a read scope for creating a build status [7]. Check on your own workspace which tokens can post one. The build check can't tell which tool sent a status. Keep "no failed builds" on, and require approval from a person as well, so a green status alone is never enough.
 - **The pull request carries its own CI config.** As on GitHub, an agent can edit the CircleCI config or a test in the same pull request. Code owners can ask the right reviewer to look, but only an approval merge check can make that look required.
 
 ## Pitfalls
@@ -130,7 +130,7 @@ The **branching model** names your development and production branches and branc
 
 - Branch permissions decide who; merge checks decide when.
 - On Free and Standard, merge checks warn. Only Premium can block.
-- The build check counts statuses on the last commit. Send one final status for the gate.
+- The build check counts statuses on the last commit. Set N to the number of statuses a full pull request run sends.
 - Write access on `main` is the bypass. Keep it empty.
 - Code owners suggest reviewers. To require their approval, make them default reviewers.
 - App passwords are deprecated. Give agents scoped API or access tokens, never admin.

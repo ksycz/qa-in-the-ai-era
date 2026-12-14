@@ -1,6 +1,6 @@
 ---
 title: Set up merge checks in Bitbucket Cloud
-description: Protect main in Bitbucket Cloud step by step, with a branch restriction, required approvals, a build check tied to the CI's final status, default reviewers, and no force pushes or deletion. Then prove it blocks.
+description: Protect main in Bitbucket Cloud step by step, with a branch restriction, required approvals, a build check that counts the CI's statuses, default reviewers, and no force pushes or deletion. Then prove it blocks.
 section: quality-gates
 order: 10.5
 format: how-to
@@ -50,11 +50,11 @@ On the merge settings:
 2. Select **No changes are requested** [1].
 3. On Premium, select **Reset approvals when the source branch is modified**, so a new commit needs a new look [1].
 
-### 4. Require the CI's final build status
+### 4. Require the CI's build statuses
 
-1. Make your CI send **one** final build status for the whole gate, after every other job, with a stable `key` [8][9]. This is the Bitbucket version of a single summary job.
+1. Find out how many build statuses your CI sends on a pull request, each with a stable `key` [8][9]. CircleCI sends one per job: see [Set up a quality gate in CircleCI](/guides/set-up-a-quality-gate-in-circleci).
 2. Select **Minimum number of successful builds for the last commit with no failed builds and no in progress builds** [1].
-3. Set the number to how many statuses your CI really sends on every pull request. If it sends only the final one, choose 1.
+3. Set the number to how many statuses your CI really sends on every pull request.
 
 The check counts statuses. It can't require one by name. "No failed builds" is what makes any red job block.
 

@@ -24,7 +24,7 @@ A quality gate has two halves. The CI system decides *pass or fail*. The code ho
 
 The rules that change are the ones that open holes. Which jobs count as "done" when one is filtered out? Which status does the code host see? Which secrets does a pull request from a fork get? If you copy a GitHub Actions gate to CircleCI without checking these, the gate can look green while a stage never ran.
 
-This page covers the CircleCI half. On the Bitbucket side, branch restrictions and merge checks block the merge until the required builds pass.
+This page covers the CircleCI half. On the Bitbucket side, branch restrictions and merge checks block the merge until the required builds pass: see [Quality gates in Bitbucket Cloud](/guides/quality-gates-in-bitbucket-cloud).
 
 ## How it works
 
@@ -93,7 +93,9 @@ The reason is the same as on GitHub: a fork's pull request runs the fork's code,
 
 For Bitbucket, CircleCI sends **one commit status for each job** [10]. A normal job shows as `ci/circleci: <job_name>`. Approval and no-op jobs show as `ci/circleci: <workflow_name>/<job_name>` [10]. These statuses appear on the commit and on the pull request [10].
 
-That gives you the same choice as on GitHub: require every job's status in Bitbucket, or add one last job that requires every stage and require only that one. A job of `type: no-op` has no steps and still reports a status [1][10]. If a stage fails, the last job never runs, so it never reports success. Which statuses a Bitbucket merge check reads is set in Bitbucket.
+On GitHub you can require only the last job. Bitbucket Cloud's build check can't name a status: it counts the successful statuses on the last commit and blocks on any failed or in-progress one ([Quality gates in Bitbucket Cloud](/guides/quality-gates-in-bitbucket-cloud)). So with CircleCI, every job's status counts, and the check's number should match the statuses a full pull request run reports.
+
+A last job that requires every stage is still worth having. A job of `type: no-op` has no steps and still reports a status [1][10]. If a stage fails, the last job never runs, so it never reports success. It gives people one status that says the whole gate passed, but in Bitbucket it adds to the count instead of replacing it.
 
 ### Running only what a change needs
 

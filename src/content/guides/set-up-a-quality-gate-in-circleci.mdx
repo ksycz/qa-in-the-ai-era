@@ -211,7 +211,7 @@ On `main`, the filter removes `mutation`. CircleCI then ignores it as a dependen
 
 The same filters skip heavy stages for docs-only changes, but only if the pipeline knows which files changed. Expression filters only see pipeline values such as the branch. For changed files you need dynamic configuration with the `circleci/path-filtering` orb [8][9]. Make unknown files mean "run everything", as the lab's `changes.mjs` does.
 
-### 8. End with one job for Bitbucket to require
+### 8. End with one gate job
 
 ```yaml
 jobs:
@@ -221,7 +221,7 @@ jobs:
 
 A `no-op` job has no steps [1]. In the workflow, `gate` requires every stage. It runs only when they all succeed, or were filtered out [1]. CircleCI reports one status per job to Bitbucket. A no-op job shows as `ci/circleci: quality/gate`, with the workflow name first [10].
 
-Require that one status in Bitbucket, and Bitbucket blocks the merge until it passes. Two rules for `gate`:
+Bitbucket Cloud can't require that one status by name. Its build check counts the successful statuses on the last commit and blocks on any failed or in-progress one ([Set up merge checks in Bitbucket Cloud](/guides/set-up-merge-checks-in-bitbucket-cloud)). On a pull request this workflow reports six statuses: `pr-checks`, `fast`, `mutation`, `smoke`, `e2e` and `gate`. Set the check's minimum to 6. `gate` gives people one status that means the whole gate passed. Two rules for `gate`:
 
 - **When you add a stage, add it to `gate`'s `requires`.** If you forget, the gate passes without it.
 - **Keep at least one job in `requires` that always runs.** If filters remove all of a job's dependencies, the job doesn't run [1]. Here, `pr-checks` and `fast` always run.
