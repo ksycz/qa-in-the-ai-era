@@ -90,7 +90,7 @@ The rule the agent reads, in `AGENTS.md`:
 
 Every direct dependency in `package.json` has an exact version, with no `^` or `~`, and `package-lock.json` is committed. Only the two `overrides` use ranges:
 
-<LabSnippet lab="quality-golden-path" path="package.json" lines="35-51" mark="14-17" />
+<LabSnippet lab="quality-golden-path" path="package.json" lines="36-53" mark="15-18" />
 
 The repo also has a Renovate configuration. Renovate is a tool that opens pull requests to update dependencies. Here it waits 3 days after an npm release before it proposes the update:
 
