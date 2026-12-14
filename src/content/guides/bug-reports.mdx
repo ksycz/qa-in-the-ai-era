@@ -1,0 +1,125 @@
+---
+title: "Bug reports: what makes a good one"
+description: What a defect report is for, what ISTQB says it contains, what makes each part useful to the person who fixes it, and what changes when an agent writes the report.
+section: foundations
+order: 15
+gateJobs: []
+format: concept
+pair: write-a-bug-report
+tldr: A bug report gives the person who fixes the bug enough to reproduce it and understand it, without asking you. ISTQB lists its contents, from a title to the expected and actual results, and three goals for it. A good report is reproducible, about one defect, and takes its expected result from the requirement. An agent can write a complete-looking report in seconds, so a person checks that it reproduces and confirms its severity.
+author: Katarzyna Vaňous
+reviewed: 2026-12-14
+tags: [bug reports, defect reports, defect management, ISTQB, agents]
+labs:
+  - lab: playwright-ai-qa-workflow
+    label: .github/ISSUE_TEMPLATE/bug.yml · the bug report form, with "Filed by"
+    path: .github/ISSUE_TEMPLATE/bug.yml
+  - lab: playwright-ai-qa-workflow
+    label: docs/bug-triage.md · how a person or an agent files a bug
+    path: docs/bug-triage.md
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+A report says: "Checkout broken, see screenshot." The developer can't make it fail. They ask which browser. Two days later the answer comes, and they still can't make it fail, because the bug needs a basket with a free ticket in it. The report is closed as "cannot reproduce". The bug ships.
+
+A bug report is often the only thing from testing that someone else acts on. Its reader was not there when it failed. Everything they need to see the failure, understand it and decide what to do has to be in the report. If it isn't, the cost is a round trip of questions, or a real bug closed by mistake.
+
+## How it works
+
+### What a defect report is
+
+The ISTQB Glossary defines a defect report as "documentation of the occurrence, nature, and status of a defect" [2]. This site says **bug** and **bug report**, as most teams and tools do. ISTQB says defect.
+
+Not everything reported is a defect. The Foundation syllabus says a reported anomaly may turn out to be a real defect "or something else", such as a false positive or a change request [1]. The Advanced Test Analyst syllabus lists other causes of a failed test: missing preconditions, incorrect test data, defects in the test scripts or the environment, or a misunderstanding of the specification [3]. A good report is written after you have ruled those out, or it says which ones you could not.
+
+Bugs are not only found by running the software. Test analysis produces defect reports about the **test basis** too, such as a requirement that contradicts itself, when they are not fixed directly [1]. Those reports follow the same rules.
+
+### What a report is for
+
+The Foundation syllabus gives defect reports three objectives [1]. In short:
+
+1. Give the people who fix the defect **enough information to resolve it**.
+2. Give a way to **track the quality** of the work product.
+3. Give **ideas to improve** the development and test process.
+
+The first is about one reader, today. The other two are about many reports, later. They only work if the reports are consistent: the same fields, the same severity scale, a link to the requirement. *(The last sentence is the author's reasoning.)*
+
+### What it contains
+
+ISTQB lists what a report from dynamic testing typically includes [1]. Grouped by the question each part answers:
+
+| Question | Parts of the report |
+|---|---|
+| Which bug is this? | A unique identifier; a title with a short summary; the status (for example open, duplicate, rejected, closed) |
+| Who found it, and when? | The date, the organisation and the author, **including their role** |
+| Where? | The test object and the test environment |
+| While doing what? | The context: the test case, the test activity, the technique, checklist or test data used |
+| How do I see it? | A description that enables reproduction: the steps, and logs, screenshots or recordings |
+| What is wrong? | The expected result and the actual result |
+| How bad, and how soon? | The severity, its degree of impact, and the priority to fix |
+| What is it linked to? | References, for example to the test case |
+
+Tools fill some of these in, such as the identifier, date, author and first status [1]. The syllabus adds that ISO/IEC/IEEE 29119-3 has templates, and calls these reports **incident reports** [1].
+
+Severity and priority are different fields, set by different people. [Severity and priority](/guides/severity-and-priority) explains them, and [Triage bugs](/guides/triage-bugs) turns them into scales and a routine.
+
+### What makes a report good
+
+The list says what to include. Whether the report works depends on how each part is written. *(Author's reasoning, from the first objective above.)*
+
+- **It reproduces.** The steps start from a known state and include the exact data. Someone else can follow them and see the same result. If it only happens sometimes, the report says how often, and what you tried.
+- **It is about one defect.** Two failures in one report get half fixed and fully closed. If two symptoms have one cause, say so and keep one report.
+- **The expected result has a source.** "Expected: €17.01, from REQ-2.5" is a claim the developer can check. "Expected: the right price" is an opinion. The requirement is the oracle, as [Tests from requirements](/guides/tests-from-requirements) explains.
+- **The actual result is what you saw.** Exact numbers, exact messages, a screenshot or a trace. Not your guess at the cause. A guess can go in a separate note, labelled as one.
+- **The steps are minimal.** Remove each step that is not needed to see the failure. Fewer steps, fewer places for the reader to go wrong.
+- **The title names the failure.** "No group discount for exactly 8 tickets" can be searched and triaged. "Pricing bug" can't.
+- **The tone is neutral.** The report describes the product, not the person who built it.
+
+### Where the report goes next
+
+A report starts a workflow. ISTQB describes it: log the anomaly, analyse and classify it, decide whether to fix it or keep it, and close the report [1]. All stakeholders follow the same process [1]. [Triage bugs](/guides/triage-bugs) shows a routine for that step.
+
+## What changes with AI
+
+- **An agent can write the whole report.** The ISTQB syllabus on generative AI names automatic compilation of defect reports "with test logs, screenshots, and test environment data" as a use [4]. The lab's issue #25 is a report written by an agent, with exact prices, steps and six failing tests named.
+- **A complete-looking report can still be wrong.** A failed test can come from bad test data, a broken environment or a misread requirement [3]. An agent that does not check those files a confident report about the wrong thing. The same syllabus says generated output must be carefully checked, depending on the risk [4]. So the steps are reproduced before the report counts. *(The last sentence is the author's reasoning.)*
+- **The reader needs to know who wrote it.** ISTQB already asks for the author and their role [1]. When the author is an agent, say so in a field. In the lab's form, "Filed by" is required, and a report from an agent needs a person to confirm its severity at triage.
+- **Severity from an agent is a proposal.** It can state the impact well, but a person decides how bad it is for this product. Priority is never the reporter's call, person or agent. [Severity and priority](/guides/severity-and-priority) covers who sets each.
+- **Volume goes up.** An agent can file ten reports for one cause, one per failing test. Ask it to group failures by cause and search open issues before filing. *(Author's reasoning.)*
+
+## Pitfalls
+
+- **"Doesn't work."** No steps, no data, no expected result. The reader has to repeat your testing to find out what you meant.
+- **An expected result from memory.** If it does not come from the requirement, it may be the bug that is in your head, not in the product.
+- **Several bugs in one report.** One gets fixed, the report is closed, the others are lost.
+- **A cause instead of a symptom.** "The discount uses `>` instead of `>=`" may be right, but the report must still show what the user sees.
+- **Severity and priority mixed up.** "High" alone does not say which one you mean.
+- **Filing an agent's report unread.** Reproduce it first. A false report costs a developer's time and trust.
+
+## Remember
+
+- A report gives the person who fixes the bug enough to reproduce and understand it, without asking you.
+- ISTQB lists the contents: title, context, steps, expected and actual results, severity, priority, status and references.
+- Reproducible, one defect per report, expected result from the requirement, actual result exactly as seen.
+- Rule out other causes first: test data, environment, the test itself.
+- An agent's report says it is from an agent, its severity is a proposal, and a person reproduces it.
+
+## Sources
+
+All fetched and checked on 2026-12-14. Quotes and page numbers are in the sources file.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1 (2024)](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf), sections 1.4.3, 5.5 | Anomalies that are not defects; the workflow; three objectives; typical contents; tools fill some fields; 29119-3 calls them incident reports; reports on the test basis |
+| 2 | [ISTQB Glossary: defect report](https://glossary.istqb.org/en_US/term/defect-report) | Definition |
+| 3 | [ISTQB, Certified Tester Advanced Level Test Analyst Syllabus v4.0 (2025)](https://istqb.org/certifications/certified-tester-advanced-level-test-analyst/), section 1.2.4 | Other causes of an anomaly |
+| 4 | [ISTQB, Certified Tester Testing with Generative AI Syllabus v1.1 (2026)](https://istqb.org/certifications/gen-ai/), section 2.2.3 | GenAI compiles defect reports; generated output must be carefully checked |
+
+Related pages: [Severity and priority](/guides/severity-and-priority), [Triage bugs](/guides/triage-bugs), [Tests from requirements](/guides/tests-from-requirements), [Flaky tests](/guides/flaky-tests).
+
+To write one step by step, with a template to copy, see [Write a bug report](/guides/write-a-bug-report).
+
+<LabLinks labs={frontmatter.labs} />

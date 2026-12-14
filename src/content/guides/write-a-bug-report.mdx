@@ -1,0 +1,294 @@
+---
+title: Write a bug report
+description: Reproduce the bug, rule out other causes, and write a report a developer can act on without asking you. With a bad report rewritten, a GitHub issue form to copy, and the same headings for an agent.
+section: foundations
+order: 15.5
+gateJobs: []
+format: how-to
+pair: bug-reports
+tldr: Reproduce the failure from a known state and rule out test data, the environment and the test itself. Search for a duplicate. Then write a title that names the failure, minimal steps with exact data, the expected result with its requirement, the actual result exactly as seen, the environment and evidence. Propose a severity and leave priority to triage. Put the fields in an issue form, and give agents the same headings.
+author: Katarzyna Vaňous
+reviewed: 2026-12-14
+tags: [bug reports, defect reports, issue forms, GitHub, agents]
+labs:
+  - lab: playwright-ai-qa-workflow
+    label: .github/ISSUE_TEMPLATE/bug.yml · the lab's bug report form
+    path: .github/ISSUE_TEMPLATE/bug.yml
+  - lab: playwright-ai-qa-workflow
+    label: docs/bug-triage.md · filing a bug in the browser or as an agent
+    path: docs/bug-triage.md
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This is for a tester, a developer or a lead who writes bug reports, or sets up how a team or an agent files them. You need a bug you have seen, the requirement it breaks, and a place for issues, here GitHub. For what a report is for and what ISTQB says it contains, read [Bug reports](/guides/bug-reports). For severity scales and the triage routine, see [Triage bugs](/guides/triage-bugs).
+
+## Write the report
+
+### 1. Reproduce it from a known state
+
+Run it again from a clean start: a fresh page, a new user, a reset database. Write down every step as you go, with the exact data you typed.
+
+If it fails every time, good. If it fails only sometimes, run it ten times and write down how many failed. That number goes in the report.
+
+### 2. Rule out the other causes
+
+A failed test is not always a bug in the product. The Advanced Test Analyst syllabus lists other causes: missing preconditions, incorrect test data, defects in the test scripts or the environment, or a misunderstanding of the specification [1]. Check each:
+
+- [ ] **Preconditions:** was the system in the state the test expected?
+- [ ] **Test data:** is the data valid for this case, and not left over from another test?
+- [ ] **The test:** does the expected value in the test come from the requirement?
+- [ ] **The environment:** does it fail in a second, clean environment?
+- [ ] **The requirement:** did you read it the way its owner meant it? If unsure, ask before filing.
+
+If the cause is the requirement itself, file it as a defect in the requirement, or a question to its owner.
+
+### 3. Search for a duplicate
+
+Search open and recently closed issues for the symptom, not your guess at the cause. If you find a match, add your steps and environment to it as a comment. A duplicate splits the history in two.
+
+### 4. Write each part
+
+The Foundation syllabus lists what a report typically includes [2]. For each part, here is what makes it useful *(author's guidance)*:
+
+| Part | Write | Avoid |
+|---|---|---|
+| Title | The failure and where: "No group discount for an order of exactly 8 tickets" | "Pricing bug", "URGENT" |
+| Requirement | The id and the rule: "REQ-2.5: 8 or more tickets get 10% off" | No source |
+| Steps | Numbered, from a known state, minimal, with exact data | "Add some visitors" |
+| Expected result | Exact values from the requirement | "The right price" |
+| Actual result | Exact values and messages you saw | "Wrong", or a guess at the cause |
+| Environment and version | Build or commit, browser, device, configuration | "Latest" |
+| Evidence | A trace, screenshot, log or recording; the failing test's name | A screenshot with nothing marked |
+| How often | "Every time", or "3 of 10 runs" | Nothing |
+| Severity | Proposed, from the team's scale | Severity and priority in one word |
+| Filed by | Person or agent | Nothing |
+
+Leave priority empty. It is set at triage, as [Severity and priority](/guides/severity-and-priority) explains.
+
+### 5. Re-read it as the developer
+
+Before you submit, read it as someone who was not there:
+
+- [ ] Can I follow the steps without asking anything?
+- [ ] Is it one defect?
+- [ ] Do the expected and actual results differ in a way I can see at a glance?
+- [ ] Is every claim something I saw, not something I guessed?
+
+### A bad report, rewritten
+
+Before:
+
+```text
+Title: Group discount broken
+Discount doesn't work for big groups. Please fix ASAP!! Severity: High
+```
+
+After:
+
+```text
+Title: No group discount for an order of exactly 8 tickets
+
+Requirement: REQ-2.5. Orders of 8 or more tickets get 10% off every ticket.
+
+Steps to reproduce:
+1. Open the ticket page with an empty order.
+2. Add 8 visitors, each aged 30.
+
+Expected result: every ticket shows €17.01, the notice "Group discount:
+10% off every ticket" is shown, and the total is €136.08.
+Actual result: every ticket shows €18.90, no notice, total €151.20.
+With 9 or 10 tickets the discount is applied.
+
+How often: every time (5 of 5 runs).
+Environment: commit 1a2b3c4, Chromium 131, local dev server.
+Evidence: trace attached; failing test prices-group-discount-1-1.
+Proposed severity: S2 Major. Visitors are overcharged, no error shown.
+Filed by: Person
+```
+
+The prices, totals and test name come from the lab's issue #25. The commit, browser and run count are placeholders. The line about 9 and 10 tickets matters: it tells the developer where the boundary is.
+
+## The template
+
+### 1. Add an issue form
+
+GitHub issue forms are YAML files in `.github/ISSUE_TEMPLATE` [3]. They support text areas, dropdowns, file uploads, default labels and a default title [3][4]. This form follows the ISTQB contents [2]. It builds on the lab's form, shown further down, and adds the requirement, how often, and the context:
+
+```yaml
+# .github/ISSUE_TEMPLATE/bug.yml
+name: Bug report
+description: Something does not work as the requirement says. One bug per report.
+title: "Bug: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One bug per report. Search open issues first.
+        Propose a severity from the team's scale. Leave priority to triage.
+  - type: input
+    id: requirement
+    attributes:
+      label: Requirement
+      description: The id of the rule this breaks, or "none" if no requirement covers it.
+      placeholder: REQ-2.5
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered, from a known state, with the exact data you used.
+      placeholder: |
+        1. Open the ticket page with an empty order.
+        2. Add 8 visitors, each aged 30.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: Exact values and messages, from the requirement.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Exact values and messages you saw. Not the cause.
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options:
+        - Every time
+        - Sometimes (say how often in the steps)
+        - Once, could not reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and version
+      value: |
+        - Build or commit:
+        - Browser and version:
+        - Configuration or feature flags:
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: The failing test, the test data, the technique or checklist you were using.
+  - type: upload
+    id: evidence
+    attributes:
+      label: Evidence
+      description: A trace, screenshot, log or recording.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Proposed severity
+      description: From the team's scale. A person confirms it at triage.
+      options:
+        - S1 Critical
+        - S2 Major
+        - S3 Minor
+        - S4 Trivial
+    validations:
+      required: true
+  - type: dropdown
+    id: filed-by
+    attributes:
+      label: Filed by
+      options:
+        - Person
+        - AI agent
+    validations:
+      required: true
+```
+
+Use the severity names your team already uses. The lab, for example, names its lower two levels S3 Moderate and S4 Minor.
+
+Three limits from GitHub's docs:
+
+- **`required` is enforced only in public repositories.** GitHub's form schema says the validation is "Only for public repositories" [4]. In a private repository, the fields are a strong hint, not a rule.
+- **Labels must exist.** A label in `labels` that does not exist in the repository is not added [3]. Create `bug` and `needs-triage` first.
+- **Issue forms are in public preview** and may change [3].
+
+### 2. Turn off blank issues, if you want everyone to use the form
+
+Add `.github/ISSUE_TEMPLATE/config.yml`:
+
+```yaml
+blank_issues_enabled: false
+```
+
+People with read or triage access then see only the templates. People with write access or above still see a blank issue option, marked for maintainers only [5].
+
+### 3. Give agents the same headings
+
+An agent that files through the command line or the API writes a body, not a form. The lab writes this down in its triage rules: the agent uses the form's headings in the same order, sets "Filed by" to "AI agent", and adds the labels itself:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="docs/bug-triage.md" lines="68-72" lang="md" />
+
+With the GitHub CLI, that is `gh issue create` with `--title`, `--body-file` and one `--label` per label [6]. Add the same instruction to the agent's instruction file, together with *(author's rules)*:
+
+- Reproduce before filing, and say how many runs failed.
+- Rule out test data, the environment and the test itself, as in step 2.
+- Search open issues, and comment on a match instead of filing.
+- One report per cause, not one per failing test. List the failing tests in the report.
+- Propose a severity. Never set a priority.
+
+### In the lab: the form and who filed it
+
+The lab's form ends with a proposed severity and a required "Filed by" field:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path=".github/ISSUE_TEMPLATE/bug.yml" lines="64-85" lang="yaml" />
+
+Its intro asks for one bug per report and says the severity stays a proposal until a person confirms it at triage.
+
+## Check it works, and its limits
+
+**It works when:**
+
+- A developer can reproduce a new report without asking a question. Track how many reports get a "how do I reproduce this?" comment.
+- Few reports are closed as duplicates or "not a bug".
+- Every report from an agent has "Filed by: AI agent" and the `needs-triage` label until a person has reproduced it.
+
+**Its limits:**
+
+- A form makes fields present, not good. "Steps: see above" passes every check. Triage still reads the report.
+- In a private repository, nothing forces the fields to be filled.
+- A report filed with a body through the command line or the API does not go through the form, so only the agent's instructions and triage keep it in shape. *(Author's reasoning, and the lab's rule.)*
+- A report can't fix a missing requirement. If there is no rule to cite, the question goes to the product owner first.
+
+## Pitfalls
+
+- **Filing before reproducing.** Especially for an agent's finding. Run it yourself first.
+- **Asking the reporter for priority.** It turns every report into "High".
+- **A form with twenty fields.** People skip it or fill it with "n/a". Keep the required fields to the ones a developer needs.
+- **Labels in the form that don't exist.** They are silently not added, so triage never sees the issue.
+- **One issue per failing test.** Ten issues for one cause hide the cause.
+
+## Sources
+
+All fetched and checked on 2026-12-14. Quotes are in `docs/drafts/bug-reports.sources.md`.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB, Certified Tester Advanced Level Test Analyst Syllabus v4.0 (2025)](https://istqb.org/certifications/certified-tester-advanced-level-test-analyst/), section 1.2.4 | Other causes of an anomaly |
+| 2 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1 (2024)](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf), section 5.5 | Typical contents of a defect report |
+| 3 | [GitHub Docs: Syntax for issue forms](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms) | Location, keys, labels must exist, public preview |
+| 4 | [GitHub Docs: Syntax for GitHub's form schema](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-githubs-form-schema) | Input types, `upload`, `required` only for public repositories |
+| 5 | [GitHub Docs: Configuring issue templates for your repository](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository) | `blank_issues_enabled` and who still sees a blank issue |
+| 6 | [GitHub CLI manual: gh issue create](https://cli.github.com/manual/gh_issue_create) | `--title`, `--body-file`, `--label` |
+
+<LabLinks labs={frontmatter.labs} />
