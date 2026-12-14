@@ -1,0 +1,135 @@
+---
+title: "Test analysis: deciding what to test"
+description: What test analysis is, what a test condition is, how analysis differs from test design, and what changes when an agent proposes the conditions.
+section: foundations
+order: 14
+gateJobs: []
+format: concept
+pair: find-test-conditions
+tldr: Test analysis reads the test basis, usually the requirement, and turns it into a prioritised list of test conditions, the things you will check. It answers "what to test?". Test design then answers "how to test?" by turning each condition into test cases. Analysis also finds gaps and ambiguities in the requirement before anyone writes a test. An agent can propose conditions fast, but a person checks each one against the requirement.
+author: Katarzyna Vaňous
+reviewed: 2026-12-14
+tags: [test analysis, test conditions, test basis, test design, ISTQB, requirements]
+labs:
+  - lab: playwright-ai-qa-workflow
+    label: requirements/order.md · acceptance criteria with REQ ids
+    path: requirements/order.md
+  - lab: playwright-ai-qa-workflow
+    label: .claude/skills/refine-requirements/SKILL.md · an agent that only reports gaps
+    path: .claude/skills/refine-requirements/SKILL.md
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+A tester gets a story: "An order has at most 10 tickets." It is tempting to open the editor and write a test that adds 11 visitors. That test is useful. But it is one check, chosen by habit.
+
+Before that test, someone has to decide what there is to check. Do free tickets count? What does the screen say at 11? Can you still type at 10? What if the 11th age is also invalid? Each of these is a separate thing to test. If nobody lists them, the ones nobody thought of stay untested, and nobody knows they were skipped.
+
+That listing step is **test analysis**. It is cheap, it happens before any test exists, and it is where most gaps in a requirement are found.
+
+## How it works
+
+### What test analysis is
+
+The ISTQB Glossary defines test analysis as "the activity that identifies test conditions by analyzing the test basis" [3]. The Foundation syllabus says it answers the question "what to test?" [1].
+
+Two terms carry the definition:
+
+- The **test basis** is "the body of knowledge used as the basis for test analysis and test design" [3]. In practice: requirements, user stories with acceptance criteria, designs, rules from a regulator, and what people said in refinement. The Advanced Test Analyst syllabus includes verbal information, such as conversations in collaborative story writing [2].
+- A **test condition** is "a testable aspect of a component or system that is intended to be tested" [3]. One rule in a requirement usually holds several test conditions.
+
+The Foundation syllabus lists what test analysis does [1]:
+
+1. Analyse the test basis to find the features that can be tested.
+2. Define the test conditions and **prioritise** them, using the related risks.
+3. Evaluate the test basis and the test object for defects, and for **testability**: can each rule be checked, pass or fail?
+
+Its outputs are the prioritised test conditions, which can take the form of acceptance criteria, and defect reports about defects in the test basis, unless those are fixed directly [1].
+
+### From high-level to detailed conditions
+
+The Advanced Test Analyst syllabus describes analysis in stages [2]. You start with a high-level condition, such as "functionality of screen x". Then you refine it into detailed ones, such as "Screen x rejects account numbers that are one digit too short". Starting high lets test design begin early, even for stories that are still being refined [2].
+
+For the ticket limit, that looks like this:
+
+| Level | Test condition |
+|---|---|
+| High-level | The order enforces the ticket limit |
+| Detailed | An order can reach exactly 10 tickets |
+| Detailed | An 11th visitor is refused with the limit message, and the order stays at 10 |
+| Detailed | Free tickets count towards the 10 |
+
+A detailed condition still says *what* to check, not the exact input. Choosing the input is design.
+
+### Test analysis and test design are different steps
+
+| | Test analysis | Test design |
+|---|---|---|
+| Question | What to test? [1] | How to test? [1] |
+| Input | The test basis | The test conditions |
+| Output | Prioritised test conditions, and defects found in the test basis [1] | Test cases, test charters, coverage items, test data and environment requirements [1] |
+| Example | "An 11th visitor is refused" | "Add 10 adults, then age 30; expect the message and 10 lines" |
+
+Test techniques help with both. ISTQB says they support analysis (what to test) and design (how to test) [1]. A boundary in a requirement is a hint during analysis, and [boundary value analysis](/guides/boundary-value-testing) picks the values during design. The same goes for [equivalence partitioning](/guides/equivalence-partitioning), [decision tables](/guides/decision-table-testing) and [state transitions](/guides/state-transition-testing).
+
+The steps often run together in one sitting. Keeping them apart in your head still helps. A missing condition is an analysis gap: no technique will find a test for something nobody listed. A weak test for a listed condition is a design gap. *(Author's reasoning.)*
+
+### Analysis is also a review of the requirement
+
+While you list conditions, you read the requirement closely. That is when you see a missing edge, a word with two meanings, or two rules that disagree. The Advanced syllabus says the test analyst evaluates the test basis for defects and testability, "thus providing early feedback to the product owners" [2]. A defect in the requirement that is not fixed at once must be documented [2].
+
+This site covers the review itself in [Tests from requirements](/guides/tests-from-requirements), and gives a checklist in [Write requirements you can test from](/guides/write-testable-requirements). In analysis, a gap becomes a **question** to the requirement owner, never a guess written into a test.
+
+Modelling helps here. Drawing the rule as a decision table or a state diagram often shows a missing case, an overlap or an ambiguity that plain text hides [2].
+
+### Priority and traceability
+
+Not every condition gets the same effort. ISTQB says conditions are prioritised using the related risks and risk levels [1], and the Advanced syllabus adds that their scope and focus take product risks into account [2]. [Risk-based testing](/guides/risk-based-testing) explains how likelihood and impact set that level.
+
+Each condition must be traceable to the part of the test basis it came from [2]. Traceability means you can follow a link from a requirement to its conditions, to the tests, to the results and the defects [1]. With it you can answer "is REQ-1.3 tested?" with a list, not a feeling. Without it, a deleted requirement leaves orphan tests, and a new one has none.
+
+Before you start, the Advanced syllabus expects three things to be in place: the test scope and approach are clear, the test basis is defined, and known product risks are evaluated [2].
+
+## What changes with AI
+
+- **An agent can propose test conditions.** The ISTQB syllabus on testing with generative AI lists it as a supported task: generating test conditions from requirements and user stories, prioritising them by risk, and mapping them for coverage [4]. It takes seconds.
+- **It can also invent them.** The same syllabus warns that a model may suggest tests that "verify non-existent acceptance criteria" [4]. A condition with no source in the requirement is not a test condition. It is a guess about the product. *(The last two sentences are the author's reasoning.)*
+- **It fills silence with a plausible rule.** Where the requirement says nothing, a model may write a condition as if it did. Ask it to report gaps as questions and to name the source line for every condition. The lab's `refine-requirements` skill does this: the agent only reports, and a person edits the requirement. *(Author's reasoning, based on the lab.)*
+- **Checking is still the tester's job.** The syllabus says generated output "must therefore be carefully checked", depending on the risk [4]. For analysis, the check is: does every condition trace to a line, and does every line have its conditions?
+- **The same agent may write the code and the tests.** Then the conditions are the one list it did not invent from the code. Write or approve them before the code exists. [Tests from requirements](/guides/tests-from-requirements) explains why.
+
+## Pitfalls
+
+- **Jumping to test cases.** You write ten tests for the happy path and none for the refusal, because nobody listed the refusal.
+- **Conditions that copy the requirement word for word.** "The order has at most 10 tickets" is the rule. The conditions are the separate things that can go wrong with it.
+- **Answering your own questions.** If the requirement is silent, the gap goes to the product owner. A tester who picks an answer and tests it has changed the requirement without telling anyone.
+- **Conditions with no link to the requirement.** They can't be counted for coverage, and nobody notices when the requirement changes.
+- **All conditions treated as equal.** Spend the effort where the risk is. A wrong price matters more than a label.
+- **Accepting an agent's list without tracing it.** A long list looks thorough. Check that each item has a source, and look for what is missing.
+
+## Remember
+
+- Test analysis answers "what to test?". Test design answers "how to test?".
+- A test condition is one testable aspect. One rule usually holds several.
+- Go from high-level to detailed conditions, and prioritise them by risk.
+- Analysis is also a review: gaps become questions to the requirement owner.
+- Every condition traces to the requirement. An agent's conditions need the same check.
+
+## Sources
+
+All fetched and checked on 2026-12-14. Quotes and page numbers are in the sources file.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1 (2024)](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf), sections 1.4.1, 1.4.3, 1.4.4, 4.1 | What test analysis does; "what to test?" and "how to test?"; work products of analysis and design; traceability; techniques support both |
+| 2 | [ISTQB, Certified Tester Advanced Level Test Analyst Syllabus v4.0 (2025)](https://istqb.org/certifications/certified-tester-advanced-level-test-analyst/), sections 1.2.1, 5.2.1 | Verbal information as test basis; entry criteria; evaluating the test basis; high-level to detailed conditions; traceability; modelling finds defects in specifications |
+| 3 | ISTQB Glossary: [test analysis](https://glossary.istqb.org/en_US/term/test-analysis), [test condition](https://glossary.istqb.org/en_US/term/test-condition), [test basis](https://glossary.istqb.org/en_US/term/test-basis) | Definitions |
+| 4 | [ISTQB, Certified Tester Testing with Generative AI Syllabus v1.1 (2026)](https://istqb.org/certifications/gen-ai/), sections 2.2.1, 3.1.1 | GenAI for test analysis tasks; tests that verify non-existent acceptance criteria |
+
+Related pages: [Tests from requirements](/guides/tests-from-requirements), [Write requirements you can test from](/guides/write-testable-requirements), [Risk-based testing](/guides/risk-based-testing), [Equivalence partitioning](/guides/equivalence-partitioning), [Boundary value testing](/guides/boundary-value-testing), [Test a new feature](/guides/test-a-new-feature).
+
+To turn a requirement into test conditions step by step, see [Find the test conditions in a requirement](/guides/find-test-conditions).
+
+<LabLinks labs={frontmatter.labs} />

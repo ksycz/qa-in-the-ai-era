@@ -1,0 +1,166 @@
+---
+title: Find the test conditions in a requirement
+description: Take one acceptance criterion and turn it into a prioritised, traceable list of test conditions and open questions, with a worked example and a prompt for an agent that only reports.
+section: foundations
+order: 14.5
+gateJobs: []
+format: how-to
+pair: test-analysis
+tldr: Read one rule at a time. Split it into the separate things that can go wrong, write each as a test condition with the rule's id, and note the technique that will pick the values. Every gap is a question to the requirement owner, not a guess. Rank the conditions by risk, then check the list in both directions. An agent can draft the list, but a person checks each line against the requirement.
+author: Katarzyna Vaňous
+reviewed: 2026-12-14
+tags: [test analysis, test conditions, requirements, traceability, ISTQB]
+labs:
+  - lab: playwright-ai-qa-workflow
+    label: requirements/order.md · REQ-1.3, the ticket limit
+    path: requirements/order.md
+  - lab: playwright-ai-qa-workflow
+    label: .claude/skills/refine-requirements/SKILL.md · the agent reports, a person edits
+    path: .claude/skills/refine-requirements/SKILL.md
+  - lab: playwright-ai-qa-workflow
+    label: docs/test-strategy.md · risks ranked by what a wrong result costs
+    path: docs/test-strategy.md
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Before you start
+
+This is for a QA engineer who has a user story or a requirement and wants to know what to test before writing any test. You need the requirement text with an id per rule, someone who can answer questions about it (usually the product owner), and the team's list of risks if there is one. For what test analysis is and how it differs from test design, read [Test analysis](/guides/test-analysis).
+
+The example below uses one rule from the owner's lab, a ticket price calculator: REQ-1.3, the ticket limit.
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="requirements/order.md" lines="11-11" lang="md" />
+
+## Analyse the requirement
+
+### 1. Check that you can start
+
+The Advanced Test Analyst syllabus names three entry criteria for test analysis [1]. As a checklist:
+
+- [ ] The scope and the test approach are clear. You know which levels will test this rule.
+- [ ] The test basis is defined. The rule has an id and a version you can point to.
+- [ ] The known product risks are evaluated, so you can rank what you find.
+
+If one is missing, you can still start, but write down what you assumed.
+
+### 2. Read one rule and split it
+
+Read the rule sentence by sentence. For each sentence, ask: what separate things could go wrong here? Each one is a **test condition**, a testable aspect of the system [2].
+
+REQ-1.3 has four sentences, and they hold at least six conditions:
+
+| Id | Test condition | From |
+|---|---|---|
+| C1.3-1 | An order can reach exactly 10 tickets | "at most 10 tickets" |
+| C1.3-2 | Free tickets count towards the 10 | "free tickets count" |
+| C1.3-3 | An 11th visitor is refused with "An order can have at most 10 tickets" | "Trying to add an 11th visitor shows the message" |
+| C1.3-4 | After a refusal, the order still has 10 tickets | "the order stays at 10" |
+| C1.3-5 | At 10 tickets, the age field and "Add to order" stay enabled | "stay enabled at 10 tickets" |
+| C1.3-6 | At 10 tickets with an invalid age, the REQ-1.6 message is shown, not the limit message | "If the age is also invalid" |
+
+Write each condition so it can pass or fail, and keep it at the "what" level. "Add an 11th visitor aged 30" is already a test case. That belongs to design.
+
+A rule that names a number, a state or a combination is a hint for design. Mark it now, so the conditions reach the right technique:
+
+| Condition | Technique for design |
+|---|---|
+| C1.3-1, C1.3-3 | [Boundary value analysis](/guides/boundary-value-testing): 10 and 11 |
+| C1.3-2 | [Equivalence partitioning](/guides/equivalence-partitioning): one visitor from the Free category |
+| C1.3-5 | [State transition testing](/guides/state-transition-testing): the controls at 9, 10 and after a refusal |
+| C1.3-6 | [Decision table](/guides/decision-table-testing): ticket count at the limit or not, age valid, invalid or empty |
+
+### 3. Write every gap as a question
+
+While you split the rule, you will find things it does not say. Do not answer them yourself. Write each one as a question, naming the rule id and the exact gap. The Advanced syllabus says defects in the test basis that are not fixed at once must be documented [1].
+
+Questions for REQ-1.3, as examples:
+
+1. REQ-1.3: is a ticket the same as a visitor? The rule counts tickets but refuses an 11th *visitor*.
+2. REQ-1.3: at 10 tickets with an empty age field, which message shows: "Enter an age", or the limit message? The rule says "the message from REQ-1.6 that applies", so probably "Enter an age". Confirm it.
+3. REQ-1.3 and REQ-1.4: after a refusal at 10, can the user remove one visitor and add a new one? REQ-1.5 says the message disappears, but not that adding works again.
+
+A question is a finding. Send it to the requirement owner, and put the answer into the requirement text, not only into a test. [Write requirements you can test from](/guides/write-testable-requirements) has a review checklist for the requirement itself.
+
+### 4. Rank the conditions by risk
+
+ISTQB says test conditions are prioritised using the related risks and risk levels [3]. Use your team's risk list. The lab's test strategy ranks its risks by what a wrong result costs the visitor:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path="docs/test-strategy.md" lines="12-18" lang="md" />
+
+So in the lab, C1.3-3 and C1.3-4 (an 11th visitor gets in) rank with risk 2, and C1.3-5 (the controls stay enabled) is closer to risk 3, the screen out of step. If you have no risk list, [Risk-based testing](/guides/risk-based-testing) shows how to make one.
+
+### 5. Link each condition to its source, and check both directions
+
+Give each condition an id that starts from the rule id, as above. That is the **traceability** link: from the requirement to its conditions, and later to the tests and results [3].
+
+Then check the list in both directions *(author's checklist)*:
+
+- [ ] **Every sentence of the rule** has at least one condition, or a question.
+- [ ] **Every condition** names a sentence it came from. A condition with no source is a guess. Remove it or turn it into a question.
+- [ ] **Negative cases are there:** what is refused, and what the user sees then.
+- [ ] **Links to other rules are there:** here REQ-1.4, REQ-1.5 and REQ-1.6.
+- [ ] **The questions are sent,** to a named person.
+
+### 6. Review the conditions with the people who know the rule
+
+The Advanced syllabus says the test analyst involves stakeholders in reviewing the test conditions, to check the test basis is understood the same way [1]. In practice, show the table to the product owner and a developer in refinement. It takes five minutes, and it is cheaper than a wrong test.
+
+### 7. Optional: let an agent draft the list, and check it
+
+The ISTQB syllabus on generative AI lists generating, prioritising and mapping test conditions as tasks an LLM can support [4]. It also warns that a model may suggest tests that verify acceptance criteria that do not exist [4].
+
+The lab's `refine-requirements` skill gives the agent a narrow job. It only reports, and a person edits the requirement:
+
+<LabSnippet lab="playwright-ai-qa-workflow" path=".claude/skills/refine-requirements/SKILL.md" lines="8-20" lang="md" />
+
+To draft conditions as well, a prompt can follow the same rules *(author's template)*:
+
+```text
+Read REQ-1.3 in requirements/order.md. Do not edit any file.
+1. List the test conditions as a table: id (C<REQ>-n), condition, the exact
+   words of the rule it comes from.
+2. Every condition must quote its source. If you can't quote one, it is a
+   question, not a condition.
+3. List what the rule does not say as numbered questions, each naming the
+   rule id and the gap. Do not answer them.
+4. Do not write test cases or test data.
+```
+
+Then check its table with the list in step 5. Expect to delete some rows and add others.
+
+## Check it works, and its limits
+
+**It works when:**
+
+- Each rule id has conditions, or an open question with a named owner.
+- A person who did not write the list can read a condition and say which sentence of the requirement it checks.
+- The tests written later each name a condition id or a rule id, so a traceability report can show gaps.
+
+**Its limits:**
+
+- Analysis only finds what the requirement can show. A rule nobody wrote down has no conditions. [Exploratory testing](/guides/exploratory-testing-and-error-guessing) looks for those.
+- A complete list of conditions says nothing about how good the tests are. That is design, and review of the tests.
+- The list goes stale when the requirement changes. Re-run the analysis for the changed rules, and use the links to find the tests to update.
+
+## Pitfalls
+
+- **Writing test cases instead of conditions.** Exact inputs too early hide the conditions you skipped.
+- **Answering the questions yourself.** The test then checks your guess, and the product owner never hears about the gap.
+- **One condition per rule.** REQ-1.3 holds six. One test per rule leaves five untested.
+- **No ids.** Without them, nobody can say whether a rule is covered.
+- **Keeping an agent's invented conditions.** If it can't quote the source, it is not in the requirement.
+
+## Sources
+
+All fetched and checked on 2026-12-14. Quotes and page numbers are in `docs/drafts/test-analysis.sources.md`.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [ISTQB, Certified Tester Advanced Level Test Analyst Syllabus v4.0 (2025)](https://istqb.org/certifications/certified-tester-advanced-level-test-analyst/), section 1.2.1 | Entry criteria; documenting defects in the test basis; stakeholders review the conditions |
+| 2 | [ISTQB Glossary: test condition](https://glossary.istqb.org/en_US/term/test-condition) | Definition of a test condition |
+| 3 | [ISTQB, Certified Tester Foundation Level Syllabus v4.0.1 (2024)](https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf), sections 1.4.1, 1.4.4 | Prioritising conditions by risk; traceability |
+| 4 | [ISTQB, Certified Tester Testing with Generative AI Syllabus v1.1 (2026)](https://istqb.org/certifications/gen-ai/), sections 2.2.1, 3.1.1 | GenAI for test analysis tasks; tests for non-existent acceptance criteria |
+
+<LabLinks labs={frontmatter.labs} />
