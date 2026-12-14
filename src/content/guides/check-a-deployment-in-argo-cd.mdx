@@ -1,0 +1,208 @@
+---
+title: "How to check a deployment in Argo CD"
+description: Step by step checks for a tester when an app is deployed with Argo CD. The revision it tracks, waiting for synced and healthy, reading health per resource, drift, a PostSync smoke test hook that keeps its report, a PreSync gate, the way back and notifications.
+section: quality-gates
+order: 11.5
+format: how-to
+pair: argo-cd-for-testers
+gateJobs: []
+tldr: Find the revision the Application tracks and compare it with the commit you tested. From a pipeline, run argocd app wait with --sync, --health and a timeout. Read health per resource, because an app's health is only the worst of its direct resources. Check drift with argocd app diff, and read every ignoreDifferences entry. Run smoke tests in a PostSync hook Job whose script fails on a failed request and sends its report out before it exits. Know the way back, rollback or a Git revert, and turn on notifications for failed syncs and degraded health.
+author: Katarzyna Vaňous
+reviewed: 2026-12-14
+tags: [quality gates, argo cd, gitops, kubernetes, smoke tests, how-to]
+status: draft
+---
+
+## Before you start
+
+This page is for testers and leads on a team that deploys with Argo CD. You need read access to the Argo CD Applications for your environments, the `argocd` CLI logged in, and read access to the Git repository that holds the manifests. To add a hook, you need to be able to propose changes to that repository. Why each check is there is on [Argo CD for testers](/guides/argo-cd-for-testers).
+
+**The examples are illustrations.** No lab on this site runs Argo CD. The commands and flags are from the Argo CD command reference, and the hook is based on the examples in the Argo CD docs. They have not been run against a cluster for this page. `my-app` stands for your Application's name.
+
+## Step by step
+
+### 1. Find the revision the app tracks
+
+Ask: is the version I tested the one Argo CD deploys? Print the Application:
+
+```bash
+argocd app get my-app -o yaml
+```
+
+`argocd app get` shows the application's details, and `-o yaml` prints them as YAML [1]. Find `targetRevision` under `source` [2]:
+
+- **A branch or `HEAD`:** the app follows the tip of that branch [3]. Whatever is merged there next gets deployed. Your tested commit is live only until the next merge.
+- **A tag:** someone can move the tag to another commit, and the app follows [3].
+- **A commit SHA:** the app is pinned to it [3]. Compare the SHA with the one you tested.
+
+If the name could be both a branch and a tag, ask for the full name, such as `refs/tags/release-1.0`. Otherwise Argo CD "may select a different commit than expected" [3].
+
+`argocd app history my-app` shows the deployment history [4]. Note the ID of the version that runs now. Step 7 needs it.
+
+### 2. Wait for "synced and healthy" from the pipeline
+
+If a pipeline runs your post-deploy tests, make it wait first. The Argo CD docs show this for CI pipelines [5]:
+
+```bash
+argocd app sync my-app        # only when automated sync is off
+argocd app wait my-app --sync --health --timeout 600
+```
+
+- `argocd app wait` waits "for an application to reach a synced and healthy state" [6]. `--sync` and `--health` wait for each one, and `--timeout` stops waiting "after this many seconds" [6].
+- With automated sync, skip `argocd app sync`. The controller picks up the change itself, "polled at least every 3 minutes by default" [5].
+- Always set `--timeout`, so an app stuck in Progressing doesn't hold the pipeline.
+
+Then run your tests against the environment, and store the report the way the pipeline stores every other one.
+
+### 3. Read health per resource, not only for the app
+
+```bash
+argocd app get my-app --output tree
+```
+
+This shows the application's resources as a tree [1]. Read it because the app's health is only the worst health of its **immediate** child resources [7]. A resource's health "is not inherited from child resources" [7]. A Deployment can be Healthy while a Pod under it is not.
+
+Then check what Argo CD can and can't judge:
+
+- **Custom resources.** Without a health check for that resource type, Argo CD can't judge it reliably [7]. Ask which custom resources the app has, and whether each has a check.
+- **Ignored resources.** Search the manifests for `argocd.argoproj.io/ignore-healthcheck: "true"`. Such a resource doesn't affect the app's health [7].
+
+```bash
+grep -rn "ignore-healthcheck" path/to/manifests
+```
+
+### 4. Check for drift
+
+```bash
+argocd app diff my-app
+```
+
+It compares the target state with the live state. It returns 0 when there is no difference, 1 when there is one, and 2 on errors [8]. Two limits:
+
+- It ignores Kubernetes Secrets [8].
+- It doesn't show fields that the Application tells Argo CD to ignore. Read the Application's `ignoreDifferences` list [9]. Each entry is a field that can differ from Git while the app is Synced.
+
+Ask whether `selfHeal` is on. If it is off, which is the default, a change made by hand in the cluster stays until someone syncs [10]. If it is on, Argo CD syncs again, and the hooks run again [10][11].
+
+### 5. Add a smoke test as a PostSync hook
+
+A PostSync hook runs after the manifests are applied and every resource is Healthy [11]. If it fails, the sync is marked failed [11]. Put this Job in the app's manifests:
+
+```yaml title="smoke-test-hook.yaml (illustration)"
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: smoke-test-
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    # Keep the Job until the next sync, so its logs can be read after a failure.
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  template:
+    spec:
+      containers:
+        - name: smoke
+          image: registry.example.com/my-app-smoke-tests:1.4.0   # your smoke suite, pinned
+          command: ["sh", "-c"]
+          args:
+            - |
+              npm run smoke || status=$?     # the suite writes its JUnit XML report to /reports
+              ./upload-report /reports       # placeholder: send it to where you keep test evidence
+              exit ${status:-0}              # the test run's exit code decides the phase
+          env:
+            - name: BASE_URL
+              value: http://my-app.my-namespace.svc:8080
+      restartPolicy: Never
+  backoffLimit: 1
+```
+
+The shape follows the docs' PostSync example: a Job with `generateName`, the hook annotation and `restartPolicy: Never` [11]. What to check in review:
+
+- **The exit code.** Argo CD only looks at the hook resource. "A Job that exits with 0 marks the phase as successful" [11]. The script keeps the test run's exit code and ends with it, after the upload.
+- **The report leaves the Job.** Argo CD records only whether the phase worked [11]. The upload step is a placeholder: use whatever your team uses to store test results.
+- **The delete policy.** `BeforeHookCreation` is the default, and deletes the old hook when the next one is created [11]. `HookSucceeded` would delete the Job when the sync succeeds [11]. Don't use `ttlSecondsAfterFinished` on a hook Job: the sync can end up "waiting for a hook that is not there any more" [11].
+- **Safe to run twice.** Hooks run on every sync, including a self-heal and unrelated changes [11]. A smoke test must not leave data behind that breaks the next run.
+- **Short.** The sync stays open while the hook runs, and can hit its timeout [11]. Give the test runner its own time limit.
+
+If you use a bare Pod as the hook instead of a Job, a Pod with `restartPolicy: Never` counts as Healthy only once it has succeeded [7]. Either way, the sync stays open while the hook runs [11].
+
+### 6. Add a gate as a PreSync hook (optional)
+
+A PreSync hook runs before the manifests are applied. If it fails, "the whole sync operation will stop preventing the deployment from taking place" [11]. Use it for a check that must pass before anything changes, for example that a dependency the new version needs is there.
+
+Two rules from the docs [11]:
+
+- **It runs before the app's own Secrets and ConfigMaps.** A PreSync hook that reads a Secret from the same Application gets the old value, or fails if it isn't there yet. Keep its credentials outside the Application, or make the Secret a hook in a lower wave.
+- **Order with waves.** `argocd.argoproj.io/sync-wave: "-1"` runs it before hooks in wave 0, the default.
+
+### 7. Know the way back, before you need it
+
+```bash
+argocd app history my-app
+argocd app rollback my-app 12   # 12 is a History ID from the line above
+```
+
+`argocd app rollback` goes back "by History ID"; without an ID it goes to the previous version [12]. Check three things with the team:
+
+- **Is automated sync on?** Then rollback "cannot be performed" [10]. The way back is a change in Git, such as a revert, which Argo CD then syncs like any change.
+- **How long is the history?** `revisionHistoryLimit` is 10 in the docs' example [2].
+- **No selective syncs in incidents.** A selective sync "is not recorded in the history, and so rollback is not possible", and its hooks don't run [13].
+
+A failed PostSync hook marks the sync failed [11]. The docs don't say it undoes the deploy, so the way back is still yours to take.
+
+### 8. Get told when it goes wrong
+
+Ask for these Argo CD notification triggers on your environments [14]:
+
+| Trigger | When it fires [14] |
+|---|---|
+| `on-sync-failed` | "Application syncing has failed" |
+| `on-health-degraded` | "Application has degraded" |
+| `on-deployed` | "Application is synced and healthy. Triggered once per commit." |
+
+`on-deployed` is also a good start signal for tests that run outside the cluster.
+
+## Check it works, and its limits
+
+On a test environment:
+
+- **Break the smoke test on purpose**, for example with a wrong `BASE_URL`. The sync should end as failed, the Job's logs should show the failed request, and the report should reach your evidence store.
+- **Change a field by hand** with `kubectl edit`. The app should show OutOfSync, and `argocd app diff` should exit with 1. With `selfHeal` on, Argo CD should put it back, and the smoke test should run again.
+- **Practise the way back.** Roll back, or revert in Git, and check that the old version runs and the smoke test passes.
+- **Check the notifications reach someone.** A failed sync nobody reads is not a gate.
+
+Limits:
+
+- **Untested here.** The commands and the hook have not run against a cluster for this page. Check the flags against your Argo CD version.
+- **Health is not a test.** Steps 2 and 3 tell you Kubernetes rolled the app out. Only step 5, or tests after step 2, tell you it works.
+- **A PostSync failure doesn't undo the deploy.** The version is live while you find out what broke.
+
+## Pitfalls
+
+- **Comparing with the branch, not the commit.** A branch moves. Compare the commit SHA that runs with the one you tested.
+- **`argocd app wait` without `--timeout`.** A stuck app holds the pipeline.
+- **A smoke script that exits 0 after a failed test.** The phase passes [11].
+- **`hook-delete-policy: HookSucceeded` with no upload.** The Job, and its logs, are deleted when the sync succeeds [11].
+- **A hook that isn't safe to run twice.** Every sync runs it [11].
+- **Planning `argocd app rollback` with auto-sync on.** It is blocked [10].
+
+## Sources
+
+All fetched and checked on 2026-12-14, from the "stable" Argo CD docs. Quotes are in `docs/drafts/argo-cd-for-testers.sources.md`.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Argo CD: argocd app get](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_get/) | `-o yaml`; `--output tree` |
+| 2 | [Argo CD: Application Specification](https://argo-cd.readthedocs.io/en/stable/user-guide/application-specification/) | `targetRevision` under `source`; `revisionHistoryLimit` |
+| 3 | [Argo CD: Tracking and Deployment Strategies](https://argo-cd.readthedocs.io/en/stable/user-guide/tracking_strategies/) | Branch, tag and commit tracking; ambiguous references |
+| 4 | [Argo CD: argocd app history](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_history/) | Deployment history |
+| 5 | [Argo CD: Automation from CI Pipelines](https://argo-cd.readthedocs.io/en/stable/user-guide/ci_automation/) | `sync` then `wait` from CI; polling every 3 minutes |
+| 6 | [Argo CD: argocd app wait](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_wait/) | Synced and healthy; `--sync`, `--health`, `--timeout` |
+| 7 | [Argo CD: Resource Health](https://argo-cd.readthedocs.io/en/stable/operator-manual/health/) | Worst of immediate children; no inheritance; custom resources; `ignore-healthcheck`; Pod hooks |
+| 8 | [Argo CD: argocd app diff](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_diff/) | Exit codes; Secrets ignored |
+| 9 | [Argo CD: Diffing Customization](https://argo-cd.readthedocs.io/en/stable/user-guide/diffing/) | `ignoreDifferences` |
+| 10 | [Argo CD: Automated Sync Policy](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/) | Self-heal off by default; rollback blocked with auto-sync |
+| 11 | [Argo CD: Sync Phases and Waves](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-waves/) | PreSync and PostSync; failed hooks; PostSync example; delete policies; `ttlSecondsAfterFinished`; exit 0; every sync; Secrets after PreSync; waves |
+| 12 | [Argo CD: argocd app rollback](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_rollback/) | Rollback by History ID, or to the previous version |
+| 13 | [Argo CD: Selective Sync](https://argo-cd.readthedocs.io/en/stable/user-guide/selective_sync/) | Not in history, no rollback, no hooks |
+| 14 | [Argo CD: Notifications catalog](https://argo-cd.readthedocs.io/en/stable/operator-manual/notifications/catalog/) | Triggers |
