@@ -1,0 +1,203 @@
+---
+title: "Argo CD for testers"
+description: What a tester should know when an app is deployed with Argo CD. Sync and health status, what "Synced and Healthy" does and does not prove, sync waves and hooks as places for gates and smoke tests, rollbacks, drift, environments and where test results go.
+section: quality-gates
+order: 11
+format: concept
+pair: check-a-deployment-in-argo-cd
+gateJobs: []
+tldr: Argo CD deploys what Git says. Synced means the live state matches Git at the revision the app tracks, not that it is the commit you tested. Healthy is built from Kubernetes status fields, and an app's health is the worst health of its direct resources only, so it doesn't prove the app works. Put a gate in a PreSync hook and smoke tests in a PostSync hook. A failed hook marks the sync failed. Argo CD then keeps nothing but the hook's result, so send the test report somewhere else. Rollback is blocked while auto-sync is on, so the way back usually goes through Git.
+author: Katarzyna Vaňous
+reviewed: 2026-12-14
+tags: [quality gates, argo cd, gitops, kubernetes, deployment, smoke tests]
+status: draft
+---
+
+## Why it matters
+
+With Argo CD, nobody runs a deploy script. A change is merged into a Git repository, and Argo CD makes the cluster match it. Its own docs describe the flow: a pipeline "makes a commit and push" to the repository, and Argo CD does the rest [4].
+
+For a tester, that moves the questions. The quality gate before the merge still decides what reaches Git. After the merge, the questions are different. Is the version I tested the one that runs? Did the app start and answer? If it didn't, did anything stop, and who was told? How do we go back?
+
+Argo CD answers part of this with two words, **Synced** and **Healthy**. This page explains what those words check, where they stop, and where your own tests fit. To check a real deployment step by step, see [How to check a deployment in Argo CD](/guides/check-a-deployment-in-argo-cd).
+
+## How it works
+
+### Target state, live state, sync
+
+Argo CD's core concepts are short [1]:
+
+- **Application:** "A group of Kubernetes resources as defined by a manifest."
+- **Target state:** the desired state, "as represented by files in a Git repository".
+- **Live state:** what is deployed in the cluster.
+- **Sync status:** "Whether or not the live state matches the target state."
+- **Sync:** the process of moving the application to its target state, for example by applying changes to the cluster.
+- **Sync operation status:** "Whether or not a sync succeeded."
+- **Health:** "is it running correctly? Can it serve requests?"
+
+Keep sync status and sync operation status apart. One says whether the cluster matches Git now. The other says whether the last sync worked.
+
+### Which revision: tracking
+
+An application tracks a Git revision in `targetRevision`: a branch, a tag or a commit SHA [6].
+
+- **A branch, or `HEAD`:** Argo CD keeps comparing the live state with "the tip of the specified branch" [6]. A new commit on the branch is a new target.
+- **A tag:** retagging a commit changes what the app deploys [6].
+- **A commit SHA:** the app "is effectively pinned". The docs call it "the most restrictive of the techniques", "typically used to control production environments" [6].
+
+The docs also warn about a branch and a tag with the same name. Argo CD "may select a different commit than expected" [6]. Use full names, such as `refs/heads/release-1.0`.
+
+### What "Synced" proves, and what it doesn't
+
+Synced means the live state matches the target state [1]. It proves that the resources Argo CD compares are as Git describes them, at the revision the app tracks.
+
+It doesn't prove:
+
+- **That this is the commit you tested.** If the app tracks a branch, Synced means it matches the tip of the branch, whatever is on it now [6]. If the manifests use a remote Kustomize base or a Helm range, the meaning can change "even without any changes to your own Git repository" [7].
+- **That every field is compared.** Teams can tell Argo CD to ignore differences in chosen fields with `ignoreDifferences` [5]. An ignored field can differ from Git, and the app is still Synced.
+- **That the app works.** That is health, and health has its own limits.
+
+The opposite can also happen. An app can be OutOfSync "even immediately after a successful Sync operation", for example when a controller or a webhook changes an object after it was applied [5].
+
+### What "Healthy" proves, and what it doesn't
+
+Argo CD has built-in health checks for standard Kubernetes types [3]. They read status fields. For a Deployment, the check is that the observed generation equals the desired generation, and the number of updated replicas equals the desired number [3]. A Pod that should keep running is "Healthy" once it is ready [3].
+
+An application's health is "the worst health of its immediate child resources", in this order from best to worst: Healthy, Suspended, Progressing, Missing, Degraded, Unknown [3].
+
+Three limits matter for testing:
+
+- **Health is not inherited.** A resource's health is "calculated using only information about the resource itself". The docs' example: "a Deployment's health is not necessarily affected by the health of its Pods" [3].
+- **Custom resources need a custom check.** For a custom resource, Argo CD "can only determine their health reliably when custom health checks are explicitly contributed" [3].
+- **A resource can be left out.** The annotation `argocd.argoproj.io/ignore-healthcheck: "true"` means its health "will not affect the health of its parent Application" [3].
+
+So Healthy says Kubernetes reports the resources as rolled out. It doesn't say the login works, the API returns the right data, or the database migration did what the code expects. That is what your tests are for.
+
+### Sync phases, waves and hooks
+
+A sync runs in phases. A resource joins a phase through the `argocd.argoproj.io/hook` annotation [2]:
+
+| Hook | When it runs [2] |
+|---|---|
+| `PreSync` | Before the manifests are applied |
+| `Sync` | After all PreSync hooks succeeded, at the same time as the manifests |
+| `PostSync` | After all Sync hooks succeeded, "a successful application, and all resources in a Healthy state" |
+| `SyncFail` | When the sync operation fails |
+| `Skip` | Never: the manifest is not applied |
+| `PreDelete`, `PostDelete` | Only when the whole application is deleted |
+
+If a PreSync, Sync or PostSync hook fails, the whole sync is marked failed. A failed PreSync hook also stops the sync [2]. Hooks "tend to be Pod, Job, or Argo Workflows" [2].
+
+The docs name the two uses that matter to testers [2]:
+
+- **A gate before the deploy:** "you can run an essential check as a PreSync hook. If it fails then the whole sync operation will stop preventing the deployment from taking place."
+- **Smoke tests after it:** "you can run smoke tests as PostSync hooks." If they fail, "the whole deployment will be marked as failed and Argo CD can then notify you".
+
+Note what that second sentence says, and what it doesn't. A failed PostSync hook marks the sync failed. The new version is already applied by then. We searched the page text: it says nothing about undoing the deploy after a failed hook. Plan your own way back (see Rollbacks, below).
+
+**Sync waves** order resources inside a phase. The annotation `argocd.argoproj.io/sync-wave` takes an integer. Argo CD starts with the lowest wave, the default is 0, and a wave can be negative [2]. There is a 2-second delay between waves by default [2].
+
+### How a hook passes or fails
+
+This is the part to read twice:
+
+- **Argo CD judges the hook resource, not your app.** "Argo CD only looks at the hook resource to decide whether the phase worked. A Job that exits with 0 marks the phase as successful" [2]. A test script that exits 0 after a failed request passes the gate.
+- **Hooks run on every sync.** "A self-heal, a manual sync from the UI, or a change to a completely unrelated part of the Application will all run them again" [2]. A hook must be safe to run twice.
+- **Hooks don't run on a selective sync**, a sync of only some resources [2][8].
+- **A long hook keeps the sync open.** The app is Progressing the whole time, and the operation can time out while the hook still runs [2].
+- **A PreSync hook runs before the app's own Secrets and ConfigMaps** in the Sync phase, so it may read old values, or none [2].
+
+### Where the test result goes
+
+When the hook ends, Argo CD records whether the phase worked [2]. It doesn't keep your test report. The hook Job may not stay either. The delete policy decides [2]:
+
+- `HookSucceeded`: the hook "is deleted when the sync succeeds".
+- `HookFailed`: deleted after it failed.
+- `BeforeHookCreation`, the default: the old hook is deleted when the next one is created.
+
+The docs also warn against `ttlSecondsAfterFinished` on hook Jobs. If Kubernetes deletes the Job first, "the sync can end up waiting for a hook that is not there any more" [2].
+
+So a smoke test in a hook should send its report, for example a JUnit XML file, to the place your team keeps test evidence, before the Job exits. Logs in a deleted Job are gone.
+
+You can also test from the pipeline instead. Argo CD's CI automation page shows `argocd app sync` followed by `argocd app wait` [13], which waits "for an application to reach a synced and healthy state" [15]. Your pipeline can run its post-deploy tests after that and keep the report as it keeps every other one.
+
+Notifications close the loop. Argo CD has built-in triggers such as `on-sync-failed`, `on-health-degraded` and `on-deployed`, which fires when the "Application is synced and healthy. Triggered once per commit." [11].
+
+### Rollbacks
+
+`argocd app rollback` deploys "a previous deployed version by History ID" [9]. Three limits:
+
+- **"Rollback cannot be performed against an application with automated sync enabled."** [4]
+- **A selective sync "is not recorded in the history, and so rollback is not possible."** [8]
+- **History is short.** `revisionHistoryLimit` is 10 in the docs' example. The docs say the history is used for information and for rollbacks [14].
+
+With auto-sync on, the way back goes through Git: change the manifests back and let Argo CD sync them, as for any change [4]. That is our reading of the model, not a rule from the docs. Either way, test the way back before you need it.
+
+### Drift
+
+Drift is a live state that no longer matches Git, for example after someone runs `kubectl edit`. What Argo CD does about it depends on settings:
+
+- **By default it only reports it.** "By default, changes that are made to the live cluster will not trigger automated sync" [4]. The app shows OutOfSync.
+- **With `selfHeal: true`** it syncs again when the live state deviates from Git [4]. That sync runs the hooks again [2].
+- **Automated sync doesn't delete by default.** A resource removed from Git stays in the cluster unless pruning is on [4].
+- **`argocd app diff`** shows the difference, and returns 0 for no diff, 1 for a diff and 2 on errors. It ignores Kubernetes Secrets [10].
+
+### Environments and promotion
+
+In the GitOps model, promotion is a change in Git, like every other deploy [13]. An environment is usually its own Application, and promoting means changing what that Application deploys: a new image tag, a new chart version, a new pinned commit. The tracking page shows the idea per environment: pin a version in production, track patches in pre-production, track minor releases "e.g. in QA" [6].
+
+The docs "highly recommend" a separate Git repository for manifests [7]. One reason is "Separation of access": the people who write the code "may not necessarily be the same people who can/should push to production environments" [7]. For a tester, that config repository is the record of what was promoted where, and when.
+
+For many Applications from one ApplicationSet, **Progressive Syncs** update them in stages and wait for each to become "Healthy" before the next. The page marks it "Beta Feature (Since v3.3.0)", calls it "an experimental feature", and it must be turned on explicitly [12].
+
+## What changes with AI
+
+- **Agents can change the config repository.** An agent asked to "fix the deploy" can edit manifests, and with auto-sync the cluster follows the merge [4]. Review the config repository like code, with an owner.
+- **The quiet ways to turn a check off.** `ignoreDifferences` makes a difference disappear [5]. `ignore-healthcheck` takes a resource out of the app's health [3]. `hook: Skip` stops a resource from being applied [2]. Each one turns a red app green. Read every new one in review.
+- **A hook that always passes.** A Job that exits 0 passes the phase [2]. If an agent writes the smoke test script, check that a failed request ends with a non-zero exit code.
+- **More merges, more syncs, more hook runs.** Every sync runs the hooks [2]. Smoke tests in hooks must be fast and safe to repeat.
+
+## Pitfalls
+
+- **Reading Synced as "the tested version runs".** Check the revision the app tracks [6].
+- **Reading Healthy as "it works".** Health reads Kubernetes status fields, and isn't inherited from child resources [3].
+- **Expecting a failed PostSync hook to undo the deploy.** It marks the sync failed [2]. The docs don't say it rolls back.
+- **A smoke test whose script exits 0 on failure.** The phase passes [2].
+- **Losing the test report with the Job.** `HookSucceeded` deletes the Job [2]. Send the report out first.
+- **Planning to roll back with `argocd app rollback` while auto-sync is on.** It is blocked [4].
+- **A selective sync in an incident.** No hooks run, and it can't be rolled back [8].
+- **`ttlSecondsAfterFinished` on a hook Job.** The sync can wait for a Job that is gone [2].
+
+## Remember
+
+- Git is the target state. Argo CD makes the cluster match it.
+- Synced: the live state matches Git at the tracked revision. Check which revision that is.
+- Healthy: Kubernetes reports the resources as rolled out. It doesn't test the app.
+- PreSync is a place for a gate. PostSync is a place for smoke tests. A failed hook fails the sync, and doesn't undo it.
+- Argo CD keeps only the hook's pass or fail. Store the report yourself.
+- Rollback is blocked with auto-sync. Know your way back through Git, and practise it.
+- Review `ignoreDifferences`, `ignore-healthcheck` and `Skip` like changes to tests.
+
+## Sources
+
+All fetched and checked on 2026-12-14, from the "stable" Argo CD docs. Quotes are in `docs/drafts/argo-cd-for-testers.sources.md`.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Argo CD: Core Concepts](https://argo-cd.readthedocs.io/en/stable/core_concepts/) | Application, target and live state, sync status, sync operation status, health |
+| 2 | [Argo CD: Sync Phases and Waves](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-waves/) | Hook types; failed hooks fail the sync; PreSync gate and PostSync smoke tests; waves; delete policies; hooks on every sync; a Job exit 0 passes; no hooks on selective sync; `Skip` |
+| 3 | [Argo CD: Resource Health](https://argo-cd.readthedocs.io/en/stable/operator-manual/health/) | Built-in checks; health order; no inheritance; custom resources; `ignore-healthcheck` |
+| 4 | [Argo CD: Automated Sync Policy](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/) | Commit and push to deploy; self-heal and prune off by default; rollback blocked with auto-sync |
+| 5 | [Argo CD: Diffing Customization](https://argo-cd.readthedocs.io/en/stable/user-guide/diffing/) | OutOfSync after a sync; `ignoreDifferences` |
+| 6 | [Argo CD: Tracking and Deployment Strategies](https://argo-cd.readthedocs.io/en/stable/user-guide/tracking_strategies/) | Branch, tag and commit tracking; pinning for production; versions per environment; ambiguous references |
+| 7 | [Argo CD: Best Practices](https://argo-cd.readthedocs.io/en/stable/user-guide/best_practices/) | Separate config repository; separation of access; manifests that change meaning |
+| 8 | [Argo CD: Selective Sync](https://argo-cd.readthedocs.io/en/stable/user-guide/selective_sync/) | Not in history, no rollback, no hooks |
+| 9 | [Argo CD: argocd app rollback](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_rollback/) | Rollback by history ID |
+| 10 | [Argo CD: argocd app diff](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_diff/) | Exit codes; Secrets ignored |
+| 11 | [Argo CD: Notifications catalog](https://argo-cd.readthedocs.io/en/stable/operator-manual/notifications/catalog/) | `on-sync-failed`, `on-health-degraded`, `on-deployed` |
+| 12 | [Argo CD: Progressive Syncs](https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/) | Staged updates that wait for Healthy; beta, experimental, off by default |
+| 13 | [Argo CD: Automation from CI Pipelines](https://argo-cd.readthedocs.io/en/stable/user-guide/ci_automation/) | Changes go to Git first; `argocd app sync` then `argocd app wait` from a pipeline |
+| 14 | [Argo CD: Application Specification](https://argo-cd.readthedocs.io/en/stable/user-guide/application-specification/) | `revisionHistoryLimit` |
+| 15 | [Argo CD: argocd app wait](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_wait/) | Wait for synced and healthy |
+
+Related pages: [Smoke tests](/guides/smoke-tests), [Release and branching strategies, for testers](/guides/release-strategies), [Quality gates in CircleCI](/guides/quality-gates-in-circleci).
