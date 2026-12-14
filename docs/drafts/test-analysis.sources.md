@@ -48,7 +48,7 @@ Every source was fetched on **2026-12-14**. The ISTQB PDFs were downloaded from 
 |---|---|---|
 | CT-GenAI v1.1, 2.2.1 (p. 24) | GenAI supports generating, prioritising and mapping test conditions | "GenAI can support test analysis tasks by generating and prioritizing test conditions, identifying defects in the test basis and providing coverage analysis." Bullets include "Generating test conditions based on the test basis", "Prioritize test conditions based on risk level", "Support coverage analysis". |
 | CT-GenAI v1.1, 3.1.1 | Hallucinated tests for criteria that don't exist | "suggesting test cases that verify non-existent acceptance criteria" |
-| CT-GenAI v1.1, 2.2.3 (regression testing, p. 26) | Output must be checked depending on risk | "However, the testers must be aware that GenAI can make mistakes. The generated output must therefore be carefully checked, depending on the associated risk (see chapter 3)." |
+| CT-GenAI v1.1, 2.2.3 (regression testing, p. 27) | Output must be checked depending on risk | "However, the testers must be aware that GenAI can make mistakes. The generated output must therefore be carefully checked, depending on the associated risk (see chapter 3)." |
 
 ## Lab files (playwright-ai-qa-workflow, pinned commit 32b47361cf47808c9c6f98c0f754caa975ed493a)
 
