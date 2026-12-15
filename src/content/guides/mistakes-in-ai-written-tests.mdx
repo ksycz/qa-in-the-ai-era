@@ -1,0 +1,217 @@
+---
+title: Mistakes to look for in AI-written tests
+description: Ten mistakes to look for when an AI tool wrote the tests, each with a bad example, a fixed one, how a reviewer spots it and what catches it automatically.
+section: ai-assisted
+order: 3.7
+gateJobs: []
+tldr: A green test can still prove nothing. This page shows ten ways that happens, with a bad and a fixed example for each. Linters, the type checker and mutation testing catch some of them. Two need a person who reads the test next to the requirement, because no tool we ran could see them.
+author: Katarzyna Vaňous
+reviewed: 2026-12-15
+tags: [code review, ai agents, unit testing, end-to-end testing, test oracle, checklist]
+labs: []
+status: draft
+---
+import LocalSnippet from '../../components/code/LocalSnippet.astro';
+
+## Why it matters
+
+You ask an AI tool for tests, and a minute later they are all green. Green means the tests passed. It doesn't mean they would fail if the code were wrong, and that is the only thing a test is for.
+
+People make every mistake on this page too. Research has compared tests written by large language models (LLMs) with tests written by people. One study looked for **test smells**, which are signs of weak test design. Its authors write that their comparisons "reveal overlaps with human-written tests" [1]. So this is not a list of things only AI does, and we don't claim to know how often each one happens. It is a list of things to look for.
+
+This page collects the mistakes in one place. Other pages go deeper, and each section links to them.
+
+## The mistakes
+
+Most examples test one small rule. The rule, the code and the tests are invented for this page:
+
+- **SHIP-1:** an order of €50.00 or more ships free.
+- **SHIP-2:** a smaller order pays €4.99.
+- **SHIP-3:** an order total of €0.00 or less is rejected.
+
+The correct code works in cents:
+
+<LocalSnippet path="ai-test-mistakes/shipping.ts" lines="4-7" title="shipping.ts · correct" />
+
+We ran every example against this correct code and against a version with a bug in it. "The boundary bug" below means `>` in place of `>=`, so an order of exactly €50.00 pays for shipping.
+
+### 1. The expected value is copied from the code
+
+The code has the boundary bug. The tool runs it, sees `499`, and writes that down as the right answer.
+
+<LocalSnippet path="ai-test-mistakes/copied-value.bad.test.ts" lines="4-6" title="Bad · passes on the bug, fails on the correct code" />
+<LocalSnippet path="ai-test-mistakes/copied-value.fixed.test.ts" lines="4-6" title="Fixed · fails on the bug" />
+
+The bad test is worse than no test. When someone fixes the bug, this test goes red and tells them to put it back.
+
+- **How to spot it:** Find each expected value in the requirement. If you can't, ask where it came from.
+- **What catches it:** Nothing automatic. Mutation testing makes small changes to the code and checks that a test fails. Here it changed `>` to `>=`, which is the fix, and the bad test failed. The tool counted that as a success.
+- **Read more:** [Tests from requirements](/guides/tests-from-requirements).
+
+### 2. The assertion never runs
+
+This test should prove that an order of zero is rejected. The bug is that the code no longer rejects it.
+
+<LocalSnippet path="ai-test-mistakes/skipped-assertion.bad.test.ts" lines="4-10" title="Bad · passes when nothing is rejected" />
+<LocalSnippet path="ai-test-mistakes/skipped-assertion.fixed.test.ts" lines="4-6" title="Fixed · fails when nothing is rejected" />
+
+The `expect` is inside `catch`. If nothing is thrown, the test skips it and passes. An `expect` inside an `if` or a loop can be skipped in the same way. A weak check such as `toBeDefined()` does run, but almost any answer passes it.
+
+- **How to spot it:** For each `expect`, ask whether the test can end without reaching it.
+- **What catches it:** The lint rule `no-conditional-expect`, in the ESLint plugins for Vitest and Jest. It "aims to prevent false positive test results" [2]. Mutation testing catches it too: the mutant that removes the check survived, which means no test noticed.
+- **Read more:** [Linters when agents write the code](/guides/linters).
+
+### 3. The test checks a promise, not the page
+
+`isVisible()` returns a promise, which is a value that arrives later. Without `await`, the test checks the promise itself, and a promise always counts as true.
+
+<LocalSnippet path="ai-test-mistakes/missing-await.bad.spec.ts" lines="3-7" title="Bad · passes when the page shows €4.99" />
+<LocalSnippet path="ai-test-mistakes/missing-await.fixed.spec.ts" lines="3-7" title="Fixed · fails when the page shows €4.99" />
+
+Test runners now catch some forgotten awaits. Vitest says an un-awaited `resolves` or `rejects` assertion makes the test "marked as "failed" at the end of the test" [3]. In our run, Playwright 1.66 also failed a test with an un-awaited `expect(locator).toHaveText(...)`. The bad example above still passed, ten times out of ten.
+
+- **How to spot it:** In a Playwright test, look for `await` at the start of every `expect` on a locator. An `expect` around `isVisible()` or `textContent()` is a warning sign.
+- **What catches it:** The lint rule `prefer-web-first-assertions` from `eslint-plugin-playwright` [4]. The type checker and the typescript-eslint rule `no-floating-promises` did not flag this example.
+- **Read more:** [Write end-to-end tests](/guides/write-end-to-end-tests).
+
+### 4. A mock replaces the rule being tested
+
+`amountToPay` adds the shipping fee to the order total. The test says it proves SHIP-1, but it replaces the shipping rule with a fake that always returns 0.
+
+<LocalSnippet path="ai-test-mistakes/mocked-rule.bad.test.ts" lines="4-8" title="Bad · passes on the boundary bug" />
+<LocalSnippet path="ai-test-mistakes/mocked-rule.fixed.test.ts" lines="4-6" title="Fixed · uses the real rule, fails on the bug" />
+
+The bad test only checks that 5000 + 0 is 5000.
+
+- **How to spot it:** List the mocks. For each one, ask whether the rule in the test's name lives in the code that was replaced.
+- **What catches it:** Coverage and mutation testing, but only while no other test uses the real rule. With this test alone, coverage of `shipping.ts` was 0% and every mutant in it survived. Stryker needed the setting `vitest: { related: false }` for that. Without it, Stryker stopped, because it found no test that uses the file.
+- **Read more:** [Unit tests in the AI era](/guides/unit-tests), on when a mock is the right choice.
+
+### 5. Many tests, only easy cases
+
+Four tests look thorough. Three of them check the same thing, and none is near the limit or tries an order that must be rejected.
+
+<LocalSnippet path="ai-test-mistakes/easy-cases.bad.test.ts" lines="4-18" title="Bad · all four pass on the boundary bug" />
+<LocalSnippet path="ai-test-mistakes/easy-cases.fixed.test.ts" lines="4-13" title="Fixed · fails on the bug" />
+
+The fixed version also has four cases, but each one checks something different: both sides of €50.00, zero, and below zero.
+
+- **How to spot it:** Cover the test names and read only the inputs. Ask what each input proves that the one before it didn't. Then look for the limits and the errors in the requirement.
+- **What catches it:** Mutation testing. With the bad tests, the mutant `>` survived. Coverage helped with half of it: 75% of branches ran, because no test tries an order that must be rejected. It said nothing about the limit.
+- **Read more:** [Boundary value testing](/guides/boundary-value-testing) and [Equivalence partitioning](/guides/equivalence-partitioning).
+
+### 6. The name promises more than the test checks
+
+The name says "negative". The test tries zero. In this example the bug is `=== 0` in place of `<= 0`, so negative totals are accepted.
+
+<LocalSnippet path="ai-test-mistakes/wrong-name.bad.test.ts" lines="4-6" title="Bad · passes when negative totals are accepted" />
+<LocalSnippet path="ai-test-mistakes/wrong-name.fixed.test.ts" lines="4-10" title="Fixed · the second test fails on the bug" />
+
+A reviewer who reads only the names believes negative totals are covered. Google's testing guidance says a test's name "should summarize the behavior it is testing" [5].
+
+- **How to spot it:** Read the name, then the input and the `expect`. Check that they say the same thing.
+- **What catches it:** Nothing we ran. Tools don't compare a name with the code under it. Mutation testing missed it too, because Stryker changes `<=` to `<` or `>` but never to `===` [6].
+- **Read more:** [Review agent-written unit tests](/guides/review-agent-written-unit-tests).
+
+### 7. Fragile selectors and fixed waits
+
+This mistake goes the other way. The test finds the bug, but it also fails when nothing is wrong.
+
+<LocalSnippet path="ai-test-mistakes/brittle.bad.spec.ts" lines="3-8" title="Bad · fails when the app is fine" />
+<LocalSnippet path="ai-test-mistakes/brittle.fixed.spec.ts" lines="3-6" title="Fixed · fails only on the bug" />
+
+We made two harmless changes to the page: a new heading above the text, and a server that answers in two seconds. Each one broke the bad test and not the fixed one. Tests that fail for no reason teach people to ignore red. Playwright's docs say that "Tests that wait for time are inherently flaky" [7].
+
+- **How to spot it:** Look for `waitForTimeout`, `nth-child` and long CSS paths.
+- **What catches it:** Three rules in `eslint-plugin-playwright`: `no-wait-for-timeout`, `prefer-web-first-assertions` and `no-raw-locators`. In the version we ran, the recommended config has the first only as a warning and leaves out the last, so set both to error yourself.
+- **Read more:** [End-to-end tests](/guides/end-to-end-tests) and [Flaky tests in the AI era](/guides/flaky-tests).
+
+### 8. Tests that depend on each other
+
+Both tests share one basket. The second test reaches €50.00 only because the first one already added €20.00.
+
+<LocalSnippet path="ai-test-mistakes/shared-state.bad.test.ts" lines="5-15" title="Bad · the second test fails when it runs alone" />
+<LocalSnippet path="ai-test-mistakes/shared-state.fixed.test.ts" lines="5-16" title="Fixed · each test builds its own basket" />
+
+- **How to spot it:** Look for variables that are created outside the tests and changed inside them. Run one test alone and see if it still passes.
+- **What catches it:** A random test order. Vitest has `--sequence.shuffle.tests`, and its docs say a random order helps "to track tests that accidentally depend on another test run previously" [8]. One run isn't enough: only 2 of our 10 shuffled runs failed.
+- **Read more:** [Flaky tests in the AI era](/guides/flaky-tests).
+
+### 9. An option that doesn't exist
+
+The page should say "Payment accepted". The bug is that it says "Payment not accepted". In Playwright, `getByText` has an `exact` option. `toContainText` has none, but the test uses it there.
+
+```ts title="Bad · passes on 'Payment not accepted'"
+test('shows that the payment was accepted', async ({ page }) => {
+  await page.goto('/payment');
+  await expect(page.getByRole('status')).toContainText('accepted', { exact: true });
+});
+```
+
+<LocalSnippet path="ai-test-mistakes/invented-option.fixed.spec.ts" lines="3-6" title="Fixed · checks the whole text, fails on the bug" />
+
+An invented method usually fails at once, because it isn't there to call. An invented option is quieter. Here Playwright ignored it, and the test became weaker than it looks.
+
+- **How to spot it:** Look up any option you don't know in the tool's docs.
+- **What catches it:** The type checker, if you run it. Playwright "does not check the types and will run tests even if there are non-critical TypeScript compilation errors" [9]. Run `tsc --noEmit` as its own step in CI. It reported `'exact' does not exist in type` for this line.
+- **Read more:** [New packages](/guides/new-packages), for package names that a tool invents.
+
+### 10. The test was weakened to get green
+
+The boundary bug makes a good test fail. The tool changes the test, not the code:
+
+```diff title="Bad · the changed test passes on the bug"
+ it('SHIP-1: an order of exactly €50.00 ships free', () => {
+-  expect(shippingFee(5000)).toBe(0);
++  expect(shippingFee(5000)).toBeLessThanOrEqual(499);
+ });
+```
+
+The fix is to keep the old line and correct the code. Deleting the test or adding `.skip` has the same effect as weakening it.
+
+- **How to spot it:** Read the changed and removed lines in the test files first. A changed expected value or a looser matcher needs a reason from the requirement.
+- **What catches it:** A check that counts tests finds deleted and skipped ones, but not a looser matcher. Mutation testing finds the looser matcher: with the changed test, every mutant on the line that sets the fee survived.
+- **Read more:** [No tests removed or skipped](/guides/no-tests-removed).
+
+## What changes with AI
+
+*These points are the author's reasoning.*
+
+- **There is more to read.** A tool writes many tests in minutes, and near-copies hide the one that matters.
+- **Neat tests look correct.** Good names and tidy code make a reviewer trust a test before checking what it proves.
+- **One misunderstanding lands twice.** When the same tool writes the code and the tests, both can be wrong in the same way, and the tests pass.
+- **Cheap checks pay off more.** Let the linter, the type checker and mutation testing find what they can. Keep people for the two things no tool could see here: where the expected value came from, and whether the name is true.
+
+## Review checklist
+
+Use this for any new or changed test, whoever wrote it.
+
+- Each expected value is in the requirement, not only in the code's output.
+- Every `expect` runs, and would fail on a wrong answer.
+- Every check on a page element starts with `await expect(...)`.
+- No mock replaces the rule the test is about.
+- The limits and the error cases are tested, and no two tests prove the same thing.
+- Each name matches the input and the `expect` below it.
+- There are no fixed waits, and locators use what the user sees.
+- Each test passes when it runs alone.
+- The type checker and the linter run on the test files in CI.
+- No test was removed, skipped or loosened without a reason from the requirement.
+- You have seen the test fail. If not, break the code by hand and run it.
+
+For a step-by-step review of unit tests, with a real change an agent wrote, use [Review agent-written unit tests](/guides/review-agent-written-unit-tests). To check tests at scale, see [Mutation testing](/guides/mutation-testing).
+
+## Sources
+
+All fetched and checked on 2026-12-15. The examples ran on Vitest 5.1.2, Playwright 1.66.0, TypeScript 6.0.3, StrykerJS 10.1.1, `eslint-plugin-playwright` 2.12.3 and `@vitest/eslint-plugin` 1.6.28. Other versions may behave differently.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Ouédraogo et al.: On the Diffusion of Test Smells in LLM-Generated Unit Tests (arXiv:2410.10628)](https://arxiv.org/abs/2410.10628) | Test smells in LLM-written tests overlap with those in tests people wrote |
+| 2 | [Vitest ESLint plugin: no-conditional-expect](https://github.com/vitest-dev/eslint-plugin-vitest/blob/main/docs/rules/no-conditional-expect.md), [Jest ESLint plugin: no-conditional-expect](https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-conditional-expect.md) | What the rule is for; the Jest page names `catch` |
+| 3 | [Vitest docs: expect](https://vitest.dev/api/expect) | An assertion on a promise that isn't awaited fails the test |
+| 4 | [eslint-plugin-playwright: prefer-web-first-assertions](https://github.com/mskelton/eslint-plugin-playwright/blob/main/docs/rules/prefer-web-first-assertions.md) | Use assertions that wait, not `isVisible()` inside `expect` |
+| 5 | [Software Engineering at Google, chapter 12: Unit Testing](https://abseil.io/resources/swe-book/html/ch12.html) | What a test name should say |
+| 6 | [Stryker docs: Supported mutators](https://stryker-mutator.io/docs/mutation-testing-elements/supported-mutators/) | `<=` becomes `<` or `>` |
+| 7 | [Playwright docs: Page, waitForTimeout](https://playwright.dev/docs/api/class-page#page-wait-for-timeout) | Tests that wait for time are flaky |
+| 8 | [Vitest docs: sequence](https://vitest.dev/config/sequence) | Running tests in a random order |
+| 9 | [Playwright docs: TypeScript](https://playwright.dev/docs/test-typescript) | Playwright doesn't check types |
