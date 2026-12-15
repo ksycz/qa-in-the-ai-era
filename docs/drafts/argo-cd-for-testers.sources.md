@@ -1,6 +1,6 @@
 # Sources for "Argo CD for testers" and its how-to
 
-Every source was fetched on **2026-12-14** with curl from the `stable` Argo CD docs at argo-cd.readthedocs.io, converted to text, and each claim checked with a text search. The pages don't state a version number, so none is given. Quotes are short and exact (spacing normalized from the HTML). Only official Argo CD docs are used. The old `user-guide/resource_hooks/` page now says "This page has moved" and links to Sync Phases and Waves, so hooks are cited from there.
+Every source was fetched on **2026-12-14** with curl from the `stable` Argo CD docs at argo-cd.readthedocs.io, converted to text, and each claim checked with a text search. The pages don't state a version number, so none is given. Quotes are short and exact (spacing normalized from the HTML). Only official docs are used: the Argo CD docs, and for Kargo the docs at docs.kargo.io, fetched the next day, **2026-12-15**, in the same way. The old `user-guide/resource_hooks/` page now says "This page has moved" and links to Sync Phases and Waves, so hooks are cited from there.
 
 Claims that are our reading, not a quote, are marked **(our reading)**.
 
@@ -27,6 +27,7 @@ Claims that are our reading, not a quote, are marked **(our reading)**.
 | https://argo-cd.readthedocs.io/en/stable/user-guide/ci_automation/ | Changes go to Git first | "desired configuration changes are first pushed to Git, and the cluster state then syncs to the desired state in git" |
 | same | Sync then wait from CI | Example: `argocd app sync guestbook` / `argocd app wait guestbook` |
 | same | Sync step unnecessary with auto-sync; polling | "If automated synchronization is configured for the application, this step is unnecessary." / "polled at least every 3 minutes by default" |
+| same | `argocd app wait` can end on the old commit with auto-sync **(our reading)** | Follows from the polling interval above, and from `wait` waiting for "a synced and healthy state", not for a revision. |
 | same | Promotion is a change in Git **(our reading)** | Follows from "changes are first pushed to Git"; the page describes no other way to change what an application deploys. |
 | https://argo-cd.readthedocs.io/en/stable/user-guide/application-specification/ | `targetRevision` under `source` | Example `source:` ... `targetRevision: HEAD # For Helm, this refers to the chart version.` |
 | same | History limit | "RevisionHistoryLimit limits the number of items kept in the application's revision history, which is used for" / "informational purposes as well as for rollbacks to previous versions." (two lines of a YAML comment) / example `revisionHistoryLimit: 10` |
@@ -40,7 +41,8 @@ Claims that are our reading, not a quote, are marked **(our reading)**.
 | same | Self-heal off by default | "By default, changes that are made to the live cluster will not trigger automated sync." |
 | same | `selfHeal: true` syncs on drift | "To enable automatic sync when the live cluster's state deviates from the state defined in Git" / `selfHeal: true` |
 | same | Rollback blocked with auto-sync | "Rollback cannot be performed against an application with automated sync enabled." |
-| same | With auto-sync, the way back is a Git change **(our reading)** | Follows from the rollback rule and from deploying by "a commit and push". |
+| https://argo-cd.readthedocs.io/en/stable/operator-manual/rbac/ | The same rule, stated for the rollback permission (not cited on the pages, fetched 2026-12-15) | "Cannot rollback when auto-sync is enabled" |
+| https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/ | With auto-sync, the way back is a Git change **(our reading)** | Follows from the rollback rule and from deploying by "a commit and push". |
 | https://argo-cd.readthedocs.io/en/stable/user-guide/diffing/ | OutOfSync right after a sync | "It is possible for an application to be OutOfSync even immediately after a successful Sync operation." |
 | same | A controller or webhook changes objects | "A controller or mutating webhook is altering the object after it was submitted to Kubernetes so it differs from the one in Git." |
 | same | `ignoreDifferences` | "Argo CD allows you to optionally ignore differences of problematic resources." ; example `spec: ignoreDifferences:` |
@@ -98,3 +100,35 @@ Claims that are our reading, not a quote, are marked **(our reading)**.
 | https://argo-cd.readthedocs.io/en/stable/operator-manual/notifications/catalog/ | Triggers | "on-deployed Application is synced and healthy. Triggered once per commit." / "on-health-degraded Application has degraded" / "on-sync-failed Application syncing has failed" |
 | https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/ | Status | "Beta Feature (Since v3.3.0)" / "As an experimental feature, progressive syncs must be explicitly enabled" |
 | same | Waits for Healthy | "Progressive Syncs watch for the managed Application resources to become "Healthy" before proceeding to the next stage." |
+
+## Kargo
+
+| URL | Claim in the draft | What the source says |
+|---|---|---|
+| https://docs.kargo.io/user-guide/core-concepts | What Kargo is | "Kargo is an unopinionated continuous promotion platform" |
+| same | Freight | "Formally, freight is a "meta-artifact" that references specific revisions of artifacts like images and manifests" |
+| same | Stage | "Technically, a stage is a promotion target." / "Many users equate stages with environments" |
+| same | Warehouse | "a warehouse monitors one or more repositories for new revisions of artifacts" |
+| https://docs.kargo.io/user-guide/how-to-guides/working-with-stages | Freight moves on only after it is verified upstream | "Freight is considered available for promotion to that Stage only after being verified in the upstream Stage(s)." |
+| https://docs.kargo.io/user-guide/how-to-guides/verification | Verification is optional | "Verification is an optional, user-defined process to test the Freight in a given Stage." |
+| same | What it can run | "Executing containerized integration test scripts" / "Querying monitoring tools" / "Performing HTTP requests to internal services or systems" |
+| same | With no verification defined, Healthy counts | "If a Stage references one or more Argo CD Applications as part of its promotion process, but does not explicitly define any verification process, successful verification is implicitly contingent on the Applications reaching a Healthy state." |
+| https://docs.kargo.io/user-guide/reference-docs/promotion-steps/argocd-update | No `desiredRevision`: no particular revision needed | "Beginning with v1.1.0, if left undefined, Kargo will not require the source to be observably synced to any particular source to be considered healthy." |
+| https://docs.kargo.io/user-guide/how-to-guides/working-with-freight | Manual approval | "Manual approval bypasses verification requirements only." |
+| same | It needs the permission to promote | "requires the same level of permissions as would be required to carry out that promotion" |
+| https://docs.kargo.io/user-guide/how-to-guides/working-with-projects | Auto-promotion is set per Stage | "autoPromotionEnabled flag indicates whether automatic promotion is enabled for those Stages" |
+
+## Lab files (examples, not sources)
+
+Read at the pinned commits on 2026-12-15. Nothing was run.
+
+| File | What the pages say about it |
+|---|---|
+| release-demo-gitops `60fa4ac`, `argocd/release-demo-{dev,staging,prod}.yaml` | All three track `targetRevision: main` and `path: chart`, with `automated`, `prune: true`, `selfHeal: true` |
+| same, `chart/templates/deployment.yaml` lines 26-29 | Readiness probe on `/health`. The Argo CD docs list two conditions for a Deployment, and neither names the probe, so the page doesn't say the probe decides Healthy. |
+| same, `env/staging/values.yaml` | Image tag `0.2.0` |
+| same, `kargo/stages.yaml`, `kargo/project.yaml` | Staging takes Freight from dev, prod from staging; no `verification` in any Stage; no `desiredRevision`; only dev auto-promotes |
+| same, `README.md` | "chart changes reach every environment at once" / "so it's a normal commit in this repo too" / the port-forward command |
+| same, commits `a998f9d`, `4e4f3a7`, `62a9c4a` | The probe changed only the chart; prod promoted to 0.2.0, then to 0.1.0 |
+| same, whole repository | Searched for "argocd.argoproj.io/hook" and "verification": no matches |
+| release-demo-app `08ba25f`, `src/app.mjs`, `.github/workflows/ci.yml`, `Dockerfile` | `/health` returns a fixed `status` and `version` from `APP_VERSION`, which CI sets from the tag |
