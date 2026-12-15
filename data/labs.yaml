@@ -28,3 +28,14 @@
   description: "Pull request 9, closed without merging, its branch kept: a coding agent's single transfer maximum with a < where the rule needs <=."
   listed: false
   followsBranch: false
+# The two release-demo labs are used only by the draft Argo CD guides. Remove "listed: false" when those are published.
+- id: release-demo-gitops
+  repo: https://github.com/ksycz/release-demo-gitops
+  commit: 60fa4acfcbf4c29ca77dad1f4dfc5d9ae591afc1
+  description: "GitOps demo: a Helm chart and one values file per environment, deployed by Argo CD and promoted from dev to staging to prod by Kargo."
+  listed: false
+- id: release-demo-app
+  repo: https://github.com/ksycz/release-demo-app
+  commit: 08ba25f695e55c4988f6b9c0545f23d81c18ff9a
+  description: "A tiny Node.js service that shows its version on / and /health, built into a container image by GitHub Actions. The app behind release-demo-gitops."
+  listed: false
