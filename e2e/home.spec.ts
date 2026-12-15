@@ -15,9 +15,9 @@ test('flagship tile links to the mutation testing guide', async ({ page }) => {
   await expect(page.getByRole('link', { name: /100% coverage\. All green\. Still wrong\./ })).toHaveAttribute('href', '/guides/mutation-testing');
 });
 
-test('unpublished tiles say coming soon instead of linking', async ({ page }) => {
+test('leading quality tile links to the quality metrics guide', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.tile', { hasText: 'Good or lucky?' })).toContainText('coming soon');
+  await expect(page.getByRole('link', { name: /Good or lucky\?/ })).toHaveAttribute('href', '/guides/quality-metrics');
 });
 
 test('home lists the six labs', async ({ page }) => {
