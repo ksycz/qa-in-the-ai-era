@@ -9,7 +9,7 @@ author: Katarzyna Vaňous
 reviewed: 2026-12-15
 tags: [code review, ai agents, unit testing, end-to-end testing, test oracle, checklist]
 labs: []
-status: draft
+status: published
 ---
 import LocalSnippet from '../../components/code/LocalSnippet.astro';
 
@@ -68,7 +68,7 @@ The `expect` is inside `catch`. If nothing is thrown, the test skips it and pass
 <LocalSnippet path="ai-test-mistakes/missing-await.bad.spec.ts" lines="3-7" title="Bad · passes when the page shows €4.99" />
 <LocalSnippet path="ai-test-mistakes/missing-await.fixed.spec.ts" lines="3-7" title="Fixed · fails when the page shows €4.99" />
 
-Test runners now catch some forgotten awaits. Vitest says an un-awaited `resolves` or `rejects` assertion makes the test "marked as "failed" at the end of the test" [3]. In our run, Playwright 1.66 also failed a test with an un-awaited `expect(locator).toHaveText(...)`. The bad example above still passed, ten times out of ten.
+Test runners now catch some forgotten awaits. Vitest's docs say that a test with an un-awaited `resolves` or `rejects` assertion is "marked as "failed" at the end of the test" [3]. In our run, Playwright 1.66 also failed a test with an un-awaited `expect(locator).toHaveText(...)`. The bad example above still passed, ten times out of ten.
 
 - **How to spot it:** In a Playwright test, look for `await` at the start of every `expect` on a locator. An `expect` around `isVisible()` or `textContent()` is a warning sign.
 - **What catches it:** The lint rule `prefer-web-first-assertions` from `eslint-plugin-playwright` [4]. The type checker and the typescript-eslint rule `no-floating-promises` did not flag this example.
