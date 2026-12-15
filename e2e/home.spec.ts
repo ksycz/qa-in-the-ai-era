@@ -20,9 +20,9 @@ test('leading quality tile links to the quality metrics guide', async ({ page })
   await expect(page.getByRole('link', { name: /Good or lucky\?/ })).toHaveAttribute('href', '/guides/quality-metrics');
 });
 
-test('home lists the six labs', async ({ page }) => {
+test('home lists the eight labs', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#labs li')).toHaveCount(6);
+  await expect(page.locator('#labs li')).toHaveCount(8);
 });
 
 test('home has no console errors', async ({ page }) => {
