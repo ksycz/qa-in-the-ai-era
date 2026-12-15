@@ -4,7 +4,6 @@ description: Ten mistakes to look for when an AI tool wrote the tests, each with
 section: ai-assisted
 order: 3.7
 gateJobs: []
-format: concept
 tldr: A green test can still prove nothing. This page shows ten ways that happens, with a bad and a fixed example for each. Linters, the type checker and mutation testing catch some of them. Two need a person who reads the test next to the requirement, because no tool we ran could see them.
 author: Katarzyna Vaňous
 reviewed: 2026-12-15
@@ -18,7 +17,7 @@ import LocalSnippet from '../../components/code/LocalSnippet.astro';
 
 You ask an AI tool for tests, and a minute later they are all green. Green means the tests passed. It doesn't mean they would fail if the code were wrong, and that is the only thing a test is for.
 
-People make every mistake on this page too. A 2024 study compared tests written by large language models (LLMs) with tests written by people. It looked for **test smells**, which are signs of weak test design. The authors write that their comparisons "reveal overlaps with human-written tests" [1]. So this is not a list of things only AI does, and we don't claim to know how often each one happens. It is a list of things to look for.
+People make every mistake on this page too. Research has compared tests written by large language models (LLMs) with tests written by people. One study looked for **test smells**, which are signs of weak test design. Its authors write that their comparisons "reveal overlaps with human-written tests" [1]. So this is not a list of things only AI does, and we don't claim to know how often each one happens. It is a list of things to look for.
 
 This page collects the mistakes in one place. Other pages go deeper, and each section links to them.
 
@@ -85,7 +84,7 @@ Test runners now catch some forgotten awaits. Vitest says an un-awaited `resolve
 The bad test only checks that 5000 + 0 is 5000.
 
 - **How to spot it:** List the mocks. For each one, ask whether the rule in the test's name lives in the code that was replaced.
-- **What catches it:** Nothing that names the problem, but coverage gives a hint if no other test uses the file. When we ran only this test, coverage of `shipping.ts` was 0%.
+- **What catches it:** Coverage and mutation testing, but only while no other test uses the real rule. With this test alone, coverage of `shipping.ts` was 0% and every mutant in it survived. Stryker needed the setting `vitest: { related: false }` for that. Without it, Stryker stopped, because it found no test that uses the file.
 - **Read more:** [Unit tests in the AI era](/guides/unit-tests), on when a mock is the right choice.
 
 ### 5. Many tests, only easy cases
@@ -98,7 +97,7 @@ Four tests look thorough. Three of them check the same thing, and none is near t
 The fixed version also has four cases, but each one checks something different: both sides of €50.00, zero, and below zero.
 
 - **How to spot it:** Cover the test names and read only the inputs. Ask what each input proves that the one before it didn't. Then look for the limits and the errors in the requirement.
-- **What catches it:** Mutation testing. With the bad tests, the mutant `>` survived. Line coverage was 100%, so it didn't help.
+- **What catches it:** Mutation testing. With the bad tests, the mutant `>` survived. Coverage helped with half of it: 75% of branches ran, because no test tries an order that must be rejected. It said nothing about the limit.
 - **Read more:** [Boundary value testing](/guides/boundary-value-testing) and [Equivalence partitioning](/guides/equivalence-partitioning).
 
 ### 6. The name promises more than the test checks
@@ -171,7 +170,7 @@ The boundary bug makes a good test fail. The tool changes the test, not the code
 The fix is to keep the old line and correct the code. Deleting the test or adding `.skip` has the same effect as weakening it.
 
 - **How to spot it:** Read the changed and removed lines in the test files first. A changed expected value or a looser matcher needs a reason from the requirement.
-- **What catches it:** A check that counts tests finds deleted and skipped ones, but not a looser matcher. Mutation testing finds the looser matcher: with the changed test, the mutant that brings the bug back survived.
+- **What catches it:** A check that counts tests finds deleted and skipped ones, but not a looser matcher. Mutation testing finds the looser matcher: with the changed test, every mutant on the line that sets the fee survived.
 - **Read more:** [No tests removed or skipped](/guides/no-tests-removed).
 
 ## What changes with AI
