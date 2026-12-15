@@ -15,6 +15,9 @@ labs:
     label: argocd/release-demo-prod.yaml · the Argo CD Application for prod
     path: argocd/release-demo-prod.yaml
   - lab: release-demo-gitops
+    label: smoke-test.yaml · a smoke test as a PostSync hook
+    path: chart/templates/smoke-test.yaml
+  - lab: release-demo-gitops
     label: kargo/stages.yaml · which versions each environment accepts
     path: kargo/stages.yaml
   - lab: release-demo-app
@@ -33,7 +36,7 @@ For a tester, that moves the questions. The quality gate before the merge still 
 
 Argo CD answers part of this with two words, **Synced** and **Healthy**. This page explains what those words check, where they stop, and where your own tests fit. To check a real deployment step by step, see [How to check a deployment in Argo CD](/guides/check-a-deployment-in-argo-cd).
 
-**The lab.** The real files on this page come from two demo repositories. `release-demo-gitops` holds a Helm chart, three Argo CD Applications (dev, staging and prod) and the Kargo setup that promotes versions between them. `release-demo-app` is the small Node.js service they deploy. We read the files at a pinned commit. We didn't run the setup for this page. The lab has no PreSync or PostSync hooks, so what this page says about hooks comes from the Argo CD docs only.
+**The lab.** The real files on this page come from two demo repositories. `release-demo-gitops` holds a Helm chart, three Argo CD Applications (dev, staging and prod) and the Kargo setup that promotes versions between them. `release-demo-app` is the small Node.js service they deploy. We read the files at a pinned commit. We didn't run the setup for this page. The lab has one hook, a PostSync smoke test. What this page says about how hooks behave comes from the Argo CD docs.
 
 ## How it works
 
@@ -125,6 +128,12 @@ The docs name the two uses that matter to testers [2]:
 
 Note what that second sentence says, and what it doesn't. A failed PostSync hook marks the sync failed. The new version is already applied by then. We searched the page text: it says nothing about undoing the deploy after a failed hook. Plan your own way back (see Rollbacks, below).
 
+The lab has a hook of the second kind. After every sync, a Job asks the app for its version and compares it with the tag in Git:
+
+<LabSnippet lab="release-demo-gitops" path="chart/templates/smoke-test.yaml" lines="5-10" />
+
+The whole Job and its script are in step 5 of [the how-to](/guides/check-a-deployment-in-argo-cd).
+
 **Sync waves** order resources inside a phase. The annotation `argocd.argoproj.io/sync-wave` takes an integer. Argo CD starts with the lowest wave, the default is 0, and a wave can be negative [2]. There is a 2-second delay between waves by default [2].
 
 ### How a hook passes or fails
@@ -198,7 +207,7 @@ In the lab, a promotion changes the image tag in `env/<stage>/values.yaml`, comm
 
 That looks like a quality gate. Check what it asks for. Kargo makes Freight available to the next Stage "only after being verified in the upstream Stage(s)" [17]. Verification is "an optional, user-defined process to test the Freight in a given Stage" [18]. If a Stage has an Argo CD Application but defines no verification, then "successful verification is implicitly contingent on the Applications reaching a Healthy state" [18].
 
-The lab's Stages define no `verification`. So "passed staging" there means that the app became Healthy in staging. No test has to run. If you want a test to decide, `spec.verification` is the place: it can run "containerized integration test scripts" after a promotion [18].
+The lab's Stages define no `verification`. So Kargo's "verified in staging" there means that the app became Healthy in staging. The lab's smoke test runs in Argo CD, as part of the sync, and Kargo has no verification of its own. If you want a test to decide in Kargo, `spec.verification` is the place: it can run "containerized integration test scripts" after a promotion [18].
 
 Two more things to know:
 

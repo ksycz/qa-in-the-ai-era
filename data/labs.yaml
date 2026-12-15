@@ -31,7 +31,7 @@
 # The two release-demo labs are used only by the draft Argo CD guides. Remove "listed: false" when those are published.
 - id: release-demo-gitops
   repo: https://github.com/ksycz/release-demo-gitops
-  commit: 60fa4acfcbf4c29ca77dad1f4dfc5d9ae591afc1
+  commit: ac24715e10a908d526eabe0a8ecaddcfdc0553ef
   description: "GitOps demo: a Helm chart and one values file per environment, deployed by Argo CD and promoted from dev to staging to prod by Kargo."
   listed: false
 - id: release-demo-app

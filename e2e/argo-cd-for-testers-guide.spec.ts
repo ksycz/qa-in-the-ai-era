@@ -29,13 +29,13 @@ test.describe('Argo CD for testers guide', () => {
 
   test('shows the lab files at their pinned commits', async ({ page }) => {
     const article = page.locator('article');
-    await expect(article.locator('a[href*="/release-demo-gitops/blob/60fa4acfcbf4c29ca77dad1f4dfc5d9ae591afc1/argocd/release-demo-prod.yaml#L11-L25"]')).toBeVisible();
+    await expect(article.locator('a[href*="/release-demo-gitops/blob/ac24715e10a908d526eabe0a8ecaddcfdc0553ef/argocd/release-demo-prod.yaml#L11-L25"]')).toBeVisible();
     await expect(article).toContainText('targetRevision: main');
     await expect(article).toContainText('JSON.stringify({ status: "ok", version })');
   });
 
-  test('says the lab has no hooks, and was not run', async ({ page }) => {
-    await expect(page.locator('article')).toContainText('The lab has no PreSync or PostSync hooks');
+  test('shows the hook in the lab, and says the setup was not run', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('The lab has one hook, a PostSync smoke test');
     await expect(page.locator('article')).toContainText('run the setup for this page');
   });
 

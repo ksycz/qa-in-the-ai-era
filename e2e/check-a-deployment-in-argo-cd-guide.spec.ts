@@ -15,24 +15,30 @@ test.describe('check a deployment in Argo CD guide', () => {
     await expect(page.locator('article a[href="/guides/argo-cd-for-testers"]').first()).toBeVisible();
   });
 
-  test('says the hooks are illustrations and nothing was run', async ({ page }) => {
-    await expect(page.locator('article')).toContainText('The lab has no PreSync or PostSync hooks.');
-    await expect(page.locator('article')).toContainText('nothing on this page was run against a cluster, the lab included');
+  test('says nothing was run on a cluster', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('Not run on a cluster: nothing on this page was, the lab included');
   });
 
   test('waits for synced and healthy with a time limit', async ({ page }) => {
     await expect(page.locator('article')).toContainText('argocd app wait my-app --sync --health --timeout 600');
   });
 
-  test('runs the smoke test as a PostSync hook', async ({ page }) => {
-    await expect(page.locator('article')).toContainText('argocd.argoproj.io/hook: PostSync');
+  test('shows the real smoke test from the lab', async ({ page }) => {
+    const article = page.locator('article');
+    await expect(article).toContainText('argocd.argoproj.io/hook: PostSync');
+    await expect(article.locator('a[href*="/release-demo-gitops/blob/ac24715e10a908d526eabe0a8ecaddcfdc0553ef/chart/templates/smoke-test.yaml#L4-L31"]')).toBeVisible();
+    await expect(article.locator('a[href*="/release-demo-gitops/blob/ac24715e10a908d526eabe0a8ecaddcfdc0553ef/chart/files/smoke-test.mjs#L16-L41"]')).toBeVisible();
+  });
+
+  test('says a new hook runs only at the next sync', async ({ page }) => {
+    await expect(page.locator('article')).toContainText('a new or changed hook first runs at the next deploy');
   });
 
   test('compares the running version with the tag in Git', async ({ page }) => {
     const article = page.locator('article');
     await expect(article).toContainText('curl -s http://localhost:8082/health');
     await expect(article).toContainText('tag: 0.2.0');
-    await expect(article.locator('a[href*="/release-demo-gitops/blob/60fa4acfcbf4c29ca77dad1f4dfc5d9ae591afc1/env/staging/values.yaml#L4-L5"]')).toBeVisible();
+    await expect(article.locator('a[href*="/release-demo-gitops/blob/ac24715e10a908d526eabe0a8ecaddcfdc0553ef/env/staging/values.yaml#L4-L5"]')).toBeVisible();
   });
 
   test('asks whether a Kargo Stage defines a verification', async ({ page }) => {

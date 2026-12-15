@@ -41,6 +41,8 @@ Claims that are our reading, not a quote, are marked **(our reading)**.
 | same | Self-heal off by default | "By default, changes that are made to the live cluster will not trigger automated sync." |
 | same | `selfHeal: true` syncs on drift | "To enable automatic sync when the live cluster's state deviates from the state defined in Git" / `selfHeal: true` |
 | same | Rollback blocked with auto-sync | "Rollback cannot be performed against an application with automated sync enabled." |
+| same | Automated sync needs OutOfSync | "An automated sync will only be performed if the application is OutOfSync." |
+| https://kubernetes.io/docs/concepts/workloads/controllers/job/ (fetched 2026-12-15) | Time limit for a Job | "Once a Job reaches activeDeadlineSeconds, all of its running Pods are terminated" |
 | https://argo-cd.readthedocs.io/en/stable/operator-manual/rbac/ | The same rule, stated for the rollback permission (not cited on the pages, fetched 2026-12-15) | "Cannot rollback when auto-sync is enabled" |
 | https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/ | With auto-sync, the way back is a Git change **(our reading)** | Follows from the rollback rule and from deploying by "a commit and push". |
 | https://argo-cd.readthedocs.io/en/stable/user-guide/diffing/ | OutOfSync right after a sync | "It is possible for an application to be OutOfSync even immediately after a successful Sync operation." |
@@ -82,6 +84,7 @@ Claims that are our reading, not a quote, are marked **(our reading)**.
 | same | No hooks on selective sync | "Hooks do not run during a selective sync operation." |
 | same | Delete policies | "HookSucceeded The hook resource is deleted when the sync succeeds." / "HookFailed The hook resource is deleted after the hook failed." / "BeforeHookCreation Any existing hook resource is deleted before the new one is created" |
 | same | Default policy | "if no deletion policy is specified, Argo CD will automatically assume BeforeHookCreation rules" |
+| same | `BeforeHookCreation` fits hooks with a fixed name | "It is meant to be used with /metadata/name" |
 | same | No `ttlSecondsAfterFinished` | "avoid ttlSecondsAfterFinished on hook Jobs" / "the sync can end up waiting for a hook that is not there any more" |
 | same | Waves | "The value is an integer that defines the ordering" / "Hooks and resources are assigned to wave 0 by default. The wave can be negative" |
 | same | 2 seconds between waves | "The current delay between each sync wave is 2 seconds" |
@@ -120,15 +123,18 @@ Claims that are our reading, not a quote, are marked **(our reading)**.
 
 ## Lab files (examples, not sources)
 
-Read at the pinned commits on 2026-12-15. Nothing was run.
+Read at the pinned commits on 2026-12-15. Nothing was run on a cluster. The smoke test script was run on a laptop against the app's code.
 
 | File | What the pages say about it |
 |---|---|
-| release-demo-gitops `60fa4ac`, `argocd/release-demo-{dev,staging,prod}.yaml` | All three track `targetRevision: main` and `path: chart`, with `automated`, `prune: true`, `selfHeal: true` |
+| release-demo-gitops `ac24715`, `argocd/release-demo-{dev,staging,prod}.yaml` | All three track `targetRevision: main` and `path: chart`, with `automated`, `prune: true`, `selfHeal: true` |
 | same, `chart/templates/deployment.yaml` lines 26-29 | Readiness probe on `/health`. The Argo CD docs list two conditions for a Deployment, and neither names the probe, so the page doesn't say the probe decides Healthy. |
 | same, `env/staging/values.yaml` | Image tag `0.2.0` |
 | same, `kargo/stages.yaml`, `kargo/project.yaml` | Staging takes Freight from dev, prod from staging; no `verification` in any Stage; no `desiredRevision`; only dev auto-promotes |
 | same, `README.md` | "chart changes reach every environment at once" / "so it's a normal commit in this repo too" / the port-forward command |
 | same, commits `a998f9d`, `4e4f3a7`, `62a9c4a` | The probe changed only the chart; prod promoted to 0.2.0, then to 0.1.0 |
-| same, whole repository | Searched for "argocd.argoproj.io/hook" and "verification": no matches |
+| same, `chart/templates/smoke-test.yaml`, `chart/files/smoke-test.mjs` | The only hook: a PostSync Job that compares the version from `/health` with the image tag. 10 tries, 3 s timeout, 3 s pause: at most 57 s. Run on Node 22 and 26 against the app code of 0.1.0, 0.2.0 and 0.2.1 (pass), and a wrong version, a 500 and no answer (fail). |
+| same, `README.md` | Argo CD "leaves hooks out of the sync status"; a failed smoke test also fails the Kargo promotion that started the sync. The second is the lab's statement: the Kargo docs pages cited here don't describe it. |
+| same, whole repository | Searched for `verification:` (no Stage defines one) and PreSync (none) |
+| Image configs of release-demo-app in GHCR | `APP_VERSION` is `v0.1.0` in 0.1.0, `v0.2.0` in 0.2.0 and `0.2.1` in 0.2.1 |
 | release-demo-app `08ba25f`, `src/app.mjs`, `.github/workflows/ci.yml`, `Dockerfile` | `/health` returns a fixed `status` and `version` from `APP_VERSION`, which CI sets from the tag |
