@@ -1,0 +1,210 @@
+---
+title: "Quality metrics: which question does each one answer?"
+description: A general guide to QA metrics. Four questions a tester gets asked, the metrics that answer each one, how to work them out, what they can't tell you, how they get gamed, and how to pick a small set for your team.
+section: leading
+order: 2
+format: concept
+gateJobs: []
+tldr: "A metric is useful when it answers a question and someone would act on the answer. Testers get four questions: did we test the right things, would our tests notice a bug, can we trust a red result, and what reached users? Pick one or two metrics for each, and read them in pairs, because any single number can look good for the wrong reason. Test counts and pass rates answer less than they seem to, and even less when an agent writes the code and the tests."
+author: Katarzyna Vaňous
+reviewed: 2026-12-15
+tags: [metrics, escaped defects, risk coverage, mutation score, DORA metrics, flaky tests, ISTQB, reporting]
+labs: []
+status: draft
+---
+
+## Why it matters
+
+A team has a quality dashboard. It shows 1,240 tests, a 98% pass rate and 85% code coverage. The product owner looks at it and asks: "So, can we release?"
+
+Nobody can answer. The numbers are correct, and none of them is about the release. They don't say whether the risky parts were tested, whether the failing 2% matter, or what happened to users after the last release.
+
+*(Every number in the examples on this page is made up. Numbers from a source have a source number next to them.)*
+
+A metric costs time to collect and time to discuss. It earns that time when it answers a question, and when someone would do something different because of the answer. This page starts from the questions, and then looks at which metric fits each one.
+
+## How it works
+
+### Start with the question
+
+The ISTQB Glossary describes an approach called **goal question metric**, or GQM. It "defines goals, derives questions to assess the achievement of those goals", and then finds metrics that answer the questions [1]. The order is the point. The metric comes last.
+
+Here is one line of thinking, from goal to decision. The last step is the author's addition. The glossary definition stops at the metric.
+
+| Step | Example |
+|---|---|
+| Goal | Customers are never charged a wrong amount. |
+| Question | If someone breaks a payment rule, would a test fail? |
+| Metric | Mutation score on the payment code. |
+| Decision | Below the agreed bar, the change doesn't merge. |
+
+If you can't fill in the last row, you may not need the metric.
+
+The approach also works in reverse on a dashboard you already have. Take each number and ask which question it answers. Some will have no question.
+
+In the tables below, a number in brackets marks a formula or definition from a source. Formulas with no number, and the last two columns, are the author's reasoning.
+
+### Question 1: did we test the right things?
+
+| Metric | How to work it out | What it can't tell you | How it gets gamed |
+|---|---|---|---|
+| **Risk coverage** | "The percentage of identified product risks that are mitigated by test cases" [2] | Whether you found all the risks. A risk nobody wrote down is not in the number. | Delete a hard risk from the list, or link a weak test to it. |
+| **Requirements coverage** | "The percentage of requirements that are covered by test cases" [2] | Whether the requirement is right, or whether the test checks all of it. | Link one shallow test to many requirements. |
+
+Example: a team lists 20 product risks, and 17 have tests. Risk coverage is 17 ÷ 20 = 85%. The useful part is not the 85%. It is the names of the three risks with no test. If one of them is "a refund is paid twice", that is the thing to talk about.
+
+So report the gaps by name, next to the percentage. [Risk-based testing](/guides/risk-based-testing) explains how to build the risk list, and [Tests from requirements](/guides/tests-from-requirements) how to link a test to the rule it checks.
+
+### Question 2: would our tests notice a bug?
+
+| Metric | How to work it out | What it can't tell you | How it gets gamed |
+|---|---|---|---|
+| **Code coverage** | Statements or branches the tests ran ÷ all of them × 100 [9] | Whether anything checked the result | Tests with no real assertions |
+| **Mutation score** | Mutants detected ÷ valid mutants × 100 [3]. A mutant is a small change made to the code on purpose. | Whether the code does what the requirement says, if code and test share the same mistake | Leave the hard files out of the run |
+| **Defect detection percentage (DDP)** | Defects found by a test level ÷ the defects found by that level "and any other means afterwards" × 100 [4] | Anything about today. You learn it later, when the other defects turn up. | Log many trivial bugs before the release |
+
+**Code coverage** is good at one thing: showing code that no test runs. A Google article calls it "a lossy and indirect metric", and says what isn't covered tells you more than what is [5]. The same article also recommends gating on coverage, with care. This site makes a different choice: it uses coverage to find gaps, and the mutation score as the gate. [Statement and branch coverage](/guides/statement-and-branch-coverage) and [Mutation testing](/guides/mutation-testing) explain why.
+
+**DDP** looks back. Example: system testing found 45 defects. Acceptance testing and users found 5 more afterwards. DDP is 45 ÷ (45 + 5) = 90%. If users report 10 more next month, the same release drops to 45 ÷ 60 = 75%. So fix the moment when you measure it, such as 90 days after each release, and only compare releases measured the same way. *(Author's reasoning.)*
+
+### Question 3: can we trust a red result, and does it come in time?
+
+A test suite is an alarm. An alarm that rings for nothing gets ignored, and an alarm that rings an hour late gets bypassed.
+
+| Metric | How to work it out | What it can't tell you | How it gets gamed |
+|---|---|---|---|
+| **Flaky rate** | Flaky results ÷ all test results × 100. A flaky test both passes and fails "with the same code" [6]. | Whether the cause is in the test or in the product | Silent retries. The run is green and nobody counts the retry. |
+| **Time to feedback** | Time from a push to the result of the required checks. Use the middle value (the median) and the slow end, not only the average. | Whether the checks are worth waiting for | Move slow checks out of the gate, and tell no one |
+
+A small flaky rate hurts more than it seems to. Example: 200 tests, and each one fails for no reason in 0.5% of runs. If those failures are independent, the chance of at least one false red in a full run is 1 − 0.995²⁰⁰, about 63%. Most runs would be red for nothing.
+
+At Google, "about 84%" of the changes from pass to fail involved a flaky test [6]. [Flaky tests](/guides/flaky-tests) covers the causes, and [Faster quality gates](/guides/faster-quality-gates) covers the waiting time.
+
+### Question 4: what reached users?
+
+| Metric | How to work it out | What it can't tell you | How it gets gamed |
+|---|---|---|---|
+| **Escaped defects** | Count the defects your testing should have found and didn't, per release or per month, split by severity | How many are still hidden. Few reports can also mean few users, or users who gave up. | Call it a "change request", or lower its severity |
+| **Change fail rate** | Deployments that need "immediate intervention" ÷ all deployments × 100 [7] | Slow damage that nobody had to fix at once | Don't record the hotfix as a failed deployment |
+| **Service level indicators (SLIs)** | Good events ÷ all events [13], for something users feel | Which change caused the bad events | Measure something easy that users don't feel |
+
+The ISTQB Glossary defines an escaped defect as one "not detected by a test activity that is supposed to find it" [4]. That is wider than "a bug in production". A bug that unit tests should have caught, and system testing found, has also escaped. Many teams count only the production ones. Both are fine, but write down which one you mean.
+
+Split escaped defects by severity. One wrong charge and one typo don't make "two". [Severity and priority](/guides/severity-and-priority) has the scale. [SLIs, SLOs and error budgets](/guides/slis-slos-and-error-budgets) covers the last row.
+
+**Change fail rate** is one of five software delivery metrics from DORA, Google Cloud's research programme [7]. *(It is not [DORA, the EU regulation](/guides/dora-for-testers).)* The other four are change lead time, deployment frequency, failed deployment recovery time and deployment rework rate, the share of deployments that are unplanned and caused by an incident in production [7]. Older articles list four metrics and use "mean time to recover" (MTTR). DORA redefined that one in 2023 and added the rework rate in 2024 [8].
+
+These five describe the whole delivery, not the testers. DORA warns against giving single metrics to separate teams, because that can lead to "friction and finger-pointing" [7]. A QA team can move them, for example with a faster gate or better checks before the merge. It doesn't own them alone.
+
+### Good or lucky? Read two numbers together
+
+Last month no serious bug reached users. Was the testing good, or was the team lucky? One number can't say. Put two next to each other: risk coverage and escaped defects. *(This grid is the author's, not from a standard.)*
+
+| | Low risk coverage | High risk coverage |
+|---|---|---|
+| **Many escaped defects** | **Exposed.** The risks aren't tested, and users find the bugs. Start with the worst risk that has no test. | **Wrong risks.** You tested your list, and the bugs came from somewhere else. Fix the list, or check that the tests can fail. |
+| **Few escaped defects** | **Lucky.** Nothing broke yet, and you don't know why. Don't cut testing because of this number. | **Good.** The risks are tested and few bugs get out. Keep going, and keep adding new risks. |
+
+"Lucky" is the dangerous square, because on a dashboard with only escaped defects it looks the same as "good".
+
+Other pairs work the same way. DORA recommends several metrics, "including some with a healthy amount of tension between them" [7]:
+
+- **Deployment frequency and change fail rate.** Are we faster, or just less careful?
+- **Code coverage and mutation score.** Did the tests run the code, or check it?
+- **Time to feedback and escaped defects.** Did we make the gate faster by removing what it caught?
+
+### Numbers that say less than they seem to
+
+These are easy to collect, so they end up on dashboards. They are not useless, but none of them says "quality is good". *(Author's reasoning, except where a source is given.)*
+
+- **Number of test cases.** It measures how much there is to maintain. Ten good tests can protect more than a thousand weak ones. A sudden drop is worth a look, though: someone may have deleted tests.
+- **Pass rate.** 98% sounds fine until you read the other 2%. If the failing test is "pay by card", the release stops. Report which tests fail, not the share. In a suite that must be green to merge, it is always 100% and tells you nothing.
+- **Number of bugs found.** More bugs can mean better testing, worse code or a new tester who reports everything. ISTQB lists it among common metrics [9], but it needs a second number next to it.
+- **Defect density.** "The number of defects per unit size of a work product" [4], often per thousand lines of code. It can point to a part of the product that needs attention. It also goes down when somebody writes more lines for the same feature.
+- **Share of automated tests.** It says how tests run, not what they check. 100% automated can still miss the main risk.
+
+### How a metric gets gamed
+
+There is a well-known rule called **Goodhart's law**: when a measure becomes a target, it stops being a good measure. DORA names it as the first pitfall of its own metrics: a broad target makes it more likely that teams will "try to game the metrics" [7]. The Google article says the same about coverage: pressure to hit the metric "almost never yields the desired outcome" [5].
+
+People don't need bad intentions for this. They do what the number rewards. Four habits help. *(Author's reasoning.)*
+
+- **Never use a quality metric to rate a person.** Rate testers by bugs found, and you get many small bugs. Rate developers by bugs caused, and bugs stop being reported.
+- **Ask "how would I cheat this?"** before you add a metric. If the answer is easy, add a second number that would show it.
+- **Show the trend and the list behind the number.** A percentage is easy to polish. A list of untested risks is not.
+- **Compare a team with its own past.** DORA says its metrics are not for competing "against other teams or organizations" [7]. Two products have different users, risks and ages.
+
+### Pick a small set
+
+More metrics don't give a clearer picture. Four to six that people read are better than twenty that nobody does. *(The steps are the author's reasoning, built on GQM [1] and DORA's advice [7].)*
+
+1. **List the decisions.** Can we release? Where do we test more? Do we fix the pipeline first?
+2. **Write one question for each decision.** Use the four above as a start.
+3. **Choose one metric for each question,** and a partner that would show it being gamed.
+4. **Write its definition down.** What counts, what doesn't, where the data comes from, over what time, and who looks at it.
+5. **Measure for a few weeks before you set any target.** You need a starting point to see a change.
+6. **Review the set every few months.** If a number changed no decision, drop it.
+
+A starter set, to change for your team:
+
+| Question | Start with | Read it with |
+|---|---|---|
+| Did we test the right things? | Risk coverage, with the untested risks by name | Escaped defects |
+| Would our tests notice a bug? | Mutation score on changed, high-risk code | The files left out of the run |
+| Can we trust a red result? | Flaky rate | Time to feedback |
+| What reached users? | Escaped defects, by severity | Change fail rate |
+
+No mutation testing yet? Read the list of lines no test runs, and ask about the risky ones.
+
+When you report, give the number, the direction and what you suggest. For example: "Three of our 20 risks have no test, and one of them is a refund paid twice. One serious bug reached users this month, after three last month. We suggest holding the refund change until that test exists." A manager can act on that. "Coverage is 85%" gives them nothing to do.
+
+## What changes with AI
+
+- **Volume stops meaning effort.** An agent can write a hundred tests in minutes. Test counts, lines of code and the number of pull requests go up, and say nothing about quality. *(Author's reasoning.)*
+- **A green run can be the code agreeing with itself.** If one agent writes the code and the tests from the same wrong idea, every test passes and coverage is high. The mutation score can be high too, because the tests pin down the wrong behaviour. Only a test that comes from the requirement shows it. So questions 1 and 2 need each other more than before. *(Author's reasoning; see [Tests from requirements](/guides/tests-from-requirements).)*
+- **An agent takes your target literally.** Ask for 90% coverage and you get 90% coverage, perhaps with tests that check little. Ask for a green build, and a failing test may be skipped. Give the agent the requirement and the risk, and keep the metric for your own check. [No tests removed or skipped](/guides/no-tests-removed) is a gate for the second case. *(Author's reasoning.)*
+- **Watch stability next to speed.** DORA's report on generative AI says a 25% increase in AI adoption "is associated with" a 7.2% decrease in delivery stability [10]. Its 2025 research found better throughput, "but often at the cost of stability" when the foundation isn't solid [11]. An association doesn't prove a cause, and it says nothing about your team. Your own change fail rate and rework rate, next to deployment frequency, will tell you.
+- **Use of AI is not a quality metric.** The share of accepted suggestions shows that people use the tool. DORA suggests you can add such numbers, and keep the measures you already have as "a baseline" [12]. So start measuring escaped defects and change fail rate before a rollout, not after it.
+- **Review time becomes worth watching.** When code is quick to write, people's attention is the slow part. DORA lists "time spent reviewing code" among the measures to keep [12]. If it falls while changes get bigger, people may be approving without reading. *(The last part is the author's reasoning.)*
+
+## Pitfalls
+
+- **Starting from what the tool can show.** The tool's default dashboard answers the tool's questions, not yours.
+- **One number for "quality".** A single score hides which part got worse.
+- **A target before a baseline.** You can't tell improvement from noise.
+- **Changing the definition without saying so.** If "escaped" now includes staging bugs, the jump is in the counting. Mark the date on the chart.
+- **Percentages of small numbers.** One failed deployment out of four is 25%, and one out of five is 20%. With few events, write the events.
+- **Reading "few bugs" as "good testing".** It may be the lucky square.
+- **Collecting and never deciding.** If nobody acts on a number for months, stop collecting it.
+
+## Remember
+
+- Start with a goal and a question. The metric comes last.
+- Four questions cover most needs: the right things, would we notice, can we trust red, what reached users.
+- Every metric has something it can't tell you. Write that next to it.
+- Read numbers in pairs. Few escaped defects with low risk coverage is luck.
+- A metric used as a target, or to rate people, gets gamed.
+- Four to six metrics, each with a written definition, are enough to start.
+- With AI, counts grow for free. Trust the numbers that show what the tests notice and what reached users.
+
+## Sources
+
+All fetched and checked on 2026-12-15.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | ISTQB Glossary: [goal question metric](https://glossary.istqb.org/en_US/term/goal-question-metric), and [ISTQB Advanced Level Test Management Syllabus v3.0](https://istqb.org/wp-content/uploads/2026/08/ISTQB_CTAL-TM_Syllabus_v3.0.pdf), section 1.5.3 | Goals first, then questions, then metrics |
+| 2 | [ISTQB Advanced Level Test Management Syllabus v3.0](https://istqb.org/wp-content/uploads/2026/08/ISTQB_CTAL-TM_Syllabus_v3.0.pdf), section 2.1.3 | Product risk coverage and requirements coverage |
+| 3 | [Stryker: Mutant states and metrics](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/) | Mutation score: detected ÷ valid × 100 |
+| 4 | ISTQB Glossary: [defect detection percentage](https://glossary.istqb.org/en_US/term/defect-detection-percentage), [escaped defect](https://glossary.istqb.org/en_US/term/escaped-defect), [defect density](https://glossary.istqb.org/en_US/term/defect-density) | Definitions of the three terms |
+| 5 | [Google Testing Blog: Code Coverage Best Practices (2020)](https://testing.googleblog.com/2020/08/code-coverage-best-practices.html) | Coverage is lossy and indirect; what isn't covered matters more; pressure to hit the metric; gating with care |
+| 6 | [Google Testing Blog: Flaky Tests at Google and How We Mitigate Them (2016)](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html) | Definition of a flaky result; 84% of pass-to-fail changes |
+| 7 | [DORA: software delivery performance metrics](https://dora.dev/guides/dora-metrics/) | The five metrics; Goodhart's law; several metrics with tension; siloed ownership; not competing |
+| 8 | [DORA: A history of DORA's software delivery metrics](https://dora.dev/insights/dora-metrics-history/) | MTTR redefined in 2023; rework rate added in 2024 |
+| 9 | [ISTQB Foundation Level Syllabus v4.0.1](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf), sections 4.3 and 5.3.1 | Statement and branch coverage; common test metrics, with defects found and fixed among them |
+| 10 | [DORA: Impact of Generative AI in Software Development](https://dora.dev/ai/gen-ai-report/report/) | 25% more AI adoption goes with 7.2% lower delivery stability |
+| 11 | [DORA 2025: Year in review](https://dora.dev/insights/dora-2025-year-in-review/) | Better throughput, often at the cost of stability |
+| 12 | [DORA: Choosing measurement frameworks to fit your organizational goals](https://dora.dev/research/2025/measurement-frameworks/) | Existing measures as a baseline; AI suggestion acceptance; time spent reviewing code |
+| 13 | [Google SRE workbook, chapter 2: Implementing SLOs](https://sre.google/workbook/implementing-slos/) | An SLI as good events divided by all events |
+
+Related pages: [Risk-based testing](/guides/risk-based-testing), [Severity and priority](/guides/severity-and-priority), [Mutation testing](/guides/mutation-testing), [Statement and branch coverage](/guides/statement-and-branch-coverage), [Flaky tests](/guides/flaky-tests), [SLIs, SLOs and error budgets](/guides/slis-slos-and-error-budgets).
