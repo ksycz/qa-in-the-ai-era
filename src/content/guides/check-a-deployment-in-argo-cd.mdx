@@ -1,12 +1,12 @@
 ---
 title: "How to check a deployment in Argo CD"
-description: Step by step checks for a tester when an app is deployed with Argo CD. The revision it tracks, waiting for synced and healthy, reading health per resource, drift, a PostSync smoke test hook that keeps its report, a PreSync gate, what a promotion requires, the way back and notifications. With examples from a real demo setup.
+description: Step by step checks for a tester when an app is deployed with Argo CD. The revision it tracks, waiting for synced and healthy, reading health per resource, drift, a real smoke test in a PostSync hook, a PreSync gate, what a promotion requires, the way back and notifications. With examples from a real demo setup.
 section: quality-gates
 order: 11.5
 format: how-to
 pair: argo-cd-for-testers
 gateJobs: []
-tldr: Find the revision the Application tracks, ask the running app for its version, and compare both with what you tested. From a pipeline, run argocd app wait with --sync, --health and a timeout. Read health per resource, because an app's health is only the worst of its direct resources. Check drift with argocd app diff, and read every ignoreDifferences entry. Run smoke tests in a PostSync hook Job whose script fails on a failed request and sends its report out before it exits. If Kargo promotes your versions, check whether a Stage runs a test or only waits for Healthy. Know the way back, rollback or a Git revert, and turn on notifications for failed syncs and degraded health.
+tldr: Find the revision the Application tracks, ask the running app for its version, and compare both with what you tested. From a pipeline, run argocd app wait with --sync, --health and a timeout. Read health per resource, because an app's health is only the worst of its direct resources. Check drift with argocd app diff, and read every ignoreDifferences entry. Run a smoke test in a PostSync hook Job that checks the running version and exits with 1 when the check fails. If Kargo promotes your versions, check whether a Stage runs a test or only waits for Healthy. Know the way back, rollback or a Git revert, and turn on notifications for failed syncs and degraded health.
 author: Katarzyna Vaňous
 reviewed: 2026-12-15
 tags: [quality gates, argo cd, gitops, kubernetes, kargo, smoke tests, how-to]
@@ -20,6 +20,12 @@ labs:
   - lab: release-demo-gitops
     label: env/staging/values.yaml · the image tag staging should run
     path: env/staging/values.yaml
+  - lab: release-demo-gitops
+    label: smoke-test.yaml · the PostSync hook that runs after every sync
+    path: chart/templates/smoke-test.yaml
+  - lab: release-demo-gitops
+    label: smoke-test.mjs · the check it runs
+    path: chart/files/smoke-test.mjs
   - lab: release-demo-gitops
     label: kargo/stages.yaml · which versions each environment accepts
     path: kargo/stages.yaml
@@ -35,8 +41,8 @@ This page is for testers and leads on a team that deploys with Argo CD. You need
 **What is real here, and what is an illustration.**
 
 - **From the lab:** the snippets with a "View in repo" link. They are real files from two demo repositories, `release-demo-gitops` (Argo CD and Kargo) and `release-demo-app` (the service), read at a pinned commit.
-- **Illustrations:** the hooks in steps 5 and 6. The lab has no PreSync or PostSync hooks. The hook is based on the examples in the Argo CD docs.
-- **Not run:** nothing on this page was run against a cluster, the lab included. The commands and flags are from the Argo CD command reference.
+- **Illustration:** the short script in step 5 that uploads a report. The lab's smoke test writes only logs.
+- **Not run on a cluster:** nothing on this page was, the lab included. The commands and flags are from the Argo CD command reference. We did run the smoke test script from step 5 on a laptop, against the app's code.
 
 `my-app` stands for your Application's name. In the lab the names are `release-demo-dev`, `release-demo-staging` and `release-demo-prod`.
 
@@ -64,7 +70,7 @@ The revision tells you which manifests are deployed. To see which build answers,
 
 <LabSnippet lab="release-demo-app" path="src/app.mjs" lines="3-7" />
 
-The CI build sets `APP_VERSION` from the release tag, so tag `v0.2.0` gives `0.2.0`. The file in Git says what staging should run:
+The CI build sets `APP_VERSION` from the release tag, so the answer should match the image tag. The file in Git says what staging should run:
 
 <LabSnippet lab="release-demo-gitops" path="env/staging/values.yaml" lines="4-5" />
 
@@ -78,7 +84,7 @@ kubectl port-forward service/release-demo 8082:80 -n release-demo-staging
 curl -s http://localhost:8082/health
 ```
 
-From the code and the tag at the pinned commit, the answer should be `{"status":"ok","version":"0.2.0"}`. Compare three values: the version you tested, the tag in Git and the version the app returns. If your app doesn't show its version, ask for it. It is a small change, and it answers the first question of every bug report.
+Compare three values: the version you tested, the tag in Git and the version the app returns. They may not be spelled the same. The lab's image `0.2.0` was built with `APP_VERSION` set to `v0.2.0`, so it answers `{"status":"ok","version":"v0.2.0"}`. From `0.2.1` on, the "v" is gone. A check that compares the text exactly would fail a good deploy here. If your app doesn't show its version, ask for it. It is a small change, and it answers the first question of every bug report.
 
 The version covers the image only. A change to the chart, such as a new setting or a new limit, deploys under the same version. In the lab all environments track `main` and share one chart, so check the chart's history too.
 
@@ -133,51 +139,42 @@ Ask whether `selfHeal` is on. If it is off, which is the default, a change made 
 
 ### 5. Add a smoke test as a PostSync hook
 
-This step is an illustration. The lab has no hook like it.
+A PostSync hook runs after the manifests are applied and every resource is Healthy [11]. If it fails, the sync is marked failed [11]. The lab has one: a Job that asks the running app for its version.
 
-A PostSync hook runs after the manifests are applied and every resource is Healthy [11]. If it fails, the sync is marked failed [11]. Put this Job in the app's manifests:
+<LabSnippet lab="release-demo-gitops" path="chart/templates/smoke-test.yaml" lines="4-31" />
 
-```yaml title="smoke-test-hook.yaml (illustration)"
-apiVersion: batch/v1
-kind: Job
-metadata:
-  generateName: smoke-test-
-  annotations:
-    argocd.argoproj.io/hook: PostSync
-    # Keep the Job until the next sync, so its logs can be read after a failure.
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
-spec:
-  template:
-    spec:
-      containers:
-        - name: smoke
-          image: registry.example.com/my-app-smoke-tests:1.4.0   # your smoke suite, pinned
-          command: ["sh", "-c"]
-          args:
-            - |
-              npm run smoke || status=$?     # the suite writes its JUnit XML report to /reports
-              ./upload-report /reports       # placeholder: send it to where you keep test evidence
-              exit ${status:-0}              # the test run's exit code decides the phase
-          env:
-            - name: BASE_URL
-              value: http://my-app.my-namespace.svc:8080
-      restartPolicy: Never
-  backoffLimit: 1
+The last line copies in the script. This is the part that decides:
+
+<LabSnippet lab="release-demo-gitops" path="chart/files/smoke-test.mjs" lines="16-41" lang="js" />
+
+It is step 1, done by a script after every sync: does the app answer, and is it the version Git asks for? To add one to your app, copy the shape and change the check. What to look at in review:
+
+- **The exit code.** Argo CD only looks at the hook resource. "A Job that exits with 0 marks the phase as successful" [11]. The lab's script exits 0 only after a check has passed, and 1 in every other case.
+- **It tries more than once.** Old Pods can still answer for a moment after a rollout. One try could fail a good deploy.
+- **It has a time limit.** The sync stays open while the hook runs, and can hit its timeout [11]. The script needs at most about a minute, and `activeDeadlineSeconds` stops the Job after two [17].
+- **The label is its own.** With the app's label, the Service would send users' requests to the test Pod.
+- **The delete policy.** `BeforeHookCreation` deletes the old Job when the next one is created, and is meant for hooks with a fixed `name` [11]. So the logs of the last run stay readable. `HookSucceeded` would delete the Job when the sync succeeds [11]. Don't use `ttlSecondsAfterFinished` on a hook Job: the sync can end up "waiting for a hook that is not there any more" [11].
+- **Safe to run twice.** Hooks run on every sync, including a self-heal and unrelated changes [11]. This one only reads. If yours creates data, make sure the next run still passes.
+
+Read the result of the last run from the Job's logs:
+
+```bash
+kubectl logs job/release-demo-smoke-test -n release-demo-staging
 ```
 
-The shape follows the docs' PostSync example: a Job with `generateName`, the hook annotation and `restartPolicy: Never` [11]. What to check in review:
+**Adding the hook doesn't run it.** The lab's README says Argo CD leaves hooks out of the sync status, and automated sync starts only when the app is OutOfSync [10]. So a new or changed hook first runs at the next deploy. To run it sooner, start a full sync by hand with `argocd app sync my-app`.
 
-- **The exit code.** Argo CD only looks at the hook resource. "A Job that exits with 0 marks the phase as successful" [11]. The script keeps the test run's exit code and ends with it, after the upload.
-- **The report leaves the Job.** Argo CD records only whether the phase worked [11]. The upload step is a placeholder: use whatever your team uses to store test results.
-- **The delete policy.** `BeforeHookCreation` is the default, and deletes the old hook when the next one is created [11]. `HookSucceeded` would delete the Job when the sync succeeds [11]. Don't use `ttlSecondsAfterFinished` on a hook Job: the sync can end up "waiting for a hook that is not there any more" [11].
-- **Safe to run twice.** Hooks run on every sync, including a self-heal and unrelated changes [11]. A smoke test must not leave data behind that breaks the next run.
-- **Short.** The sync stays open while the hook runs, and can hit its timeout [11]. Give the test runner its own time limit.
+**If you need a report as evidence,** logs are not enough: the next sync deletes them. Argo CD records only whether the phase worked [11]. With a bigger test suite, send the report out before the Job exits, and keep the test run's exit code:
 
-If you use a bare Pod as the hook instead of a Job, a Pod with `restartPolicy: Never` counts as Healthy only once it has succeeded [7]. Either way, the sync stays open while the hook runs [11].
+```sh title="hook script (illustration)"
+npm run smoke || status=$?     # the suite writes its JUnit XML report to /reports
+./upload-report /reports       # placeholder: send it to where you keep test evidence
+exit ${status:-0}              # the test run's exit code decides the phase
+```
 
 ### 6. Add a gate as a PreSync hook (optional)
 
-The lab has no PreSync hook either. A PreSync hook runs before the manifests are applied. If it fails, "the whole sync operation will stop preventing the deployment from taking place" [11]. Use it for a check that must pass before anything changes, for example that a dependency the new version needs is there.
+The lab has no PreSync hook. A PreSync hook runs before the manifests are applied. If it fails, "the whole sync operation will stop preventing the deployment from taking place" [11]. Use it for a check that must pass before anything changes, for example that a dependency the new version needs is there.
 
 Two rules from the docs [11]:
 
@@ -196,7 +193,7 @@ Only dev takes new versions without a person:
 
 If your team uses Kargo, ask:
 
-- **Does the Stage define `verification`?** If it doesn't, "successful verification is implicitly contingent on the Applications reaching a Healthy state" [15]. The lab's Stages don't define it, so a version can go from dev to staging to prod with no test after the deploy. A person has to start the last two promotions.
+- **Does the Stage define `verification`?** If it doesn't, "successful verification is implicitly contingent on the Applications reaching a Healthy state" [15]. The lab's Stages don't define it. The only test after a deploy there is the smoke test from step 5. The lab's README says that when it fails, the promotion that started the sync fails too. The Kargo docs we read don't describe that case, so try it on your setup. A person has to start the last two promotions.
 - **What does the verification run?** It can run test scripts, query monitoring or send HTTP requests [15]. Ask to see the last result.
 - **Who can approve Freight by hand?** A manual approval bypasses the verification [16].
 - **Which commits are promotions?** In the lab, each one has a message such as "Promote release-demo 0.2.0 to staging". That gives you a dated list of what went where.
@@ -233,14 +230,15 @@ Ask for these Argo CD notification triggers on your environments [14]:
 On a test environment. If you don't have one, the README of `release-demo-gitops` explains how to run the lab on a laptop.
 
 - **Compare the versions** from step 1 right after a deploy. The app should return the version you tested.
-- **Break the smoke test on purpose**, for example with a wrong `BASE_URL`. The sync should end as failed, the Job's logs should show the failed request, and the report should reach your evidence store.
+- **Break the smoke test on purpose**, for example with a wrong `EXPECTED_VERSION`, and start a sync by hand. The sync should end as failed, and the Job's logs should show both versions. Do it where only a test environment reads the change. In the lab all environments share one chart, so a broken test on `main` would also fail the next deploy to prod.
 - **Change a field by hand** with `kubectl edit`. The app should show OutOfSync, and `argocd app diff` should exit with 1. With `selfHeal` on, Argo CD should put it back, and the smoke test should run again.
 - **Practise the way back.** Roll back, or revert in Git, and check that the old version runs and the smoke test passes.
 - **Check the notifications reach someone.** A failed sync nobody reads is not a gate.
 
 Limits:
 
-- **Not run.** The commands and the hook have not run against a cluster for this page. We read the lab's files, and didn't start the lab. Check the flags against your Argo CD version.
+- **Not run on a cluster.** The commands and the hook have not run against one for this page. Outside a cluster, the smoke test script passed against the app's code for versions 0.1.0, 0.2.0 and 0.2.1. It failed, as it should, on a wrong version, a 500 and no answer. Check the flags against your Argo CD version.
+- **The lab's smoke test is small.** It proves that the app answers and which version it is. `/health` returns a fixed "ok", so it doesn't prove that a feature works. Add a request your users depend on.
 - **Health is not a test.** Steps 2 and 3 tell you Kubernetes rolled the app out. Only tests tell you it works: a hook (step 5), tests after step 2, or a verification in Kargo (step 7).
 - **A version is what the build says it is.** `/health` returns the value the CI build put in. It doesn't prove which commit the image was built from.
 - **A PostSync failure doesn't undo the deploy.** The version is live while you find out what broke.
@@ -253,13 +251,14 @@ Limits:
 - **Testing the old version.** Right after a push, "synced and healthy" can still mean the previous commit. Check the version first.
 - **`argocd app wait` without `--timeout`.** A stuck app holds the pipeline.
 - **A smoke script that exits 0 after a failed test.** The phase passes [11].
-- **`hook-delete-policy: HookSucceeded` with no upload.** The Job, and its logs, are deleted when the sync succeeds [11].
+- **Waiting for a new hook to run.** Merging it starts no sync. It runs at the next one.
+- **Treating the Job's logs as evidence.** With `HookSucceeded` they go when the sync succeeds, with `BeforeHookCreation` at the next sync [11].
 - **A hook that isn't safe to run twice.** Every sync runs it [11].
 - **Planning `argocd app rollback` with auto-sync on.** It is blocked [10].
 
 ## Sources
 
-Fetched and checked on 2026-12-14 (the "stable" Argo CD docs) and 2026-12-15 (the Kargo docs). Quotes are in `docs/drafts/argo-cd-for-testers.sources.md`. The lab files are examples, not sources.
+Fetched and checked on 2026-12-14 (the "stable" Argo CD docs) and 2026-12-15 (the Kargo and Kubernetes docs). Quotes are in `docs/drafts/argo-cd-for-testers.sources.md`. The lab files are examples, not sources.
 
 | # | Source | What it supports |
 |---|---|---|
@@ -272,12 +271,13 @@ Fetched and checked on 2026-12-14 (the "stable" Argo CD docs) and 2026-12-15 (th
 | 7 | [Argo CD: Resource Health](https://argo-cd.readthedocs.io/en/stable/operator-manual/health/) | Worst of immediate children; no inheritance; custom resources; `ignore-healthcheck`; Pod hooks |
 | 8 | [Argo CD: argocd app diff](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_diff/) | Exit codes; Secrets ignored |
 | 9 | [Argo CD: Diffing Customization](https://argo-cd.readthedocs.io/en/stable/user-guide/diffing/) | `ignoreDifferences` |
-| 10 | [Argo CD: Automated Sync Policy](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/) | Self-heal off by default; rollback blocked with auto-sync |
-| 11 | [Argo CD: Sync Phases and Waves](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-waves/) | PreSync and PostSync; failed hooks; PostSync example; delete policies; `ttlSecondsAfterFinished`; exit 0; every sync; Secrets after PreSync; waves |
+| 10 | [Argo CD: Automated Sync Policy](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/) | Self-heal off by default; automated sync only when OutOfSync; rollback blocked with auto-sync |
+| 11 | [Argo CD: Sync Phases and Waves](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-waves/) | PreSync and PostSync; failed hooks; delete policies; `ttlSecondsAfterFinished`; exit 0; every sync; Secrets after PreSync; waves |
 | 12 | [Argo CD: argocd app rollback](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_rollback/) | Rollback by History ID, or to the previous version |
 | 13 | [Argo CD: Selective Sync](https://argo-cd.readthedocs.io/en/stable/user-guide/selective_sync/) | Not in history, no rollback, no hooks |
 | 14 | [Argo CD: Notifications catalog](https://argo-cd.readthedocs.io/en/stable/operator-manual/notifications/catalog/) | Triggers |
 | 15 | [Kargo: Verifying Freight in a Stage](https://docs.kargo.io/user-guide/how-to-guides/verification) | Without verification, Healthy counts; what a verification can run |
 | 16 | [Kargo: Working with Freight](https://docs.kargo.io/user-guide/how-to-guides/working-with-freight) | Manual approval bypasses verification |
+| 17 | [Kubernetes: Jobs](https://kubernetes.io/docs/concepts/workloads/controllers/job/) | `activeDeadlineSeconds` ends a Job that runs too long |
 
 <LabLinks labs={frontmatter.labs} />
