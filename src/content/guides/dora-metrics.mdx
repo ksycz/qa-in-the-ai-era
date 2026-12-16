@@ -1,0 +1,179 @@
+---
+title: "DORA metrics: what the five delivery numbers tell a tester"
+description: The five software delivery metrics from DORA, Google Cloud's research programme. What each one measures, how four metrics became five, what a tester can do to move them, what they can't tell you, and what DORA's research found about AI-assisted development.
+section: leading
+order: 3
+format: concept
+gateJobs: []
+tldr: "DORA's five metrics describe how software gets delivered: change lead time, deployment frequency, failed deployment recovery time, change fail rate and deployment rework rate. Three are about throughput and two about instability, and DORA's research finds that teams which are fast are usually stable too. The numbers belong to the whole team. A tester moves them through practices: a fast gate that people trust, small changes, tests that come from the requirement, and a new test for each bug that got out. DORA's research on AI found more instability where AI use grew, so read the instability numbers next to the speed numbers."
+author: Katarzyna Vaňous
+reviewed: 2026-12-16
+tags: [DORA metrics, change fail rate, deployment frequency, change lead time, recovery time, rework rate, metrics, AI-assisted development]
+labs: []
+status: draft
+---
+
+## Why it matters
+
+A team starts using a coding agent. Three months later the head of engineering shows a slide: deployments are up, and so is the change fail rate. Somebody asks: "Isn't that a testing problem?"
+
+To answer, a tester needs to know what these numbers are, who they belong to, and what the research behind them says. This page covers that.
+
+One thing first, because the name causes confusion. **DORA** here is a research programme run by Google Cloud [1]. It studies how teams deliver software. It is not [DORA, the EU regulation](/guides/dora-for-testers) for financial companies. The two have nothing to do with each other.
+
+*(Every number in the examples on this page is made up. Numbers from a source have a source number next to them.)*
+
+## How it works
+
+### Five metrics in two groups
+
+DORA measures software delivery with five metrics [1]. It puts them in two groups: **throughput**, which is how many changes can move through the system in a period of time, and **instability**, which is how well the deployments go [1].
+
+| Metric | Group | DORA's definition [1] | In plain words |
+|---|---|---|---|
+| **Change lead time** | Throughput | "The amount of time it takes for a change to go from committed to version control to deployed in production." | How long does a finished change wait before users have it? |
+| **Deployment frequency** | Throughput | "The number of deployments over a given period or the time between deployments." | How often do we release? |
+| **Failed deployment recovery time** | Throughput | "The time it takes to recover from a deployment that fails and requires immediate intervention." | When a release breaks something, how fast is it fixed? |
+| **Change fail rate** | Instability | "The ratio of deployments that require immediate intervention following a deployment." | How many releases break something? |
+| **Deployment rework rate** | Instability | "The ratio of deployments that are unplanned but happen as a result of an incident in production." | How many releases exist only to repair an earlier one? |
+
+A worked example, with made-up numbers. In one month a team deploys 20 times. That is the deployment frequency: about one deployment per working day.
+
+- A change is committed on Monday at 10:00 and deployed on Tuesday at 15:00. Its change lead time is 29 hours.
+- 3 of the 20 deployments needed a rollback or a hotfix. The change fail rate is 3 ÷ 20 = 15%.
+- One of them failed at 14:00 and the service was back at 14:40. Its recovery time is 40 minutes.
+- 2 of the 20 deployments were unplanned, and happened because of an incident. The rework rate is 2 ÷ 20 = 10%.
+
+DORA's definitions are short. They don't say what counts as "immediate intervention", or where the clock starts and stops. Write that down for your team before you count. [Measure quality without vanity metrics](/guides/measure-quality-without-vanity-metrics) shows how, for the change fail rate and the time to restore. *(Author's advice.)*
+
+### Four metrics became five
+
+Many articles still talk about "the four key metrics". That was true for years. The history, from DORA's own account [2]:
+
+- **2014.** The first study starts with four variables: deployment frequency, lead time for changes, mean time to recover (MTTR) and change fail rate.
+- **2015.** Two groups appear: throughput and stability.
+- **2023.** MTTR is renamed and redefined as failed deployment recovery time. The old definition didn't separate a failure caused by a change from one with an outside cause, "such as a data center outage" [2].
+- **2024.** A fifth metric is added, the deployment rework rate.
+
+So an older text that says "MTTR" and a new one that says "failed deployment recovery time" are not talking about quite the same thing. The new one counts only failures that a change caused.
+
+### Fast and stable go together
+
+You might expect a trade: release more often, and more goes wrong. DORA's research says otherwise. It "has repeatedly demonstrated that speed and stability are not tradeoffs", and top performers do well on all five metrics [1].
+
+That matters for testers. "We need more time to test, so we release less often" is not what the research supports. Small changes that are released often are easier to test, to review and to roll back. DORA names small changes as a common way to improve all five metrics [1].
+
+### The metrics follow the practices
+
+DORA describes its metrics as lagging indicators for "software development and delivery practices" [1]. In other words, you don't change the number directly. You change how the team works, and the number follows later.
+
+DORA's page on test automation lists practices its research connects with better results [3]. Several are a tester's daily work:
+
+- Testers work next to developers during the whole delivery process. DORA adds that "tester" is a role, "not necessarily a full-time job" [3].
+- Manual testing, such as exploratory and usability testing, continues during delivery [3].
+- The test suite stays fast. Developers should get feedback from automated tests "in less than ten minutes" [3].
+- Tests are reliable. DORA's words: "don't tolerate flaky tests" [3].
+- Somebody keeps reviewing and improving the test suites [3].
+
+It also says who should own the automated tests: results are better when developers are "primarily responsible" for creating and maintaining them [3]. Testers don't lose their job by that. DORA says that testers and QA teams "continue to have an important role" [3].
+
+### What a tester can move
+
+*(This table is the author's reasoning. It builds on the practices above.)*
+
+| Metric | What slows it down or makes it worse | What a tester can do |
+|---|---|---|
+| Change lead time | A slow gate. Tests that fail at random and get re-run. A manual regression phase before each release. | [Make the gate faster](/guides/faster-quality-gates) without removing what it catches. Fix or quarantine [flaky tests](/guides/flaky-tests). |
+| Deployment frequency | Large changes. A release that nobody trusts without a long check. | Ask for [smaller pull requests](/guides/pull-request-size). Make the automated checks good enough to trust. |
+| Failed deployment recovery time | Nobody notices the failure. The rollback was never tried. | Run [smoke tests](/guides/smoke-tests) after each deployment. Try the rollback before you need it. |
+| Change fail rate | Tests that pass on wrong code. Risky flows with no test. | Write [tests from the requirement](/guides/tests-from-requirements). Test [the highest risks first](/guides/risk-based-testing). Check the tests with [mutation testing](/guides/mutation-testing). |
+| Deployment rework rate | The same kind of bug comes back. | Add a test for each bug that got out, at the fastest level that can catch it. |
+
+The last row is close to DORA's own advice. When defects are found in production, "the pipeline must be improved, perhaps by adding or updating tests" [3].
+
+### Whose numbers are they?
+
+Back to the question from the start: "Isn't that a testing problem?"
+
+The five metrics describe one application or service and the whole team that delivers it. DORA says they are "best suited for measuring one application or service at a time" [1]. It also warns against giving separate metrics to separate teams, because that leads to "friction and finger-pointing" [1].
+
+So the change fail rate is not the QA team's number, and deployment frequency is not the developers' number. If testers are judged on the change fail rate alone, the easy way to improve it is to block releases. Then deployment frequency falls. *(The last two sentences are the author's reasoning.)*
+
+### What the metrics can't tell you
+
+*(Author's reasoning.)*
+
+- **Whether the product does the right thing.** A team can deliver the wrong feature quickly and without one failed deployment.
+- **Bugs that need no immediate fix.** A wrong total on an invoice may be found three weeks later. No deployment "failed", so the change fail rate doesn't move. Count [escaped defects](/guides/quality-metrics) next to it.
+- **Why a number moved.** The metric shows that deployments fail more often. It doesn't show which tests are missing.
+- **How two teams compare.** DORA warns that comparing very different applications "can be misleading" [1].
+
+### How to start
+
+DORA's advice is to begin with a conversation and a baseline, not with a dashboard. Building integrations to get precise data "might not be worth the initial investment" [1].
+
+1. **Take the DORA Quick Check** together, as a team. It is five multiple-choice questions [4].
+2. **Talk about where changes wait.** DORA suggests mapping the delivery process [1].
+3. **Pick the biggest bottleneck,** and agree on one improvement [1].
+4. **Do the work, and check again** [1].
+
+For the plan in step 3, DORA gives two examples of things to measure, and both are close to testing: "how long code reviews take or the quality of your tests" [1].
+
+## What changes with AI
+
+DORA has published several reports on AI in software development. A summary of what they say, and what it means for a tester.
+
+- **More AI use went together with less stability.** DORA's report on generative AI found that a 25% increase in AI adoption "is associated with a 1.5% decrease in delivery throughput and a 7.2% decrease in delivery stability" [5]. "Associated with" is not "causes". It is also an average over many teams, and may not be true for yours.
+- **DORA's explanation is the size of changes.** AI makes it quick to write code, and that "often leads to larger batch sizes, which are slower to review and more prone to creating system instability" [5].
+- **In 2025 throughput improved, and stability still suffered.** DORA sums up its 2025 report this way: AI "improves throughput, but often at the cost of stability if your foundation isn't solid" [6]. The report calls AI "an amplifier" of the strengths and weaknesses a team already has [7].
+- **Small changes are the countermeasure DORA names.** Working in small batches "acts as a safety net for AI adoption" [8]. DORA also warns against very large pull requests from AI tools: reviewing machine-written code "may be higher per line" in effort than reviewing code a person wrote [8]. A [pull request size check](/guides/set-up-a-pull-request-size-check) is one way to hold that line.
+- **Testing is part of DORA's answer.** Because AI can produce a lot of code fast, organisations "must reinforce safeguards like automated testing and fast code reviews" [5].
+
+What a tester does with this. *(Author's reasoning.)*
+
+- **Read the two groups together.** If deployment frequency goes up after an AI rollout, look at the change fail rate and the rework rate for the same weeks.
+- **Get a baseline before the rollout.** Without numbers from before, nobody can say what the tool changed.
+- **Watch the size of changes and the time for review.** They move before the instability numbers do.
+- **Don't accept "more deployments" as proof that the tool works.** An agent can open many small pull requests. Frequency goes up, and it says nothing about what reached users.
+
+## Pitfalls
+
+The first six come from DORA's own list of pitfalls [1]. The rest are the author's.
+
+- **A metric as a goal.** A statement like "Every application must deploy multiple times per day by year's end" makes it more likely that teams "try to game the metrics" [1].
+- **One metric that rules them all.** Use several, with some tension between them.
+- **"We are regulated, so this isn't for us."** DORA calls this using your industry as a shield.
+- **Comparing a mobile app with a mainframe system.** The context is different.
+- **A separate metric for each team.** All five belong to everyone who delivers the application.
+- **Measuring instead of improving.** A perfect dashboard changes nothing.
+- **Mixing up the two DORAs.** In a bank or a fintech, "DORA" in a meeting may mean the EU regulation. Ask which one.
+- **Reading old benchmarks as current.** The definitions changed in 2023 and 2024 [2]. A number from an older article may count something else.
+- **Blaming testing for the change fail rate.** It is a result of how the whole team works.
+
+## Remember
+
+- DORA is a research programme run by Google Cloud. It is not the EU regulation with the same name.
+- Five metrics: change lead time, deployment frequency, failed deployment recovery time, change fail rate, deployment rework rate.
+- Three measure throughput and two measure instability. Good teams do well on both.
+- "Four key metrics" and "MTTR" are the older version.
+- The metrics belong to the whole team and to one application. Don't use them to compare teams or to rate people.
+- A tester moves them through practices: a fast gate people trust, small changes, tests from the requirement, a test for each bug that got out.
+- They don't show whether the product is right. Read them with escaped defects.
+- With AI, watch instability next to speed, and start from a baseline.
+
+## Sources
+
+All fetched and checked on 2026-12-16.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [DORA: software delivery performance metrics](https://dora.dev/guides/dora-metrics/) | The five metrics, their definitions and the two groups; speed and stability; lagging indicators; one application at a time; the list of pitfalls; small changes; the steps to start |
+| 2 | [DORA: A history of DORA's software delivery metrics](https://dora.dev/insights/dora-metrics-history/) | Four variables in 2014; throughput and stability in 2015; MTTR redefined in 2023 and why; the rework rate added in 2024 |
+| 3 | [DORA capabilities: Test automation](https://dora.dev/capabilities/test-automation/) | Testers next to developers; manual testing during delivery; feedback in less than ten minutes; flaky tests; who owns the automated tests; improving the pipeline after a defect in production |
+| 4 | [DORA Quick Check](https://dora.dev/quickcheck/) | Five multiple-choice questions |
+| 5 | [DORA: Impact of Generative AI in Software Development](https://dora.dev/ai/gen-ai-report/report/) | 25% more AI adoption goes with 1.5% lower throughput and 7.2% lower stability; larger batch sizes; automated testing and fast code reviews as safeguards |
+| 6 | [DORA 2025: Year in review](https://dora.dev/insights/dora-2025-year-in-review/) | The 2025 report in one sentence: better throughput, often at the cost of stability |
+| 7 | [DORA: State of AI-assisted Software Development 2025](https://dora.dev/research/2025/dora-report/) | AI as an amplifier of existing strengths and weaknesses |
+| 8 | [DORA capabilities: Working in small batches](https://dora.dev/capabilities/working-in-small-batches/) | Small batches as a safety net for AI adoption; the effort of reviewing machine-written code |
+
+Related pages: [Quality metrics: which question does each one answer?](/guides/quality-metrics), [Measure quality without vanity metrics](/guides/measure-quality-without-vanity-metrics), [Faster quality gates](/guides/faster-quality-gates), [Pull request size](/guides/pull-request-size), [Smoke tests](/guides/smoke-tests), [Flaky tests](/guides/flaky-tests), [DORA for testers](/guides/dora-for-testers) (the EU regulation).
