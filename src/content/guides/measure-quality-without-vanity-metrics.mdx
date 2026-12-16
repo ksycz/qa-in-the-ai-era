@@ -1,0 +1,302 @@
+---
+title: Measure quality without vanity metrics
+description: Set up four numbers that say something about quality. Escaped defects, change fail rate, time to restore and the mutation score trend, each with a written definition, a place the data comes from and a way to read its direction. Plus what to do with test counts and coverage.
+section: leading
+order: 2.5
+format: how-to
+pair: quality-metrics
+gateJobs: []
+tldr: "Write a short definition for each number before you count anything. Add a \"found in\" field to bug reports, and count escaped defects by severity. Keep a list of deployments that says which ones failed and when each was fixed. It gives you the change fail rate and the time to restore. Run mutation testing on the same code every night and keep the score. Compare the last four weeks with the four before, and call a small change steady. Keep test counts and coverage as diagnostics, never as targets."
+author: Katarzyna Vaňous
+reviewed: 2026-12-16
+tags: [metrics, escaped defects, change fail rate, time to restore, mutation score, DORA metrics, coverage, reporting, templates]
+labs:
+  - lab: quality-golden-path
+    label: src/dashboard-metrics.ts · the four headline numbers and their trends
+    path: src/dashboard-metrics.ts
+  - lab: quality-golden-path
+    label: dashboard/data.json · the synthetic weeks the dashboard is built from
+    path: dashboard/data.json
+  - lab: quality-golden-path
+    label: stryker.config.mjs · the JSON report and the mutation bar
+    path: stryker.config.mjs
+  - lab: quality-golden-path
+    label: README.md · the nightly full mutation run
+    path: README.md
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Before you start
+
+This page is for a QA engineer or QA lead who reports on quality, and wants numbers that lead to a decision. A **vanity metric** is a number that looks good and changes nothing you do, such as a test count. *(That wording is the author's.)*
+
+Three questions help you spot one. *(The test is the author's.)*
+
+1. Can the number go up while users are worse off?
+2. Can someone raise it without doing the real work?
+3. Would you decide anything differently if it moved?
+
+If the answers are yes, yes and no, it is a vanity metric. A test count is the usual example. It goes up when someone adds tests that check nothing, and no decision depends on it. The same number can still be useful as a diagnostic. Step 7 shows how.
+
+You need:
+
+- a bug tracker where you can add a field or a label (this page uses GitHub Issues as the example);
+- a record of deployments or releases. A shared spreadsheet is enough to start;
+- for step 5, mutation testing that already runs. [Mutation testing](/guides/mutation-testing) explains how to start.
+
+For what each metric means, what it can't tell you and how it gets gamed, read [Quality metrics: which question does each one answer?](/guides/quality-metrics) first. This page is the steps.
+
+**What is real here, and what is an illustration.**
+
+- **From the lab:** the snippets with a "View in repo" link. They are real files from the `quality-golden-path` lab, read at a pinned commit. The code is real and has tests. The weekly numbers it reads are synthetic, and the lab's data file says so.
+- **Illustration:** the definition card, the issue form field, the deployment list and the report. They are not from a lab.
+- **Numbers:** the numbers in steps 2, 3, 5 and 6 that name the lab are worked out from its synthetic weeks. Every other number is made up.
+
+## Decide what to measure
+
+### 1. Write a definition before you count
+
+Two people who count "escaped defects" without a definition get two different numbers. So write one card per metric, and keep it in the repo, where a change to it is reviewed like code. *(The card is the author's suggestion.)*
+
+```yaml
+# metrics/escaped-defects.yaml (an illustration, not a standard format)
+name: Escaped defects
+question: What reached users?
+counts: a bug found in production, in a flow our tests are meant to cover
+does_not_count: [feature requests, bugs in third-party services, duplicates]
+split_by: severity
+source: GitHub Issues with the label "found in: production"
+window: the last 4 weeks, compared with the 4 weeks before
+read_with: risk coverage
+who_reads_it: QA lead and product owner, once a month
+decision: a Severity 1 escape stops feature work until its missing test exists
+changed: 2026-12-16, first version
+```
+
+The `decision` line matters most. If you can't fill it in, you may not need the metric. The `changed` line is there because a new definition moves the number. Without the date, the jump looks like a change in quality.
+
+This page sets up four numbers:
+
+| Number | The question it answers | Read it with |
+|---|---|---|
+| Escaped defects | What reached users? | Risk coverage |
+| Change fail rate | How often does a deployment go wrong? | Deployment frequency |
+| Time to restore | When one goes wrong, how long are users affected? | Change fail rate |
+| Mutation score trend | Would our tests notice a bug? | The files left out of the run |
+
+Two of the names need a note. DORA, Google Cloud's research programme, calls the second one **change fail rate**. Many teams say "change failure rate", and so does the lab's code. DORA's current name for the third is **failed deployment recovery time**. Until 2023 it was "mean time to recover (MTTR)" or "time to restore service" [3]. *(This is not [DORA, the EU regulation](/guides/dora-for-testers).)*
+
+## Collect the four numbers
+
+### 2. Escaped defects: add one field to the bug report
+
+The ISTQB Glossary defines an escaped defect as "a defect that is not detected by a test activity that is supposed to find it" [1]. To count them, each bug report has to say where the bug was found. Add a required dropdown to the bug form. In a GitHub issue form it looks like this [5]:
+
+```yaml
+# Part of .github/ISSUE_TEMPLATE/bug.yml (an illustration)
+- type: dropdown
+  id: found-in
+  attributes:
+    label: Where was it found?
+    options:
+      - Code review
+      - A test in CI
+      - Testing before release
+      - Production
+  validations:
+    required: true
+```
+
+GitHub turns the form's answers into the text of the issue [5]. They are not labels. To count with a filter, also add a label such as `found in: production` at triage. [Write a bug report](/guides/write-a-bug-report) has a full form, and [Triage bugs](/guides/triage-bugs) has the severity scale.
+
+Then count, per month and per severity. With the GitHub CLI [6]:
+
+```bash
+gh issue list --state all \
+  --label "found in: production" --label "severity: S1" \
+  --search "created:2026-11-01..2026-11-30" \
+  --limit 200 --json number,title,createdAt
+```
+
+`--state all` matters: the default is open issues only, so fixed bugs would drop out of the count [6]. Add `--jq length` to get just the number. We ran this command against a public repository with other labels. The label names here are examples.
+
+A team that releases twice as often will usually see more bugs in total. So divide by releases. The lab does this for its most serious bugs:
+
+<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="71-76" />
+
+With the lab's synthetic weeks, that is 2 escaped defects in 199 releases, or 1.0 per 100 releases. In the four weeks before it was 3 in 182, or 1.6.
+
+Two rules keep the number honest. *(Author's reasoning.)*
+
+- **With numbers this small, show the list.** "2 this month" is two bugs with names. Write them under the number.
+- **Every escaped defect gets an answer to one question:** which check should have caught it? The answer becomes a test or a gate. Without that, the count is only a score.
+
+### 3. Change fail rate: keep a list of deployments
+
+DORA defines change fail rate as "the ratio of deployments that require immediate intervention following a deployment", likely a rollback or a "hotfix" [2]. So you need two counts: all deployments, and the ones that needed someone to step in.
+
+Write down what "immediate intervention" means for your team before you count. A starting list *(the author's suggestion)*: a rollback, a hotfix, a feature flag switched off because of the change, or an incident opened because of the change.
+
+Then keep a list. A spreadsheet works. An illustration:
+
+| Deployed (UTC) | Version | Failed? | What was done | Service restored (UTC) |
+|---|---|---|---|---|
+| 2 Dec, 09:10 | `a1b2c3d` | no | | |
+| 2 Dec, 14:30 | `d4e5f6a` | yes | rollback | 2 Dec, 14:52 |
+| 3 Dec, 10:05 | `b7c8d9e` | no | | |
+| 4 Dec, 11:20 | `f0a1b2c` | yes | hotfix `c3d4e5f` | 4 Dec, 13:05 |
+| 4 Dec, 13:05 | `c3d4e5f` | no | | |
+
+That is 2 failed out of 5, or 40%. With five deployments, write "2 of 5", not "40%". The hotfix is a deployment too, and it is unplanned. DORA counts such deployments in a separate metric, the deployment rework rate [2].
+
+The lab computes the rate from weekly totals:
+
+<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="64-69" />
+
+With its synthetic weeks, the last four weeks have 15 failed releases out of 199, or 7.5%. The four weeks before had 18 out of 182, or 9.9%.
+
+Three things to keep in mind:
+
+- **One application at a time.** DORA says the metrics are "best suited for measuring one application or service at a time" [2]. Don't add up a mobile app and a batch job.
+- **Don't build a data pipeline first.** DORA lists "focusing on measurement at the expense of improvement" as a pitfall, and suggests that it may be better to start with conversations [2]. A list kept by hand for a month already shows a lot.
+- **This is not the testers' number.** DORA warns that giving teams separate metrics "can lead to friction and finger-pointing" [2]. QA can lower it with better checks before the merge. The whole team owns it.
+
+### 4. Time to restore: use the same list
+
+DORA's definition is "the time it takes to recover from a deployment that fails and requires immediate intervention" [2]. It covers only failures that a change caused. DORA redefined it in 2023 because the older "mean time to recover" didn't tell a failed change apart from an outside cause, "such as a data center outage" [3].
+
+The definition is one sentence, so you choose where the clock starts and stops. Write the choice on the definition card. A simple one *(the author's suggestion)*: it starts when the failed version is deployed, and stops when users are served correctly again.
+
+In the list above, the two failures took 22 minutes and 1 hour 45 minutes.
+
+- **With few failures, list each one.** The average of 22 minutes and 105 minutes is about an hour, and no failure took an hour.
+- **With many, report the middle value (the median) and the longest.** One long outage disappears in an average. *(Author's reasoning.)*
+- **Starting at the deployment includes the time nobody noticed.** That is on purpose. If most of the time passes before anyone notices, the fix is better monitoring, not a faster rollback. [SLIs, SLOs and error budgets](/guides/slis-slos-and-error-budgets) covers what to watch.
+
+The lab's dashboard doesn't compute this number. Its weekly data has releases and failed releases, and no recovery times.
+
+### 5. Mutation score trend: same code, every night
+
+The mutation score is the mutants your tests detected, divided by the valid mutants, times 100 [4]. One score says little. A trend needs scores you can compare, and that takes three things. *(The list is the author's reasoning.)*
+
+1. **A full run on a schedule.** A run on a pull request often mutates only the changed files, so each run measures different code. In the lab, pull requests mutate only the changed files, and a nightly workflow runs over everything. The lab's README describes both.
+2. **The same list of files.** A file removed from the run usually raises the score. So do ignored mutants: Stryker says an ignored mutant "will not count against your mutation score" [4]. Keep the `mutate` list in the repo, and look at who changes it.
+3. **A stored result.** Stryker's JSON reporter writes the report to a file, by default `reports/mutation/mutation.json` [7]. Keep the score, the date and the commit somewhere that lasts. The lab keeps each run's result as a workflow artifact, and its README notes that those are deleted after 90 days.
+
+The lab's settings, with the file list, the JSON report and the bar:
+
+<LabSnippet lab="quality-golden-path" path="stryker.config.mjs" lines="18-23" lang="js" />
+
+The `break` threshold is the gate: below it, "Stryker will exit with exit code 1" [7]. The trend has a different job. It shows where the score is going, on which code, long before it reaches the bar.
+
+Stryker also has a hosted dashboard that keeps a report per branch or commit and gives you a badge [8]. We didn't use it for this page.
+
+Read the trend next to what it costs. In the lab's synthetic weeks, the mutation score is 70 in the week before the mutation gate is switched on, and 84 four weeks later. The lab's own data file records the other side:
+
+<LabSnippet lab="quality-golden-path" path="dashboard/data.json" lines="47-50" lang="json" title="quality-golden-path · dashboard/data.json · what isn't working" />
+
+In the lab the mutation score is a diagnostic, not a headline number. It explains why another number moved.
+
+## Read and report them
+
+### 6. Compare with your own past, and name a steady band
+
+A number on its own invites the question "is that good?" Compare it with the same number before. DORA says the goal is to improve "over time, not to compete against other teams or organizations" [2].
+
+Small changes are noise. Decide in advance how big a change has to be before you call it better or worse. The lab compares the last four weeks with the four before, and each metric has a band that counts as steady:
+
+<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="38-53" />
+
+For the change fail rate the lab's band is 1 percentage point. So 9.9% to 7.5% is "better", and 9.9% to 9.2% would be "steady". The size of the band is a choice. Write it on the definition card.
+
+Measure for a few weeks before you set any target. Without a starting point you can't see a change. *(Author's reasoning.)*
+
+### 7. Move test counts and coverage off the front page
+
+These two are easy to collect, so they are often the first numbers on a dashboard. Keep them, in a smaller place, with a narrower job. *(The table is the author's reasoning, except where a source is given.)*
+
+| Number | Why it misleads | Keep it for | Don't use it as |
+|---|---|---|---|
+| Test count | It grows when someone adds weak tests. An agent can add a hundred in minutes. | A sudden drop. Someone may have deleted or skipped tests. | A target, or proof of progress |
+| Code coverage | It shows that a line ran. It doesn't show that anything checked the result [9]. | The list of risky code that no test runs | A target for people or agents |
+| Pass rate | In a suite that must be green to merge, it is always 100%. | The names of the tests that fail | A summary of quality |
+
+On coverage, a Google article says it "does not guarantee that the covered lines or branches have been tested correctly, it just guarantees that they have been executed by a test" [9]. The same article does recommend a coverage gate. This site and the lab use the mutation score as the gate and coverage as a report. [Statement and branch coverage](/guides/statement-and-branch-coverage) explains the choice, and [No tests removed or skipped](/guides/no-tests-removed) is the gate for the first row.
+
+A practical way to do it: one page with the four numbers, each with its direction and its list. Then a second section called "Diagnostics" with everything else. The lab's data file is built the same way, with a `diagnostics` block for each week.
+
+### 8. Report the number, the direction, the list and a suggestion
+
+A report template *(an illustration, with made-up numbers)*:
+
+> **Quality, November.** Checkout service.
+>
+> **Escaped defects:** 2, both Severity 2 (3 in October). Steady. The two: a wrong VAT rate for Ireland, and a discount code accepted twice. Neither had a test from the requirement.
+>
+> **Change fail rate:** 3 of 41 deployments (5 of 38 in October). Better.
+>
+> **Time to restore:** 12, 25 and 95 minutes. The 95 minutes was the discount bug. It took 70 minutes before anyone noticed.
+>
+> **Mutation score, payment code:** 81% (78% in October). Better. No files were removed from the run.
+>
+> **We suggest:** an alert on failed discount checks, and holding the next discount change until the test for "one use per customer" exists.
+
+Then one check before you send it. Few escaped defects can mean good testing, or luck. The concept page's [good or lucky grid](/guides/quality-metrics) reads escaped defects next to risk coverage, and the lab has it as a function:
+
+<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="106-115" />
+
+### 9. Adjust for agents
+
+- **Start before the rollout.** DORA suggests using "existing measures as a baseline" to see what a big change does [10]. If escaped defects and the change fail rate are measured only after agents arrive, there is nothing to compare with.
+- **Don't give the agent the number.** Ask an agent for a higher mutation score or more coverage, and it may write tests that reach the number and check little. Give it the requirement and the risk. Keep the number for your own check. *(Author's reasoning.)*
+- **Watch the file list in step 5.** An agent told to "fix the failing mutation gate" can also do it by leaving a file out of the run. A change to the `mutate` list should need a person's review. *(Author's reasoning.)*
+- **Expect counts to jump.** Tests, lines and pull requests go up when agents write code. That is one more reason they sit under "Diagnostics". *(Author's reasoning.)*
+
+## Check it works, and its limits
+
+You know it works when:
+
+- two people who count the same month get the same numbers, because the definition cards settle the edge cases;
+- each number in the report has a direction and a list behind it;
+- in the last three months, at least one decision changed because of a number. If none did, drop a metric or fix its definition.
+
+Its limits:
+
+- **All four look back.** They tell you about the last month, not about the change you ship tomorrow. Testing before release is still needed.
+- **Escaped defects count only what was reported.** Few reports can mean few users, or users who gave up.
+- **A list kept by hand depends on honesty.** If a hotfix makes someone look bad, it won't be written down. Never use these numbers to rate a person.
+- **The mutation score shows what the tests notice, not whether the code is right.** If the code and its tests share the same wrong idea, the score can be high. [Tests from requirements](/guides/tests-from-requirements) is the check for that.
+- **Small teams have small numbers.** With four deployments a month, the events tell you more than any percentage.
+
+## Pitfalls
+
+- **Counting before defining.** The first month's argument is then about what counts, and the number is thrown away.
+- **Changing a definition without saying so.** If "escaped" starts to include staging bugs, mark the date on the chart.
+- **Comparing a pull request's mutation score with last night's full run.** They measure different code.
+- **A hotfix that isn't recorded as a failed deployment.** The change fail rate looks better, and the time to restore loses its worst case.
+- **An average for two events.** Write the two events.
+- **A target on day one.** Measure first. Then decide what "better" would be.
+- **Deleting coverage and test counts.** They are still useful for finding gaps and spotting deleted tests. Move them, don't remove them.
+
+## Sources
+
+All fetched and checked on 2026-12-16.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | ISTQB Glossary: [escaped defect](https://glossary.istqb.org/en_US/term/escaped-defect) | The definition of an escaped defect |
+| 2 | [DORA: software delivery performance metrics](https://dora.dev/guides/dora-metrics/) | Change fail rate; failed deployment recovery time; deployment rework rate; one application at a time; the pitfalls on measurement, siloed ownership and competing |
+| 3 | [DORA: A history of DORA's software delivery metrics](https://dora.dev/insights/dora-metrics-history/) | MTTR renamed and redefined in 2023, and why |
+| 4 | [Stryker: Mutant states and metrics](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/) | Mutation score: detected ÷ valid × 100; ignored mutants don't count against it |
+| 5 | [GitHub Docs: Syntax for GitHub's form schema](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-githubs-form-schema) | A dropdown in an issue form, and making it required. Also [About issue and pull request templates](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/about-issue-and-pull-request-templates): form answers become the issue's text |
+| 6 | [GitHub CLI manual: gh issue list](https://cli.github.com/manual/gh_issue_list) | The `--state`, `--label`, `--search`, `--limit`, `--json` and `--jq` options; open issues as the default |
+| 7 | [StrykerJS: Configuration](https://stryker-mutator.io/docs/stryker-js/configuration/) | The JSON reporter's default file; the `break` threshold |
+| 8 | [Stryker Dashboard](https://stryker-mutator.io/docs/General/dashboard/) | A hosted report per version, and a badge |
+| 9 | [Google Testing Blog: Code Coverage Best Practices (2020)](https://testing.googleblog.com/2020/08/code-coverage-best-practices.html) | Covered doesn't mean tested correctly; the article recommends a coverage gate |
+| 10 | [DORA: Choosing measurement frameworks to fit your organizational goals](https://dora.dev/research/2025/measurement-frameworks/) | Existing measures as a baseline |
+
+Related pages: [Quality metrics](/guides/quality-metrics), [Mutation testing](/guides/mutation-testing), [Severity and priority](/guides/severity-and-priority), [Triage bugs](/guides/triage-bugs), [Risk-based testing](/guides/risk-based-testing), [Faster quality gates](/guides/faster-quality-gates), [Flaky tests](/guides/flaky-tests).
+
+<LabLinks labs={frontmatter.labs} />

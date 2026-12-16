@@ -11,6 +11,11 @@ test.describe('quality metrics guide', () => {
     ]);
   });
 
+  test('is paired with its how-to', async ({ page }) => {
+    const pair = page.getByRole('complementary', { name: 'The other half of this topic' });
+    await expect(pair.getByRole('link')).toHaveAttribute('href', '/guides/measure-quality-without-vanity-metrics');
+  });
+
   test('says the example numbers are made up', async ({ page }) => {
     await expect(page.locator('article')).toContainText('Every number in the examples on this page is made up.');
   });
