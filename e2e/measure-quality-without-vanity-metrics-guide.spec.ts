@@ -17,6 +17,12 @@ test.describe('measure quality without vanity metrics guide', () => {
     await expect(pair.getByRole('link')).toHaveAttribute('href', '/guides/quality-metrics');
   });
 
+  test('explains how to spot a vanity metric', async ({ page }) => {
+    const article = page.locator('article');
+    await expect(article).toContainText('Can the number go up while users are worse off?');
+    await expect(article).toContainText('If the answers are yes, yes and no, it is a vanity metric.');
+  });
+
   test('says what is from the lab and which numbers are made up', async ({ page }) => {
     const article = page.locator('article');
     await expect(article).toContainText('The weekly numbers it reads are synthetic');

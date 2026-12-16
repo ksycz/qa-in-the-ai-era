@@ -91,7 +91,7 @@ Worked out by hand from `dashboard/data.json`, and checked against the lab's pub
 
 Not quoted from a source, and marked that way on the page:
 
-- the description of a vanity metric;
+- the description of a vanity metric, and the three questions for spotting one;
 - the definition card and its fields;
 - the list of what counts as "immediate intervention" (DORA names only a rollback and a hotfix);
 - where the clock starts and stops for time to restore (DORA's definition doesn't say);

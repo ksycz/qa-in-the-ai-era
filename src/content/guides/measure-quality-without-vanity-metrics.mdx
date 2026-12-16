@@ -32,6 +32,14 @@ import LabSnippet from '../../components/code/LabSnippet.astro';
 
 This page is for a QA engineer or QA lead who reports on quality, and wants numbers that lead to a decision. A **vanity metric** is a number that looks good and changes nothing you do, such as a test count. *(That wording is the author's.)*
 
+Three questions help you spot one. *(The test is the author's.)*
+
+1. Can the number go up while users are worse off?
+2. Can someone raise it without doing the real work?
+3. Would you decide anything differently if it moved?
+
+If the answers are yes, yes and no, it is a vanity metric. A test count is the usual example. It goes up when someone adds tests that check nothing, and no decision depends on it. The same number can still be useful as a diagnostic. Step 7 shows how.
+
 You need:
 
 - a bug tracker where you can add a field or a label (this page uses GitHub Issues as the example);
