@@ -1,0 +1,225 @@
+---
+title: Set up review of AI-written tests
+description: Steps for a QA lead. Put three questions into the pull request template, name the requirement in each test, make changes to tests need a code owner, keep the author and the approver apart, let checks do the counting, and audit a sample of merged tests each month.
+section: leading
+order: 4.5
+format: how-to
+pair: reviewing-ai-written-tests
+gateJobs: []
+tldr: "Ask three things in the pull request template: the requirement, how the new tests would fail, and whether any test was removed or weakened. Name the requirement in every test, so a reviewer can open it. Make test files need a code owner's review, and don't let the person who ran the agent approve. Let checks find deleted and skipped tests and code that no test notices. Keep changes small. Once a month, read ten merged tests against the three questions and feed what you find back into the agent's instructions."
+author: Katarzyna Vaňous
+reviewed: 2026-12-18
+tags: [code review, ai agents, pull request template, code owners, team practices, checklist, templates]
+labs:
+  - lab: quality-golden-path
+    label: .github/pull_request_template.md · requirement, test intent and the checklist
+    path: .github/pull_request_template.md
+  - lab: quality-golden-path
+    label: .github/CODEOWNERS · tests and test configs need a code owner
+    path: .github/CODEOWNERS
+  - lab: quality-golden-path
+    label: AGENTS.md · the rules for people and agents
+    path: AGENTS.md
+  - lab: quality-golden-path
+    label: .claude/skills/writing-tests/SKILL.md · tests name their requirement
+    path: .claude/skills/writing-tests/SKILL.md
+  - lab: quality-golden-path
+    label: quality.yml · the pull request size limits
+    path: quality.yml
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Before you start
+
+This page is for a QA lead, or anyone who decides how a team reviews pull requests where a coding agent wrote the tests. It sets up the practice. It doesn't teach the review itself. For that, use [Review agent-written unit tests](/guides/review-agent-written-unit-tests).
+
+You need:
+
+- requirements written down somewhere a reviewer can open, each with an ID or a link;
+- pull requests with at least one required review. The examples use GitHub;
+- the right to change the repository's settings, or someone who can do it for you.
+
+Read [Reviewing AI-written tests: three questions for the team](/guides/reviewing-ai-written-tests) first. It explains the three questions this page builds on:
+
+1. Does the test come from the requirement?
+2. Would it fail on a bug?
+3. Was anything weakened or skipped?
+
+**What is real here, and what is an illustration.**
+
+- **From the lab:** the snippets with a "View in repo" link. They are real files from the `quality-golden-path` lab, read at a pinned commit. The lab is a demo with one maintainer, so its code owner is one person. A team would name a group.
+- **Illustration:** the review comment in step 7 and the audit table in step 8. The numbers in them are made up.
+- **Not measured:** we have not measured how much any of these steps improves review in a real team.
+
+## Make the questions part of every pull request
+
+### 1. Ask the three questions in the pull request template
+
+A reviewer can only check what the author wrote down. So ask the author, person or agent, to write it down. On GitHub, a pull request template does that: contributors "automatically see the template's contents in the pull request body" [1].
+
+The lab's template asks for the requirement and for the intent of the tests:
+
+<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="7-13" lang="md" mark="7" />
+
+"Test intent" is question 2 in the author's own words: which behaviour the new tests prove, and how they would fail. A reviewer reads that sentence first, and then checks whether the tests do it.
+
+Further down, the checklist covers question 3 and says who wrote the change:
+
+<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="28-34" lang="md" mark="3" />
+
+Keep the template short. Each line should need an answer that can be wrong. "Tests added: yes" can't be wrong, so it is no use. *(Author's advice.)*
+
+### 2. Name the requirement in every test
+
+Question 1 needs a path from the test to the requirement. Put the requirement's ID in the test's name or its `describe` block. Then the reviewer can open the requirement, and a search finds every test for it.
+
+The lab tells its agents to do this, in the skill they read before writing a test:
+
+<LabSnippet lab="quality-golden-path" path=".claude/skills/writing-tests/SKILL.md" lines="12-19" lang="md" mark="1-2" />
+
+The second line of that list is the one a reviewer checks by hand: expected values come from the requirement's text and examples, "never from running the code or copying its formula". An ID in the name makes that check possible. It doesn't do the check.
+
+## Decide who approves
+
+### 3. Make changes to tests need a code owner
+
+On GitHub, a `CODEOWNERS` file names the people responsible for paths in a repository. They "are automatically requested for review when someone opens a pull request that modifies code that they own" [2]. A repository admin can go further and "require approval from a code owner before the author can merge" [2].
+
+List the test folders, and the configuration that decides which tests run:
+
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="6-11" lang="txt" />
+
+The configuration files are in the list for a reason. A new `exclude` line in a test runner's configuration removes tests as surely as deleting them. *(Author's reasoning.)*
+
+In a team, name a group, not one person. If one tester owns all the tests, every pull request waits for that tester. A group of three or four people who know the three questions is enough to start. *(Author's advice.)*
+
+### 4. Keep the author and the approver apart
+
+Decide who counts as the author when an agent wrote the change. The lab's rule is one line:
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="48-48" lang="md" />
+
+The reason is independence. The person who ran the agent chose the prompt and has read the agent's explanation. They see the tests the way the agent described them. The concept page has the background, from the ISTQB syllabus.
+
+The last line of the template in step 1, "Agent-written: yes / no, and who ran it", is what makes this rule possible to follow. The reviewer has to know.
+
+A second agent can do a first pass. Give it the requirement and the diff, and ask it to list each new test with the line of the requirement its expected value comes from. Treat its answer as a list of places to look. The approval stays with a person. *(Author's advice.)*
+
+## Let checks do the counting
+
+### 5. Automate what a tool can answer
+
+People's time should go to question 1. So let checks answer as much of questions 2 and 3 as they can.
+
+- **Deleted and skipped tests.** A check compares the tests before and after the change. [Set up a check for removed tests](/guides/set-up-a-removed-tests-check) shows how.
+- **Code that no test notices.** Run mutation testing on the changed code in CI. The lab asks for a score of at least 80% on changed code. See [Mutation testing](/guides/mutation-testing).
+
+Know what the checks miss, and tell the reviewers. The lab's rules say it plainly:
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="38-38" lang="md" />
+
+So on a pull request that changes only test files, the code owner reads every changed line. Nothing else will catch a loosened check there.
+
+### 6. Keep changes small enough to read
+
+Google's guide for authors says small changes are "Reviewed more thoroughly" [3]. An agent has no trouble writing 2,000 lines. A reviewer has a lot of trouble reading them.
+
+Set a limit and let a check enforce it. The lab warns above 400 changed lines, and above 1,000 it asks for a reason:
+
+<LabSnippet lab="quality-golden-path" path="quality.yml" lines="11-12" />
+
+The limits are the lab's choice, not a standard. [Set up a pull request size check](/guides/set-up-a-pull-request-size-check) shows the check, and how to test whether a limit fits your team.
+
+## Keep the practice working
+
+### 7. Agree how to write a finding
+
+A review comment on a test should name the rule, not the code. The author, person or agent, can then fix the right thing.
+
+An illustration, with a made-up requirement:
+
+```text
+REQ-REF-4 says a refund can't be more than the amount paid.
+The test "rejects a refund above the payment" uses 60.00 against a payment of 100.00,
+so it never reaches the limit. Please add the two rows from the requirement's table:
+100.00 allowed, 100.01 rejected.
+```
+
+Compare that with "please add more tests". The first comment can be handed to an agent as it is. The second one gets you more tests of the same kind. *(Author's reasoning.)*
+
+Agree on one more thing: a reviewer who can't find where an expected value comes from asks, and doesn't approve until there is an answer.
+
+### 8. Audit a sample of merged tests every month
+
+A review rule fades when nobody looks at its results. So once a month, look. *(This step is the author's suggestion. We have not measured it.)*
+
+1. Pick ten tests merged in the last month, at random. Include some from pull requests marked as agent-written.
+2. For each one, answer the three questions. Open the requirement. Break the code by hand if you need to.
+3. Write down the result. One line per test is enough.
+
+An illustration, with made-up results:
+
+```text
+Audit, November. 10 tests from 6 pull requests, 7 of them agent-written.
+
+From the requirement?    8 yes, 2 no (expected value not in the requirement)
+Would fail on a bug?     9 yes, 1 no (checks only that a result exists)
+Weakened or skipped?     0
+
+Both "no" answers to the first question are in pull requests with more than 600 changed lines.
+```
+
+With ten tests, don't turn this into a percentage. Read the lines. The value is in the pattern: here, the problems sit in the large pull requests.
+
+Do the audit with one or two reviewers, and change who joins. It is also how people learn the three questions.
+
+### 9. Feed the findings back
+
+Each pattern from the audit should change something. *(Author's advice.)*
+
+- **The same mistake from the agent, several times:** add a rule to the agent's instructions, or to the skill it reads before writing tests. See [Set up AGENTS.md and hooks](/guides/set-up-agents-md-and-hooks).
+- **Something a tool could have caught:** add the check, so people stop looking for it by hand.
+- **Problems in large pull requests:** lower the size limit, or ask for the split earlier.
+- **A requirement that doesn't say what should happen:** that is a finding for the product owner, not for the test's author.
+
+## Check it works, and its limits
+
+You know the practice works when:
+
+- a pull request with tests names its requirement, and the reviewer has opened it;
+- no test file changes without a code owner's review;
+- no pull request is approved by the person who ran the agent;
+- the monthly audit finds fewer "no" answers to question 1 over time, or finds them in new places.
+
+Limits:
+
+- **A template can be filled in without thinking.** An agent writes a good-looking "test intent" as easily as a good-looking test. The reviewer checks the tests against it.
+- **Code owners can approve without reading.** The setting proves that a review happened. It doesn't prove what was read. The audit in step 8 is the check on that.
+- **Requirements can be wrong or silent.** Then the three questions find a gap in the requirement, and the test can't be judged yet.
+- **A small team may not have a second person.** If the only code owner also ran the agent, the rule in step 4 can't hold. Say so openly, and ask someone outside the team for the risky changes.
+- **It costs time.** A code owner's review on every test change slows merging. Start with the riskiest part of the product.
+
+## Pitfalls
+
+- **One person owns all the tests.** Reviews queue up, and the rule gets switched off on a busy day.
+- **Only the test folder is protected.** The runner's configuration and the scripts that start it decide which tests run.
+- **A checklist with boxes nobody can get wrong.** Ask for facts: the requirement, and how the test fails.
+- **The audit as a way to blame people.** It checks the practice. Report patterns, not names.
+- **Letting the second agent approve.** It is a helper for the reviewer.
+- **Setting it up and never changing it.** If the audit finds nothing for three months, sample differently or audit less often.
+
+## Sources
+
+All fetched and checked on 2026-12-18. The lab files were read at commit `7fa5d3ff` of [quality-golden-path](https://github.com/ksycz/quality-golden-path).
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [GitHub Docs: Creating a pull request template for your repository](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository) | Contributors see the template in the pull request body |
+| 2 | [GitHub Docs: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | Code owners are requested for review automatically; approval from a code owner can be required |
+| 3 | [Google Engineering Practices: Small CLs](https://google.github.io/eng-practices/review/developer/small-cls.html) | Small changes are reviewed more thoroughly |
+
+Related pages: [Reviewing AI-written tests: three questions for the team](/guides/reviewing-ai-written-tests), [Review agent-written unit tests](/guides/review-agent-written-unit-tests), [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests), [Set up a check for removed tests](/guides/set-up-a-removed-tests-check), [Set up a pull request size check](/guides/set-up-a-pull-request-size-check).
+
+<LabLinks labs={frontmatter.labs} />
