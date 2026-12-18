@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 import { newsSchema } from '../src/content/schemas.ts';
-import { arxivPaperId, isBlocked, normalizeUrl, pruneSeen, similarTitles, slugify, sourceLabel, toNewsMarkdown } from './lib.ts';
+import { arxivPaperId, isBlocked, normalizeUrl, pruneSeen, releaseKey, releaseSourceRank, similarTitles, slugify, sourceLabel, toNewsMarkdown } from './lib.ts';
 
 describe('normalizeUrl', () => {
   test('treats www, tracking params, fragments and trailing slashes as the same page', () => {
@@ -44,6 +44,60 @@ describe('arxivPaperId', () => {
   });
 });
 
+// Links from the first news runs (pull request 42 and the seen list). The search titles were not stored, so each title
+// is the page's headline as its URL slug gives it, or GitHub's own "Release <tag> · <owner>/<repo>".
+describe('releaseKey', () => {
+  test('one release gets one key from the GitHub release page and from headlines on other sites', () => {
+    const playwright = [
+      ['https://github.com/microsoft/playwright/releases/tag/v1.66.0', 'Release v1.66.0 · microsoft/playwright'],
+      ['https://machineherald.io/article/2026-12/11-playwright-166-ships-configurable-retry-rules-project-scoped-web-servers-and-ffmpeg-free-mp4-recording-in-chromium/', 'Playwright 1.66 Ships Configurable Retry Rules, Project-Scoped Web Servers, and FFmpeg-Free MP4 Recording in Chromium'],
+      ['https://testdino.com/blog/playwright-1-66-release', 'Playwright 1.66 Release'],
+      ['https://changes.watch/updates/playwright-2026-12-10-v1-66-0', 'Playwright v1.66.0'],
+      ['https://3chome.net/playwright-1-66/', 'Playwright 1.66: breaking changes, conditional retries, and what to check before upgrading'],
+      ['https://newreleases.io/project/npm/playwright/release/1.66.0', 'playwright 1.66.0 on Node.js NPM'],
+    ];
+    expect(playwright.map(([url, title]) => releaseKey(url, title))).toEqual(playwright.map(() => 'release:playwright@1.66'));
+    expect(releaseKey('https://github.com/microsoft/playwright-mcp/releases/tag/v0.0.87')).toBe('release:playwrightmcp@0.0.87');
+    expect(releaseKey('https://burdee.com/en/news/playwright-mcp-0087-from-browser-diagnosis-to-regression-evidence-20261213', 'Playwright MCP 0.0.87: From Browser Diagnosis to Regression Evidence')).toBe('release:playwrightmcp@0.0.87');
+    expect(releaseKey('https://github.com/vitest-dev/vitest/releases/tag/v5.2.0-beta.2')).toBe('release:vitest@5.2-beta2');
+    expect(releaseKey('https://vuetron.io/article/vitest-v5-2-0-beta-2-expands-test-diagnostics-and-cache-work.html', 'Vitest v5.2.0-beta.2 Expands Test Diagnostics and Cache Work')).toBe('release:vitest@5.2-beta2');
+  });
+  test('the name is the words right before the version, whatever leads up to them', () => {
+    for (const title of ['Announcing Playwright 1.66', "What's new in Playwright v1.66.0", 'Microsoft releases Playwright 1.66', 'Playwright version 1.66 is out']) {
+      expect(releaseKey('https://blog.example/post', title)).toBe('release:playwright@1.66');
+    }
+  });
+  test('another version, another tool or another pre-release is another story', () => {
+    const key = (title: string) => releaseKey('https://blog.example/post', title);
+    expect(key('Playwright 1.65 released')).toBe('release:playwright@1.65');
+    expect(key('Playwright 1.66.1 released')).toBe('release:playwright@1.66.1');
+    expect(key('Playwright MCP 1.66 released')).toBe('release:playwrightmcp@1.66');
+    expect(releaseKey('https://vitejs.cn/news/2026-12-06-vitest-v5.2.0-beta.1', 'Vitest v5.2.0-beta.1')).toBe('release:vitest@5.2-beta1');
+  });
+  test('a page that only mentions a version is not a release report', () => {
+    for (const [url, title] of [
+      ['https://pyrastra.com/posts/playwright-166-conditional-retries-python-2026', 'Playwright 1.66 Conditional Retries in Python'],
+      ['https://blog.example/a', 'We compared unit tests written by GPT 5.2 and by hand'],
+      ['https://blog.example/b', 'GPT-5.2 adds flaky tests, study finds'],
+      ['https://blog.example/c', 'Tests fail 4.5 times more often after AI edits, new report'],
+      ['https://github.com/microsoft/playwright/issues/1660', 'Flaky retries'],
+      ['not a URL', ''],
+    ]) expect(releaseKey(url, title)).toBeUndefined();
+  });
+});
+
+describe('releaseSourceRank', () => {
+  test("the GitHub release page comes first, then the tool's own site, then everyone else", () => {
+    const key = 'release:playwright@1.66';
+    const rank = (url: string) => releaseSourceRank(url, key);
+    expect(rank('https://github.com/microsoft/playwright/releases/tag/v1.66.0')).toBe(0);
+    expect(rank('https://playwright.dev/blog/1-66')).toBe(1);
+    expect(rank('https://testdino.com/blog/playwright-1-66-release')).toBe(2);
+    expect(rank('https://playwrightsolutions.com/1-66')).toBe(2);
+    expect(rank('https://github.com/microsoft/playwright/releases/tag/v1.65.0')).toBe(2);
+  });
+});
+
 describe('sourceLabel', () => {
   test('a GitHub link names the repository', () => {
     expect(sourceLabel('https://github.com/microsoft/playwright/releases/tag/v1.65.0')).toBe('github.com/microsoft/playwright');
@@ -70,6 +124,10 @@ describe('slugify', () => {
 describe('similarTitles', () => {
   test('near-identical headlines match', () => {
     expect(similarTitles('Playwright 1.65 released with Bun support', 'Playwright 1.65 released, with Bun support!')).toBe(true);
+  });
+  test('two releases of one tool are different stories, however alike the rest of the headline', () => {
+    expect(similarTitles('Playwright 1.65 released with new features for end-to-end testing teams', 'Playwright 1.66 released with new features for end-to-end testing teams')).toBe(false);
+    expect(similarTitles('Playwright 1.66 released with new features for end-to-end testing teams', 'Playwright 1.66.0 released, with new features for end-to-end testing teams!')).toBe(true);
   });
   test('different stories do not', () => {
     expect(similarTitles('Playwright 1.65 released', 'Cypress adds AI test generation')).toBe(false);
