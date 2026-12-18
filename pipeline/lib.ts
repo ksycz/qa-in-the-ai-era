@@ -73,6 +73,18 @@ const NOT_A_NAME = new Set(
 /** A two-part version alone ("GPT 5.2") may be a product name: the headline or the URL must also talk about a release. */
 const RELEASE_WORDS = /\b(releas\w*|ship\w*|adds?|added|launch\w*|announc\w*|introduc\w*|changelog|what'?s new|breaking|upgrad\w*|is out|available|lands?)\b/i;
 
+/** Tag prefixes that name no package: `release-1.66.0` is the repository's own release. */
+const NOT_A_PACKAGE = /^(v|ver|version|rel|release|releases|stable|tag)?$/i;
+const isYear = (n: number) => n >= 1990 && n <= 2099;
+
+/** 18.12.2026, 12.18.2026 and 2026.12.18 are days, not versions. 2026.1.0 is not a day. */
+function isCalendarDate(core: string): boolean {
+  const p = core.split('.').map(Number);
+  if (p.length !== 3) return false;
+  if (isYear(p[0])) return p[1] >= 1 && p[1] <= 12 && p[2] >= 1 && p[2] <= 31;
+  return isYear(p[2]) && p[0] >= 1 && p[0] <= 31 && p[1] >= 1 && p[1] <= 31 && (p[0] <= 12 || p[1] <= 12);
+}
+
 /** 1.66.0 and v1.66 are one version; 5.2.0-beta.2 is not 5.2.0. */
 function versionId(core: string, pre?: string, n?: string): string {
   const parts = core.split('.').map(Number);
@@ -84,6 +96,7 @@ function versionId(core: string, pre?: string, n?: string): string {
  * The release a page reports, as `release:<tool>@<version>`: read from a GitHub release URL, otherwise from a headline
  * that names a tool right before a version ("Playwright MCP 0.0.87: ..."). Undefined when the page isn't clearly a
  * release report, so two pages are only ever folded into one story on the same tool name and the same version.
+ * On GitHub a tag that names a package (`langchain-core==0.3.1`, `vitest@5.2.0`) gives the package as the tool.
  */
 export function releaseKey(raw: string, title = ''): string | undefined {
   let u: URL;
@@ -105,12 +118,16 @@ export function releaseKey(raw: string, title = ''): string | undefined {
       // keep the raw tag
     }
     const v = VERSION_IN_TAG.exec(tag);
-    if (m && v) return key(m[1], v);
+    if (m && v) {
+      // Several packages can be released from one repository (`langchain-core==0.3.1`): the name in the tag is the tool.
+      const pkg = tag.slice(0, v.index).replace(/[^a-z0-9]+$/i, '').split('/').filter((part) => !NOT_A_PACKAGE.test(part)).join('');
+      return key(/[a-z]/i.test(pkg) ? pkg : m[1], v);
+    }
   }
   const tokens = title.trim().split(/\s+/);
   for (let i = 1; i < tokens.length; i++) {
     const v = VERSION_WORD.exec(tokens[i].replace(/^\(/, '').replace(/[),:;!?.]+$/, ''));
-    if (!v) continue;
+    if (!v || isCalendarDate(v[1])) continue;
     const name: string[] = [];
     let j = i - 1;
     if (/^(v|version)$/i.test(tokens[j])) j--;
@@ -119,8 +136,13 @@ export function releaseKey(raw: string, title = ''): string | undefined {
       if (!/^@?[a-z0-9][a-z0-9.+#/_-]*$/i.test(word) || NOT_A_NAME.has(word.toLowerCase())) break;
       name.unshift(word);
     }
-    const firm = v[1].split('.').length >= 3 || v[2] !== undefined;
-    if (!name.length || !(firm || RELEASE_WORDS.test(`${title} ${u.pathname.replace(/[-_/.]+/g, ' ')}`))) return undefined;
+    // A number that starts with a year ("State of Testing 2026.1") is more often an edition than a version: it needs a
+    // release word, and nothing but a lead-in ("Announcing") before the tool's name.
+    const yearFirst = isYear(Number(v[1].split('.')[0]));
+    const leads = tokens.slice(0, j + 1).every((t) => NOT_A_NAME.has(t.toLowerCase()));
+    const firm = !yearFirst && (v[1].split('.').length >= 3 || v[2] !== undefined);
+    const saysRelease = RELEASE_WORDS.test(`${title} ${u.pathname.replace(/[-_/.]+/g, ' ')}`);
+    if (!name.length || !(firm || saysRelease) || (yearFirst && !leads)) return undefined;
     return key(name.join(''), v);
   }
   return undefined;

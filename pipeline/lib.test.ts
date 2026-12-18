@@ -74,6 +74,37 @@ describe('releaseKey', () => {
     expect(key('Playwright MCP 1.66 released')).toBe('release:playwrightmcp@1.66');
     expect(releaseKey('https://vitejs.cn/news/2026-12-06-vitest-v5.2.0-beta.1', 'Vitest v5.2.0-beta.1')).toBe('release:vitest@5.2-beta1');
   });
+  test('packages released from one repository are different tools: the package name in the tag is the tool', () => {
+    const tag = (repo: string, t: string) => releaseKey(`https://github.com/${repo}/releases/tag/${encodeURIComponent(t)}`);
+    expect(tag('langchain-ai/langchain', 'langchain-core==0.3.1')).toBe('release:langchaincore@0.3.1');
+    expect(tag('langchain-ai/langchain', 'langchain-openai==0.3.1')).toBe('release:langchainopenai@0.3.1');
+    expect(releaseKey('https://blog.example/post', 'LangChain Core 0.3.1 released')).toBe('release:langchaincore@0.3.1');
+    expect(tag('microsoft/playwright', '@playwright/mcp@0.0.87')).toBe('release:playwrightmcp@0.0.87');
+    expect(tag('vitest-dev/vitest', 'vitest@5.2.0-beta.2')).toBe('release:vitest@5.2-beta2');
+    expect(tag('SeleniumHQ/selenium', 'selenium-4.55.0')).toBe('release:selenium@4.55');
+    // A plain tag, or one that only says "release", names no package: the repository is the tool.
+    for (const t of ['v1.66.0', '1.66.0', 'release-1.66.0', 'release/v1.66.0']) expect(tag('microsoft/playwright', t)).toBe('release:playwright@1.66');
+  });
+  test('a calendar date in a headline is not a version', () => {
+    for (const title of [
+      'Published 18.12.2026: our testing roundup',
+      'Published 18.12.2026: flaky test survey results',
+      'Roundup 2026.12.18 released',
+      'Released 12.18.2026: new testing guide',
+    ]) expect(releaseKey('https://blog.example/post', title)).toBeUndefined();
+  });
+  test('a number that starts with a year needs the tool to lead the headline and a release word', () => {
+    const key = (title: string) => releaseKey('https://blog.example/post', title);
+    expect(key('State of Testing 2026.1 report released')).toBeUndefined();
+    expect(key('Our testing setup on PyCharm 2026.1.0')).toBeUndefined();
+    expect(key('PyCharm 2026.1.0')).toBeUndefined();
+    expect(key('PyCharm 2026.1 released with an AI test generator')).toBe('release:pycharm@2026.1');
+    expect(key('Announcing PyCharm 2026.1.0')).toBe('release:pycharm@2026.1');
+  });
+  test('a calendar version in a GitHub release tag is still a release', () => {
+    expect(releaseKey('https://github.com/acme/runner/releases/tag/2026.1.0')).toBe('release:runner@2026.1');
+    expect(releaseKey('https://github.com/acme/runner/releases/tag/v2026.12.18')).toBe('release:runner@2026.12.18');
+  });
   test('a page that only mentions a version is not a release report', () => {
     for (const [url, title] of [
       ['https://pyrastra.com/posts/playwright-166-conditional-retries-python-2026', 'Playwright 1.66 Conditional Retries in Python'],

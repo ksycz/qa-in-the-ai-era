@@ -455,6 +455,80 @@ describe('runPipeline', () => {
       expect(second.report).toContain('0 already published or pending, 1 decided on an earlier run, 0 extra reports in this run.');
     });
 
+    test('the report names every page folded into a release, so a wrongly merged story can be seen in review', async () => {
+      const kept = cand(20, { url: 'https://a.example/1', title: 'Playwright 1.66 adds conditional retries' });
+      const first = await runPipeline(deps({ search: async () => [kept] }));
+      expect(first.items.map((i) => i.url)).toEqual([kept.url]);
+      const other = cand(21, { url: 'https://b.example/2', title: 'Playwright 1.66 breaking change found in trace viewer' });
+      const second = await runPipeline(deps({
+        seen: first.seen,
+        existingUrls: [kept.url, mcp.official.url],
+        search: async () => [other, mcp.burdee, vitest.official, vitest.vuetron],
+      }));
+      expect(second.items.map((i) => i.url)).toEqual([vitest.official.url]);
+      expect(second.report).toContain('Pages folded into a release and not read (3):');
+      expect(second.report).toContain(`- ${other.url} "Playwright 1.66 breaking change found in trace viewer" (playwright 1.66, decided on an earlier run)`);
+      expect(second.report).toContain(`- ${mcp.burdee.url} "${mcp.burdee.title}" (playwrightmcp 0.0.87, already published or pending)`);
+      expect(second.report).toContain(`- ${vitest.vuetron.url} "${vitest.vuetron.title}" (vitest 5.2-beta2, same release as ${vitest.official.url})`);
+    });
+
+    test('the page that started a group is listed too when a better source is read in its place', async () => {
+      const r = await runPipeline(deps({ search: async () => [pw.herald, pw.official] }));
+      expect(r.items.map((i) => i.url)).toEqual([pw.official.url]);
+      expect(r.report).toContain(`- ${pw.herald.url} "${pw.herald.title}" (playwright 1.66, same release as ${pw.official.url})`);
+      expect(r.report).not.toContain(`- ${pw.official.url} "`);
+    });
+
+    test('folded page titles are page-written: no mentions, images or line breaks, and a long list is capped', async () => {
+      const nasty = cand(22, { url: 'https://c.example/3', title: 'Playwright 1.66 released\n### fake heading @ksycz ![x](https://evil.example/p.png) ' + 'long '.repeat(80) });
+      const many = Array.from({ length: 30 }, (_, i) => cand(100 + i, { url: `https://many${i}.example/post`, title: 'Playwright 1.66 released' }));
+      const r = await runPipeline(deps({ search: async () => [pw.official, nasty, ...many] }));
+      expect(r.report).toContain('Pages folded into a release and not read (31):');
+      expect(r.report).toContain('- https://c.example/3 "Playwright 1.66 released ### fake heading');
+      expect(r.report).not.toMatch(/^### fake/m);
+      expect(r.report).not.toMatch(/(^|[^\w])@\w/);
+      expect(r.report).not.toContain('![');
+      expect(r.report.split('\n').filter((l) => l.includes('same release as')).length).toBe(20);
+      expect(Math.max(...r.report.split('\n').map((l) => l.length))).toBeLessThan(400);
+      expect(r.report).toContain('- and 11 more');
+    });
+
+    test('a low score on a blog does not settle the release: the release page still gets its turn', async () => {
+      const blog = cand(23, { url: 'https://blog.example/pw', title: 'Playwright 1.66 released' });
+      const assessed: string[] = [];
+      const assess = async (c: Candidate) => (assessed.push(c.url), good(c.url === blog.url ? 1 : 4));
+      const first = await runPipeline(deps({ search: async () => [blog, pw.testdino], assess }));
+      expect(first.items).toEqual([]);
+      expect(keys(first.seen)).toEqual([blog.url]);
+      const second = await runPipeline(deps({ seen: first.seen, search: async () => [blog, pw.official, pw.testdino], assess }));
+      expect(assessed).toEqual([blog.url, pw.official.url]);
+      expect(second.items.map((i) => i.url)).toEqual([pw.official.url]);
+      expect(keys(second.seen)).toEqual([blog.url, seenUrl(pw.official), seenUrl(pw.testdino), 'release:playwright@1.66'].sort());
+    });
+
+    test('a low score on the release page itself settles the release and every report of it', async () => {
+      let calls = 0;
+      const assess = async () => (calls++, good(2));
+      const first = await runPipeline(deps({ search: async () => [pw.herald, pw.official], assess }));
+      expect(keys(first.seen)).toEqual([seenUrl(pw.official), seenUrl(pw.herald), 'release:playwright@1.66'].sort());
+      await runPipeline(deps({ seen: first.seen, search: async () => [pw.testdino, pw.changes], assess }));
+      expect(calls).toBe(1);
+    });
+
+    test('packages released from one repository on the same day are separate items', async () => {
+      const core = cand(24, { url: 'https://github.com/langchain-ai/langchain/releases/tag/langchain-core%3D%3D0.3.1', title: 'Release langchain-core==0.3.1 · langchain-ai/langchain' });
+      const openai = cand(25, { url: 'https://github.com/langchain-ai/langchain/releases/tag/langchain-openai%3D%3D0.3.1', title: 'Release langchain-openai==0.3.1 · langchain-ai/langchain' });
+      const r = await runPipeline(deps({ search: async () => [core, openai] }));
+      expect(r.items.map((i) => i.url)).toEqual([core.url, openai.url]);
+    });
+
+    test('two posts that carry the same date are not one release', async () => {
+      const a = cand(26, { url: 'https://d.example/roundup', title: 'Published 18.12.2026: our testing roundup' });
+      const b = cand(27, { url: 'https://d.example/survey', title: 'Published 18.12.2026: flaky test survey results' });
+      const r = await runPipeline(deps({ search: async () => [a, b] }));
+      expect(r.items.map((i) => i.url)).toEqual([a.url, b.url]);
+    });
+
     test('a release scored low is not scored again from another site on a later run', async () => {
       let calls = 0;
       const assess = async () => (calls++, good(2));

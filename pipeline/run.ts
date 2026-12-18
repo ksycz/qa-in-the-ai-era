@@ -61,7 +61,7 @@ type StoryKind = 'paper' | 'release';
  * One story. `story` is its `arxiv:<id>` or `release:<tool>@<version>` key, when it has one. `others` are more copies
  * of the same paper or more reports of the same release; `twins` are other pages with a near-identical title.
  */
-type Fresh = Copy & { twins: string[]; story: string | undefined; kind: StoryKind | undefined; others: Copy[] };
+type Fresh = Copy & { twins: string[]; story: string | undefined; kind: StoryKind | undefined; others: Copy[]; readUrl?: string };
 
 /** What a candidate is one more page of. A published or pending item is known by its URL alone, so the title is optional. */
 function storyOf(url: string, title?: string): { story: string; kind: StoryKind } | undefined {
@@ -75,6 +75,15 @@ function storyOf(url: string, title?: string): { story: string; kind: StoryKind 
 const defang = (t: string) => t.replace(/@/g, '@\u200b').replace(/!\[/g, '[');
 
 type Accepted = { item: NewsItem; entry: Fresh; reason: string; sourceType: SourceType };
+
+/** At most this many folded pages are named in the report; the rest are counted. */
+const MAX_FOLDED_LISTED = 20;
+/** A page's own title, safe on one report line. `defang` runs over the whole report afterwards. */
+const oneLine = (t: string) => {
+  const flat = t.replace(/\s+/g, ' ').trim().replace(/"/g, "'");
+  return flat.length > 140 ? `${flat.slice(0, 139)}…` : flat;
+};
+const releaseName = (story: string) => story.slice('release:'.length).replace('@', ' ');
 
 /** How many links were folded into another item, or nothing when there were none. */
 function foldedLine(label: string, n: { existing: number; decided: number; extra: number }, one: string, many: string): string[] {
@@ -91,6 +100,9 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   // it low (its story key in the seen list). A seen URL alone doesn't: it may be an undated or unreliable copy.
   const existingStories = new Set(deps.existingUrls.map((url) => storyOf(url)?.story).filter((s) => s !== undefined));
   const folded = { paper: { existing: 0, decided: 0, extra: 0 }, release: { existing: 0, decided: 0, extra: 0 } };
+  /** Release reports skipped because the release is published, pending or decided: named in the report. */
+  const foldedEarlier: string[] = [];
+  const foldedPage = (c: Candidate, story: string, why: string) => `- ${c.url} "${oneLine(c.title)}" (${releaseName(story)}, ${why})`;
   let twinCount = 0;
   const notes: string[] = [];
   const dropped: string[] = [];
@@ -128,10 +140,12 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       const { story, kind } = storyOf(c.url, c.title) ?? {};
       if (story && kind && existingStories.has(story)) {
         folded[kind].existing++;
+        if (kind === 'release') foldedEarlier.push(foldedPage(c, story, 'already published or pending'));
         continue;
       }
       if (story && kind && seen[story]) {
         folded[kind].decided++;
+        if (kind === 'release') foldedEarlier.push(foldedPage(c, story, 'decided on an earlier run'));
         continue;
       }
       if (isBlocked(c.url, blocked)) {
@@ -171,6 +185,7 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     // copies; a release's GitHub release page, then the tool's own site, before other reports of it.
     const rank = (url: string) => (e.kind === 'release' && e.story ? releaseSourceRank(url, e.story) : isArxivAbstract(url) ? 0 : 1);
     const preferred: Copy[] = [e, ...e.others].sort((a, b) => rank(a.c.url) - rank(b.c.url));
+    e.readUrl = preferred[0].c.url;
     let read: { c: Candidate; key: string; date: string } | undefined;
     let down = false;
     for (const copy of preferred) {
@@ -194,6 +209,7 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       return;
     }
     const { c, date } = read;
+    e.readUrl = c.url;
     if (assessed >= MAX_ASSESS) {
       counts.overCap++;
       return;
@@ -214,7 +230,10 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     }
     if (a.relevance < MIN_RELEVANCE) {
       counts.lowScore++;
-      remember(e);
+      // A weak report of a release scoring low says little about the release: only that page is remembered, so the
+      // release page or another report gets its turn on a later run. A low score on the release page settles it.
+      if (e.kind === 'release' && e.story && releaseSourceRank(c.url, e.story) !== 0) seen[read.key] ??= day;
+      else remember(e);
       return;
     }
     if (a.sourceType === 'other') {
@@ -240,6 +259,15 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   const kept = accepted.slice(0, MAX_ITEMS);
   for (const k of kept) remember(k.entry);
 
+  // Every page folded into a release is named, so a different story merged by mistake can be seen in review.
+  const foldedPages = [
+    ...foldedEarlier,
+    ...fresh.flatMap((f) => {
+      const { story, readUrl } = f;
+      if (f.kind !== 'release' || !story || !readUrl) return [];
+      return [f, ...f.others].filter((o) => o.c.url !== readUrl).map((o) => foldedPage(o.c, story, `same release as ${readUrl}`));
+    }),
+  ];
   const report = [
     kept.length ? `### ${kept.length} new item${kept.length === 1 ? '' : 's'}` : '### No new items',
     ...kept.map((k) => `- **${k.item.title}** (${k.item.category}, ${k.item.score}/5, ${k.sourceType} source): ${k.reason}\n  ${k.item.url}`),
@@ -249,6 +277,10 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       `Model gave no answer: ${counts.failed}. Left for the next run (over ${MAX_ASSESS} model calls): ${counts.overCap}. Over the limit of ${MAX_ITEMS}: ${accepted.length - kept.length}.`,
     ...foldedLine('Copies of arXiv papers skipped', folded.paper, 'copy', 'copies'),
     ...foldedLine('Other reports of a release skipped', folded.release, 'report', 'reports'),
+    ...(foldedPages.length
+      ? ['', `Pages folded into a release and not read (${foldedPages.length}):`, ...foldedPages.slice(0, MAX_FOLDED_LISTED),
+          ...(foldedPages.length > MAX_FOLDED_LISTED ? [`- and ${foldedPages.length - MAX_FOLDED_LISTED} more`] : [])]
+      : []),
     ...(twinCount ? [`Pages with a near-identical title to another result, skipped: ${twinCount}.`] : []),
     ...(dropped.length ? ['', `Dropped ${dropped.length} result${dropped.length === 1 ? '' : 's'} from unreliable sources:`, ...dropped] : []),
     ...(notes.length ? ['', ...notes] : []),
