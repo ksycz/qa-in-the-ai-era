@@ -1,0 +1,335 @@
+---
+title: Give feedback with Situation-Behavior-Impact
+description: Steps and worked examples for a QA lead. Choose between a review comment, a conversation and a rule for the agent, prepare the three parts, and see weak and rewritten feedback on a weakened test, on merging agent output unread, on trusting an agent too much and using it too little, and on receiving feedback as the lead.
+section: leading
+order: 5.5
+format: how-to
+pair: giving-and-receiving-feedback
+gateJobs: []
+tldr: "First decide what you have: a comment on one change, a pattern in how a person works, or a mistake the agent keeps making. Each goes to a different place. For feedback to a person, write three lines before you speak: when it happened, what you saw, what it caused. Then ask what they intended. Every example on this page is made up and comes in two versions, a weak one and a rewritten one. As the lead, ask for feedback on one specific thing, and reply with what you understood and what you will do."
+author: Katarzyna Vaňous
+reviewed: 2026-12-18
+tags: [feedback, situation-behavior-impact, code review, team practices, ai agents, templates]
+labs: []
+status: draft
+---
+
+## Before you start
+
+This page is for a QA lead, or anyone who gives feedback on tests and on how people work with coding agents.
+
+Read [Giving and receiving feedback: situation, behaviour, impact](/guides/giving-and-receiving-feedback) first. It explains the model and the research. In short, the Situation-Behavior-Impact model (SBI) from the Center for Creative Leadership (CCL) has three parts: "clarify the situation, describe the behavior, then share the impact" [1]. After that, you ask about intent.
+
+You need:
+
+- one real case from the last two weeks. Feedback on something older rarely works;
+- for feedback on work with agents, the team's written rules. If you have none, start with [Write the team's rules for agents](/guides/write-team-rules-for-agents);
+- fifteen minutes to prepare, alone.
+
+**What is real here, and what is made up.**
+
+- **Made up:** every example of feedback on this page, weak or rewritten. The people, the pull requests, the requirement IDs and the numbers don't exist.
+- **From a source:** sentences in quotation marks with a source number.
+- **Author's advice:** the steps themselves, and everything about feedback on work with agents. We found no published guidance on that part.
+- **Not measured:** we have not measured whether feedback written this way works better in a real team.
+
+## Prepare
+
+### 1. Decide what you have
+
+Before you write anything, sort the case. *(Author's advice.)*
+
+| You have... | It is... | It goes to... |
+|---|---|---|
+| a problem in one change | a review comment | the pull request (step 3) |
+| the same thing from one person, two or three times | feedback to a person | a private conversation (steps 4 to 6) |
+| the same mistake from the agent, whoever runs it | a missing rule | the agent's instructions. See [Set up AGENTS.md and hooks](/guides/set-up-agents-md-and-hooks) |
+| the same thing from several people | a gap in the team's rules or checks | the team, as a change to the rules |
+
+The third row is not feedback to a person. A correction to an agent is a change to a file. Do that too, but don't count it as the conversation.
+
+The fourth row is the one leads get wrong most often. If four people skip the same step, the step is the problem.
+
+### 2. Write three lines before you speak
+
+Fill this in for yourself. You will not read it aloud.
+
+```text
+Situation:  when and where, exactly. One event.
+Behaviour:  what I saw or read. No adjectives. Could a camera have recorded it?
+Impact:     what it caused: for the product, the team, or me.
+Question:   what do I not know about why?
+Standard:   which written rule or agreement does this compare with?
+```
+
+The last line is our addition to the model, for work with agents. If you can't name a rule, the feedback may be your taste. Then the conversation is about agreeing on a rule. *(Author's advice.)*
+
+Check the "Behaviour" line against CCL's rule: "Keep to the facts. Don't insert any opinions or judgements" [1]. Words like "careless", "lazy", "blindly" and "obviously" are judgements.
+
+## Give it
+
+### 3. A review comment on a weakened test
+
+The case: a pull request changes the refund rules. In the diff, one old test was changed so that it no longer checks the amount.
+
+Weak *(made up)*:
+
+```text
+Why did you weaken this test?? This is exactly what we said not to do.
+```
+
+It asks about a motive, in public, and it has no information the author can act on.
+
+Rewritten *(made up)*:
+
+```text
+Required: this line changed from checking the refunded amount (expect 40.00)
+to checking that a result exists.
+
+REQ-REF-2 says a partial refund returns exactly the amount asked for. With this
+change the test passes for any amount, so a wrong refund would not be caught.
+
+Please restore the check on the amount. If the old check was failing, can you
+paste the failure? Then we can see whether the code or the test is wrong.
+```
+
+What changed:
+
+- **It is about the code.** Google's guide for reviewers asks for "comments about the code and never making comments about the developer" [2].
+- **It says why.** The requirement is named, and so is the consequence.
+- **It says how much it matters.** "Required" at the start follows Google's advice to label comments, "differentiating required changes from guidelines or suggestions" [2].
+- **It leaves room for a reason.** The last two sentences ask what happened, after the comment has said plainly what is wrong.
+
+[Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests) lists what to look for. This step is only about how to write it down.
+
+### 4. Feedback to someone who merges agent output without reading it
+
+The case: Marek opened and merged three pull requests this month within minutes of the agent finishing. One of them had the weakened test from step 3. This is a pattern, so it is a conversation.
+
+Weak *(made up)*:
+
+```text
+Marek, you need to stop blindly merging whatever the agent gives you.
+You're being careless and it's going to cause an incident.
+```
+
+"Blindly" and "careless" are labels. "You need to stop" is an order with no information. The threat at the end is what CCL calls contingency feedback, and "Imply a threat" is on its list of things not to do [3].
+
+Rewritten *(made up)*:
+
+```text
+Situation:  "I want to talk about three pull requests from this month: the refund
+            limit on the 3rd, the fee table on the 9th and the export on the 12th."
+
+Behaviour:  "Each one was opened between three and six minutes after the agent's
+            last commit, and each had more than 400 changed lines. In the refund
+            one, a test stopped checking the amount."
+
+Impact:     "I caught that test in review. I am not sure I would catch the next
+            one, and I now read your pull requests twice, which takes me about
+            an hour a week. We agreed in the team rules that the person who ran
+            the agent reads the tests before asking for review."
+
+Question:   "What does your process look like between the agent finishing and
+            you opening the pull request?"
+```
+
+Then listen. Possible answers, each of which leads somewhere different:
+
+- "I read the agent's summary, and it said all tests pass." The summary is being trusted as evidence. Agree on what to read: the diff of the test files.
+- "I had four tickets due that week." That is a workload problem, and the lead owns it.
+- "I didn't know we had agreed that." The rule exists on a page nobody opened.
+
+The question is CCL's fourth step. It makes the feedback two-way: "The only way to know what someone intended is to ask them" [1].
+
+End with one agreement, said by the other person if possible. For example: "I'll open the test diff before I open the pull request, and I'll say in the description which tests I read."
+
+### 5. Feedback to someone who trusts the agent too much
+
+The case: Ola asked an agent whether a failing end-to-end test was flaky. The agent said yes. She put the test in quarantine. Two days later a real bug reached production through that path.
+
+Weak *(made up)*:
+
+```text
+You can't just believe everything the AI tells you.
+```
+
+Rewritten *(made up)*:
+
+```text
+Situation:  "On Monday the checkout test failed on main."
+
+Behaviour:  "You asked the agent whether it was flaky, and you quarantined the test
+            twenty minutes later. The ticket has the agent's answer in it. It doesn't
+            have a rerun, or the failure from the log."
+
+Impact:     "The test was right. The discount bug went out on Wednesday and support
+            had eleven tickets. I think the agent's answer sounded like evidence,
+            and it was a guess."
+
+Question:   "What would have made you doubt it?"
+```
+
+The useful part of the conversation is the last line. The aim is a check she will use next time, in her own words. For example: "before I quarantine, I rerun the test three times and read the failure myself."
+
+If the team has a rule for quarantine, name it. If it doesn't, this conversation has found a missing rule, and that is row four of the table in step 1.
+
+### 6. Feedback to someone who uses the agent too little
+
+This is feedback too, and leads often skip it because nothing went wrong.
+
+The case: Jan writes every test by hand and doesn't use the agent the team pays for. His tests are good. Last sprint he finished two of five tickets.
+
+Weak *(made up)*:
+
+```text
+You need to get on board with AI. Everyone else is using it.
+```
+
+It is a label ("not on board") and a comparison with other people.
+
+Rewritten *(made up)*:
+
+```text
+Situation:  "Last sprint you had five tickets for the export feature."
+
+Behaviour:  "Two were finished. In the stand-up on Thursday you said the test data
+            for the other three took most of the week, and you built it by hand."
+
+Impact:     "The export slipped by a sprint. Your tests for the two tickets found
+            two bugs that the others would have missed, so I don't want you to
+            work differently there. Building test data is the kind of task where
+            I have seen the agent save a day."
+
+Question:   "What is your experience with it so far? Is there something it got
+            wrong that made you stop?"
+```
+
+Be ready for a good answer. "It invented a field that doesn't exist, and I lost half a day" is real information about the tool. The outcome may be a rule for the agent, or a narrow trial: one kind of task for two weeks, reviewed the usual way.
+
+Note what the rewritten version does in the "Impact" line: it says what was good and why. CCL advises to "tell them what's going well so they can keep doing it" [3].
+
+### 7. Say what went well, in the same three parts
+
+Positive feedback needs the same detail, or it teaches nothing.
+
+Weak *(made up)*:
+
+```text
+Great job on the review!
+```
+
+Rewritten *(made up)*:
+
+```text
+"In yesterday's review of the fee table change, you asked where the expected
+value 2.75 came from. It wasn't in the requirement. The agent had taken it from
+the code. That question stopped a wrong fee from being confirmed by its own
+test. That is the question I want every reviewer to ask."
+```
+
+Google's guide says the same about review comments: when you see something you like, "include why you liked something" [2].
+
+## Receive it
+
+### 8. Ask for feedback as the lead
+
+Nobody volunteers feedback to the person who writes their review. You have to ask, and how you ask decides what you get. *(Author's advice.)*
+
+Weak *(made up)*:
+
+```text
+Any feedback for me? My door is always open.
+```
+
+It asks the other person to choose the topic and take all the risk.
+
+Rewritten *(made up)*:
+
+```text
+"I changed how I review test pull requests last month: I now ask for the
+requirement ID on every test. What is one thing about that which makes your
+work slower or more annoying? I am asking everyone on the team this week."
+```
+
+It names one situation and one behaviour of yours, asks for the impact, and says that everyone is being asked. You have done two thirds of SBI for them.
+
+Ask in a one-to-one, not in front of the team. Then wait. The first answer is usually "it's fine". Ask once more: "If you had to pick one thing?"
+
+### 9. Answer the feedback you get
+
+The case: a tester tells the lead, "Your review comments on my tests feel like you assume I didn't think about it."
+
+Weak *(made up)*:
+
+```text
+That's not my intention at all. I'm just trying to keep quality up.
+I write the same comments for everyone.
+```
+
+Three sentences, and each one defends. The tester learns not to say it again.
+
+Rewritten *(made up)*:
+
+```text
+"Thank you for telling me. Can you show me one comment where it felt like that?"
+
+(looks at it together)
+
+"I see it. I wrote 'this doesn't test anything' and stopped there. I didn't say
+which case was missing, and I didn't ask what you had already tried. From this
+week I'll name the missing case and ask before I assume. Tell me if you see me
+slip."
+```
+
+What it does:
+
+- **It asks for the situation and the behaviour.** People seldom give feedback in a model, so you ask for the missing parts.
+- **It checks understanding before answering.** Google's guide for authors puts it as a question to yourself: "Do I understand what the reviewer is asking for?" [4].
+- **It doesn't explain intent first.** Your intent matters less than what the other person experienced.
+- **It ends with something visible.** The tester can check next week whether anything changed.
+
+If the feedback makes you angry, don't answer yet. Google's advice for review comments works for any feedback: "walk away from your computer for a while" [4].
+
+You may still disagree after you have understood. Then say what you understood, say what you see differently, and say what you will and won't change.
+
+## Check it works, and its limits
+
+You know it works when:
+
+- the person can repeat what you saw and what it caused, without your notes;
+- the conversation ended with one agreement, and you both know when you will look at it again;
+- the same thing doesn't come back in the next three pull requests, or it comes back and the person raises it first;
+- people on the team give you feedback without being asked, even once.
+
+Limits:
+
+- **The model shapes the message. It can't make it true.** If you didn't read the pull request yourself, you have no "behaviour" to describe.
+- **You can't control the reaction.** CCL says so plainly: "you can't control how someone feels about or reacts to feedback" [3].
+- **Research doesn't promise a result.** Reviews of feedback studies found that feedback sometimes makes performance worse. The concept page has the details.
+- **The examples here are tidy.** Real answers are longer, and people get upset. Prepare the three lines, then have a conversation.
+- **Feedback can't fix a missing rule or too much work.** If the answer to your question is "I had no time", the next step is yours.
+- **Culture and language matter.** How direct feedback should be differs between teams and countries. We did not look for sources on that.
+
+## Pitfalls
+
+- **Giving it in the pull request when it is about the person.** A pattern belongs in a private conversation.
+- **Skipping the question.** Without it you have delivered a verdict.
+- **Feedback on the agent's output as if the person wrote it.** Talk about what they checked.
+- **Blaming the agent together.** "The AI messed up" lets everyone off. The check that would have caught it belonged to someone.
+- **Three topics in one conversation.** CCL advises to "limit the number of examples and key points" [3].
+- **Asking for feedback and then explaining why it is wrong.**
+- **Using the template as a form to fill in with the person.** It is for your preparation.
+
+## Sources
+
+All fetched and checked on 2026-12-18.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Center for Creative Leadership: Use SBI (Situation-Behavior-Impact) to Inquire About Intent](https://www.ccl.org/articles/leading-effectively-articles/closing-the-gap-between-intent-vs-impact-sbii/) | The three parts, keeping to facts, asking about intent |
+| 2 | [Google Engineering Practices: How to write code review comments](https://google.github.io/eng-practices/review/reviewer/comments.html) | Comment on the code, label how much a comment matters, say why you liked something |
+| 3 | [Center for Creative Leadership: Tips for Giving Feedback & Avoiding Feedback Mistakes](https://www.ccl.org/articles/leading-effectively-articles/review-time-how-to-give-different-types-of-feedback/) | Don't imply a threat; say what is going well; limit the points; you can't control the reaction |
+| 4 | [Google Engineering Practices: How to handle reviewer comments](https://google.github.io/eng-practices/review/developer/handling-comments.html) | Check that you understood; don't answer in anger |
+
+Related pages: [Giving and receiving feedback: situation, behaviour, impact](/guides/giving-and-receiving-feedback), [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests), [Reviewing AI-written tests](/guides/reviewing-ai-written-tests), [Rules for agents in the team](/guides/rules-for-agents-in-the-team), [Write the team's rules for agents](/guides/write-team-rules-for-agents), [Set up AGENTS.md and hooks](/guides/set-up-agents-md-and-hooks).
