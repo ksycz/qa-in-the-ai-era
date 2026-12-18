@@ -1,0 +1,180 @@
+---
+title: "Rules for agents in the team: four decisions for a lead"
+description: What a team has to decide when coding agents write its changes, for a QA lead. What an agent may do alone, what a person reviews, who approves changes to a Tier 1 service, and how agent-written changes are marked. With the choices one lab made, and why two of them are policy, not fact.
+section: leading
+order: 3.5
+format: concept
+pair: write-team-rules-for-agents
+gateJobs: []
+tldr: "A team that works with coding agents has four things to decide. What may an agent do alone, what must it ask a person first, and what may it never do? Which changes does a named person review? Who approves a change to a Tier 1 service? How is an agent-written change marked? The golden path lab answers them like this: three levels for the agent's actions, code owners for the files an agent could use to make its own work look right, one approval that never comes from the person who ran the agent, and a line in every pull request that says who ran it. The last two are one team's choice. Your team has to make its own."
+author: Katarzyna Vaňous
+reviewed: 2026-12-18
+tags: [ai agents, team practices, code owners, separation of duties, approvals, service tiers, pull requests]
+labs: []
+status: draft
+---
+
+## Why it matters
+
+A team has a rule: every change needs one approval. A developer asks a coding agent to change the fee calculation. The agent writes the code and the tests, and opens the pull request under the developer's account. A colleague is busy, so the developer asks a second agent to review it, reads its summary, and asks the colleague for a quick approval. The colleague approves in two minutes. The rule was followed. No person has read the change.
+
+*(This story is made up.)*
+
+The rule was written for people. It assumed that the author understands the change, and that one approval means a second person understands it too. GitHub's documentation says the same about its own approval setting: "Requiring one approval usually means two people are involved in a change: the person who wrote it and the person who approved it" [1]. It adds that the assumption "doesn't hold" when an agent opens a pull request that isn't attributed to a person [1].
+
+So a lead has to write the rules again, with agents in them. There are four decisions:
+
+1. What may an agent do alone?
+2. What does a person review?
+3. Who approves a change to a Tier 1 service?
+4. How is an agent-written change marked?
+
+This page explains each decision and shows how one lab answered it. The lab is [quality-golden-path](https://github.com/ksycz/quality-golden-path), a demo of a payment service where coding agents write the code. Its rules are in files, so they can be read.
+
+**Decisions 3 and 4 are policy.** No source says who should approve in your team, or how you should mark a change. The lab's answers are one team's choice, and the page says so again in both sections.
+
+This page doesn't explain how a hook or an instruction file works. For that, read [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) and [A guard for the agent](/guides/a-guard-for-the-agent).
+
+## How it works
+
+### Decision 1: what an agent may do alone
+
+Don't sort actions into "allowed" and "forbidden". There is a third answer, and it is the useful one: the agent asks a person first.
+
+Claude Code's permission rules have the same three answers. Allow rules let it use a tool "without manual approval". Ask rules "prompt for confirmation". Deny rules "prevent Claude Code from using the specified tool" [2]. Other agent tools use other words. The three levels are the same idea.
+
+The lab sorts the agent's actions like this. *(The examples are from the lab's guard, its settings and its notes, read at the pinned commit. The grouping into one table is the author's.)*
+
+| Level | The agent... | Examples from the lab |
+|---|---|---|
+| **Alone** | does it without asking | Reading any file. Running the tests and the gates. Changing code and tests on a branch. Pushing a branch. Opening a pull request. |
+| **Asks first** | stops, and a person says yes or no | Changing a file of the quality configuration, such as `quality.yml`, `AGENTS.md` or the agent's own settings. Publishing: a release, a pushed tag, `npm publish`. Installing a package the project doesn't have. |
+| **Never** | is blocked, and told what to do instead | Destructive commands such as `git reset --hard`. Pushing to `main`. Merging a pull request. Changing a requirement. |
+
+How do you sort an action? Three questions help. *(Author's reasoning.)*
+
+- **Can it be undone?** A commit on a branch can. A deleted folder of uncommitted work can't.
+- **Who sees the result?** A change on a branch stays in the team until someone merges it. A published package is public at once.
+- **Does it change the rules?** An agent that may edit its own settings can remove any other rule.
+
+An action that can't be undone, that everyone sees, or that changes the rules belongs lower in the table.
+
+"Alone" doesn't mean "unchecked". The agent may change code alone because nothing it writes reaches `main` without the next two decisions. If your team has no review and no gate, almost nothing is safe to do alone. *(Author's reasoning.)*
+
+One limit: "asks first" needs a person at the keyboard. In a run where nobody can answer, Claude Code "denies the call" [3]. So for agents that run unattended, "asks first" becomes "never", and the list of what they may do alone needs its own look.
+
+### Decision 2: what a person reviews
+
+In the lab, everything that reaches `main` goes through a pull request: "`main` accepts changes only through a PR". That is the base. A person reads the change before it merges.
+
+Some files need more: a named reviewer. On GitHub that is a code owner. Code owners "are automatically requested for review when someone opens a pull request that modifies code that they own" [4], and a repository can require a code owner's approval before the merge [4].
+
+The lab gives an owner to these groups of files:
+
+| Files | Why a named person reviews them |
+|---|---|
+| The quality configuration: the mutation score bar, the risk list | They set the bar. Lowering the bar makes any change pass. |
+| Tests, and the configuration that decides which tests run | Removing or skipping a test makes a failing change pass. |
+| The pipeline and the scripts behind the checks | They are the checks. |
+| The agent's instructions, settings and hooks | So "an agent can't loosen its own guardrails without a code owner's review", as the lab's file puts it. |
+| Requirements | They belong to the product owner. A change needs the product owner's review. |
+
+Look at what the list has in common. Each group is something an agent could change to make its own work look right: the test, the bar, the check, the rule, or the requirement itself. That is the test for your own list. *(Author's reasoning.)*
+
+What a person does **not** need to do is count. A check can find a deleted test or a new suppression comment faster than a reviewer. [Reviewing AI-written tests](/guides/reviewing-ai-written-tests) explains which questions need a person and which a tool can answer.
+
+### Decision 3: who approves a Tier 1 change
+
+A Tier 1 service is one where a failure hurts most. The lab is one: its instruction file opens with "This repo is a **Tier 1** service: it decides whether money moves". [Risk-based testing and service tiers](/guides/risk-based-testing) explains tiers.
+
+**This is the lab's choice, not a standard.** Its team rules for `main` are:
+
+- **One approving review.** The pull request needs one approval before it merges.
+- **From a code owner**, when the change touches a file from the list in decision 2.
+- **Not from the person who ran the agent.** The lab's rule is one line: "The person who ran the agent is the PR's author and does not approve it."
+- **The approval covers the last push.** A new commit after the approval needs a new approval.
+- **Nobody is on the bypass list.**
+- **A person merges.** The lab's guard blocks the agent's merge command with the reason "only a human merges a pull request".
+
+The third rule is the one that changes with agents. It keeps the meaning of an approval: two people. The principle is old. NIST's glossary describes separation of duty as "the principle that no user should be given enough privileges to misuse the system on their own" [5].
+
+GitHub enforces part of it. "Pull request authors cannot approve their own pull requests" [6]. So when the person who ran the agent opens the pull request under their own account, GitHub stops them from approving it. For its own agent, GitHub goes one step further: you can't approve a pull request raised by Copilot "if it was you who assigned Copilot to the issue" [6]. And when Copilot opens a pull request that isn't attributed to a person, a ruleset by default "requires one more approval than the number you configured" [1].
+
+Two honest limits of the lab:
+
+- **The demo doesn't enforce its own approval rule.** The lab has one maintainer, and one account can't approve its own pull request. So the live ruleset asks for no approvals. The team version is a file in the repository, kept so it can be read. The [how-to](/guides/write-team-rules-for-agents) shows it.
+- **The lab has one tier.** It doesn't show how the approval for a lower tier would differ. Nothing in it reads the tier to decide who approves.
+
+Questions the lab leaves to you: is one approval enough for a change that moves money, or do you want two? Must the approver be a tester, or any code owner? May the same two people approve each other's agent-written changes all week? These are for the lead and the team to decide. *(Author's view.)*
+
+### Decision 4: how an agent-written change is marked
+
+**This is also the lab's choice.** It marks a change in two places:
+
+- **In the pull request.** The last line of the lab's pull request template is "Agent-written: yes / no, and who ran it".
+- **In the commit.** Of the 291 commits at the pinned commit, 191 carry a `Co-Authored-By` trailer that names a Claude model. Claude Code adds one by default: "Commits get a git trailer such as `Co-Authored-By` by default" [7]. On GitHub, such trailers "attribute a commit to multiple authors" [8].
+
+Why mark at all? *(Author's reasoning.)*
+
+- **The reviewer knows whom to ask.** An agent can't answer for a change next month. The person who ran it can.
+- **The approval rule can be followed.** "Not the person who ran the agent" only works when the pull request says who that was.
+- **You can look back.** When a bug escapes, you can check whether review of agent-written changes was thinner than review of the others.
+
+Marking doesn't lower or raise the bar. The lab's instruction file says the quality bar "applies the same way to people and to every coding agent". The mark tells the reviewer where to look. It is not a second set of rules.
+
+Both marks are weak on their own. The line in the template is written by the author, and no check in the lab reads it. The trailer can be switched off in the tool's settings [7]. So treat the mark as information for people, not as a control. *(Author's reasoning.)*
+
+### Where each rule lives
+
+A rule on a wiki page is a wish. Each of the four decisions needs a place where something holds it. [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) explains the places. In short:
+
+| Place | What it does | Decisions it can hold |
+|---|---|---|
+| The instruction file | Tells the agent and the people. The agent may not follow it. | All four, as text |
+| A hook or a permission rule on the laptop | Stops or asks before the agent acts | Decision 1 |
+| The server: branch rules, code owners, required checks | Refuses the merge | Decisions 2 and 3 |
+| The pull request template | Asks the author to write it down | Decision 4 |
+
+## What changes with AI
+
+- **An approval no longer proves that two people read the change.** The author may have read only a summary. The rule about who approves has to say so in words.
+- **The author is a role, not the writer.** Someone has to answer for the change. The lab's answer is the person who ran the agent.
+- **The agent can reach its own rules.** The settings, the hooks and the instruction file are files in the repository. They need an owner like any other control.
+- **Volume.** An agent opens more pull requests than a person. A rule that sends every one of them to the same reviewer stops working in a week. *(Author's reasoning. We have not measured it.)*
+- **Some agents have no person at the keyboard.** For them, "ask first" doesn't exist.
+
+## Pitfalls
+
+- **Rules only in the instruction file.** An agent reads them and may not follow them. A person may not read them at all.
+- **Two levels in place of three.** With only "allowed" and "forbidden", teams forbid too much, and people switch the rules off.
+- **Copying the lab's answers to decisions 3 and 4.** They fit a demo with one maintainer. Your regulator, your team size and your risks are different.
+- **One reviewer for everything.** The queue grows, and the approval turns into a click.
+- **Marking as blame.** If "agent-written" means "suspect", people stop marking. The mark is there so the reviewer knows whom to ask.
+- **A rule nobody tried to break.** Until someone tests it, you don't know whether the server refuses the merge or only the wiki does.
+
+## Remember
+
+- Four decisions: what the agent does alone, what a person reviews, who approves Tier 1, how a change is marked.
+- Sort the agent's actions into three levels: alone, asks first, never.
+- Give an owner to every file an agent could change to make its own work look right.
+- The person who ran the agent is the author. The author doesn't approve.
+- Who approves and how to mark are your team's choice. Write the choice down, and put it where the server can hold it.
+
+Next: [Write the team's rules for agents](/guides/write-team-rules-for-agents) turns the four decisions into steps.
+
+## Sources
+
+All fetched and checked on 2026-12-18. The lab files were read at commit `ebdbc868` of [quality-golden-path](https://github.com/ksycz/quality-golden-path).
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [GitHub Docs: Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | One approval usually means two people; the extra approval for pull requests that Copilot opens without a person |
+| 2 | [Claude Code: Permissions](https://code.claude.com/docs/en/permissions) | Allow, ask and deny rules |
+| 3 | [Claude Code: Hooks reference](https://code.claude.com/docs/en/hooks) | In a run where no one can answer the prompt, Claude Code denies the call |
+| 4 | [GitHub Docs: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | Code owners are requested for review; their approval can be required |
+| 5 | [NIST Computer Security Resource Center glossary: separation of duty](https://csrc.nist.gov/glossary/term/separation_of_duty) | The definition, from NIST SP 800-192 |
+| 6 | [GitHub Docs: Approving a pull request with required reviews](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/approving-a-pull-request-with-required-reviews) | Authors can't approve their own pull requests; the same for the person who assigned Copilot |
+| 7 | [Claude Code: All settings, `attribution`](https://code.claude.com/docs/en/settings-reference#attribution) | The commit trailer is added by default and can be turned off |
+| 8 | [GitHub Docs: Creating a commit with multiple authors](https://docs.github.com/en/pull-requests/committing-changes-to-your-project/creating-and-editing-commits/creating-a-commit-with-multiple-authors) | What a `Co-authored-by` trailer does |
+
+Related pages: [Write the team's rules for agents](/guides/write-team-rules-for-agents), [AGENTS.md vs hooks](/guides/agents-md-vs-hooks), [A guard for the agent](/guides/a-guard-for-the-agent), [Reviewing AI-written tests](/guides/reviewing-ai-written-tests), [Risk-based testing and service tiers](/guides/risk-based-testing).

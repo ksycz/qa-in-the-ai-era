@@ -1,0 +1,278 @@
+---
+title: Write the team's rules for agents
+description: Steps for a QA lead. List what an agent can do, sort each action into alone, asks first or never, name the files that need a named reviewer, decide who approves a Tier 1 change and how agent-written changes are marked, put each rule where something holds it, and try to break each rule once.
+section: leading
+order: 3.7
+format: how-to
+pair: rules-for-agents-in-the-team
+gateJobs: []
+tldr: "List the actions an agent can take in your repository and sort each one: alone, asks first, never. Name the files that need a named reviewer: tests, the quality bar, the pipeline, the agent's own rules, the requirements. Decide who approves a change to a Tier 1 service and how an agent-written change is marked, and write down that these are your team's choices. Put each rule in the strongest place that can hold it: a branch rule before a hook, a hook before a sentence. Fit the rules on one page. Then try to break each rule once, and change the page when an agent surprises you."
+author: Katarzyna Vaňous
+reviewed: 2026-12-18
+tags: [ai agents, team practices, code owners, rulesets, approvals, pull request template, templates]
+labs:
+  - lab: quality-golden-path
+    label: AGENTS.md · the rules for people and agents
+    path: AGENTS.md
+  - lab: quality-golden-path
+    label: .github/rulesets/main.json · the team version of the rules for main
+    path: .github/rulesets/main.json
+  - lab: quality-golden-path
+    label: .github/CODEOWNERS · who reviews which files
+    path: .github/CODEOWNERS
+  - lab: quality-golden-path
+    label: .github/pull_request_template.md · the agent-written line
+    path: .github/pull_request_template.md
+  - lab: quality-golden-path
+    label: claude-code-hooks.md · block or ask, and how to try the guard by hand
+    path: docs/learning/claude-code-hooks.md
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Before you start
+
+This page is for a QA lead, or anyone who decides how a team works with coding agents. At the end you have one page of rules, and each rule has a place where something holds it.
+
+You need:
+
+- a repository where agents already write changes, or will soon;
+- pull requests. The examples use GitHub;
+- the right to change the repository's settings, or someone who can do it for you;
+- one hour with the team for steps 1 to 5. The rules are theirs too.
+
+Read [Rules for agents in the team: four decisions for a lead](/guides/rules-for-agents-in-the-team) first. It explains the four decisions this page turns into steps.
+
+This page doesn't show how to write a hook or an instruction file. [Set up AGENTS.md and hooks](/guides/set-up-agents-md-and-hooks) does that.
+
+**What is real here, and what is an illustration.**
+
+- **From the lab:** the snippets with a "View in repo" link. They are real files from the `quality-golden-path` lab, read at a pinned commit. The lab is a demo with one maintainer.
+- **Illustration:** the list in step 1, the table in step 6 and the one-page rules in step 7. They are made up to show the shape.
+- **One team's choice:** steps 4 and 5. Who approves and how to mark a change are policy. The lab's answers are shown as an example, not as the right answer.
+- **Not measured:** we have not measured what these rules change in a real team.
+
+## Decide the four rules
+
+### 1. List what an agent can do in your repository
+
+Start from the tools the agent has, not from what you hope it does. Sit with someone who uses the agent every day and write down what it did last week.
+
+An illustration of such a list:
+
+```text
+reads files                     runs the tests
+changes code                    changes tests
+installs a package              changes the pipeline
+changes its own settings        commits, pushes a branch
+opens a pull request            merges a pull request
+publishes a release             deletes files and branches
+runs a database command         calls an API with a token
+```
+
+Add what is special in your product. In a payment service that could be: reads a file with customer data, changes a requirement, changes the fee table.
+
+### 2. Sort each action: alone, asks first, never
+
+Give every line from step 1 one of three levels. Use the three questions from the concept page: can it be undone, who sees the result, does it change the rules?
+
+The lab's note on its guard shows the middle level, "asks first", and next to it what stays free:
+
+<LabSnippet lab="quality-golden-path" path="docs/learning/claude-code-hooks.md" lines="29-35" lang="md" />
+
+The third column matters as much as the second. A rule that asks before every `npm` command will be switched off in a day. Write the look-alike that must stay free next to each rule. *(Author's advice. [A guard for the agent](/guides/a-guard-for-the-agent) shows how the lab tests both sides.)*
+
+Keep "never" short and concrete. "Never do anything dangerous" is not a rule. "Never merge a pull request" is.
+
+If some of your agents run with nobody at the keyboard, sort for them separately. They have no "asks first".
+
+### 3. Name the files that need a named reviewer
+
+Every change is reviewed in a pull request. Some files need a specific person. On GitHub, list them in `CODEOWNERS`: the owners "are automatically requested for review when someone opens a pull request that modifies code that they own" [1].
+
+The concept page gives the test: a file belongs on the list if an agent could change it to make its own work look right. Part of the lab's list:
+
+<LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="15-22" lang="txt" mark="4-8" />
+
+The marked lines are the two entries that teams forget. The agent's settings, hooks and skills are files in the repository, so an agent can edit them. And the requirements have an owner who is not on the QA team: the product owner.
+
+The lab has one maintainer, so every line names the same account. In a team, name a group for each line. *(Author's advice.)*
+
+### 4. Decide who approves a Tier 1 change
+
+**This step is policy. The lab's answer is one team's choice.**
+
+Write one sentence the team agrees on. The lab's sentence is the last line of this list:
+
+<LabSnippet lab="quality-golden-path" path="AGENTS.md" lines="42-48" lang="md" mark="7" />
+
+Then set it on the server. The lab keeps a copy of its team ruleset for `main` in the repository. This is the part about pull requests:
+
+<LabSnippet lab="quality-golden-path" path=".github/rulesets/main.json" lines="11-20" lang="json" mark="4,6-7" />
+
+In GitHub's words, each of the marked lines means:
+
+- `required_approving_review_count`: the number of approving reviews a pull request needs "before someone merges" it [2].
+- `require_code_owner_review`: a pull request that changes a file with a code owner "must be approved by that code owner" [2].
+- `require_last_push_approval`: "an approval from someone other than the last person to push" [2].
+
+The lab's ruleset also has an empty bypass list. A ruleset can "allow certain users to bypass the rules" [3]. The lab allows nobody.
+
+The lab's live ruleset is weaker than this file. It asks for no approvals, because the lab has one account and an account can't approve its own pull request. The file says so in its first lines. A team with two people can switch the rule on.
+
+Questions to answer with your team before you copy anything:
+
+- Is one approval enough for a change that moves money? The lab says one. Some teams want two for Tier 1.
+- Who may approve: any code owner, or a tester?
+- What happens when the only code owner ran the agent? Write down who stands in.
+- Who merges? In the lab a person does. Its guard blocks the agent's merge command.
+
+### 5. Decide how an agent-written change is marked
+
+**This step is policy too.**
+
+The lab asks in the pull request. This is the last line of its template:
+
+<LabSnippet lab="quality-golden-path" path=".github/pull_request_template.md" lines="34-34" lang="md" />
+
+"Who ran it" is the important half. It names the person who answers for the change, and it tells the reviewer who may not approve.
+
+The second mark is in the commit. Claude Code adds a trailer by default: "Commits get a git trailer such as `Co-Authored-By` by default" [4]. A commit in the lab's history ends like this:
+
+```text
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+```
+
+Decide three things:
+
+- **Where is the mark?** The pull request, the commit, or both.
+- **Who writes it?** If the tool adds the trailer, decide whether anyone may switch it off. The setting is in the tool's settings file [4].
+- **What is it for?** Write the purpose next to the rule: so the reviewer knows whom to ask. Without the purpose, people read the mark as blame.
+
+No check in the lab reads the line in the template. It is information for the reviewer. If you want a check, start with one that fails when the line is still "yes / no". *(Author's suggestion. The lab doesn't have it.)*
+
+## Put each rule where something holds it
+
+### 6. Give each rule the strongest place that can hold it
+
+For each rule, ask where it can be held. Start from the top of this list and stop at the first place that works. *(The order is the author's advice. [AGENTS.md vs hooks](/guides/agents-md-vs-hooks) explains each place.)*
+
+1. **The server**: a branch rule, a code owner, a required check. Holds for every agent and every person.
+2. **The agent's tool**: a hook or a permission rule. Holds for that tool, on the machines that have the repository's settings.
+3. **The instruction file**: a sentence. Holds as long as the agent follows it.
+
+An illustration, using the lab's rules:
+
+| Rule | Held by | Also written in |
+|---|---|---|
+| Nothing reaches `main` without a pull request | Server: the ruleset | The instruction file, and the guard blocks the push |
+| A requirement changes only with its owner's review | Server: code owner. Tool: a permission rule and the guard | The instruction file |
+| The agent asks before it changes the quality configuration | Tool: the guard asks | The instruction file. Server: code owner |
+| The person who ran the agent doesn't approve | Server, when that person is the pull request's author | The instruction file |
+| Agent-written changes are marked | Nothing. The template asks. | The pull request template |
+
+The last two rows show where to be careful. A rule held by nothing is not wrong, but the team should know which rules those are.
+
+Write the same rule in more than one place when the places do different jobs. The server refuses the merge. The guard stops the agent an hour earlier and tells it what to do instead.
+
+### 7. Fit the rules on one page
+
+Put the result where people and agents both read it. A page nobody opens is no use, so keep it to one screen.
+
+An illustration. The team and the names are made up:
+
+```text
+Agents in the payments team
+
+Alone:        read anything except customer data; change code and tests on a branch;
+              run the gates; push a branch; open a pull request.
+Asks first:   a new package; a change to the pipeline, the quality bar or the agent's
+              own settings; anything public (release, tag, publish).
+Never:        merge; push to main; change a requirement; delete uncommitted work.
+
+Named review: tests and test configs, quality bar, pipeline, agent settings: QA group.
+              Requirements: product owner.
+
+Tier 1:       one approval from a code owner. Never from the person who ran the agent.
+              A person merges. Nobody bypasses.
+              If the only code owner ran the agent: the QA lead approves.
+
+Marking:      every pull request says "Agent-written: yes / no, and who ran it".
+              The tool's commit trailer stays on.
+              Purpose: the reviewer knows whom to ask.
+
+Owner of this page: QA lead. Our choices, reviewed every quarter.
+```
+
+The line "Our choices" belongs on the page. It tells a new colleague, and an auditor, that someone decided this.
+
+## Keep the rules true
+
+### 8. Try to break each rule once
+
+A rule you have not tested is a guess. For each rule from step 6, try the thing it forbids and write down what happened. *(Author's advice.)*
+
+For a rule in the agent's tool, send the tool call to the hook by hand. The lab's note shows how, with one command that must be blocked and one that must ask:
+
+<LabSnippet lab="quality-golden-path" path="docs/learning/claude-code-hooks.md" lines="53-54" lang="bash" />
+
+For a rule on the server, use a throwaway pull request:
+
+- Push a commit straight to `main`. The server should refuse it.
+- Open a pull request and try to approve it as its author. GitHub doesn't allow it: "Pull request authors cannot approve their own pull requests" [5].
+- Change a file from step 3 and check that the code owner is asked, and that the merge waits for them.
+- Push a commit after the approval and check that the approval is gone.
+
+For a rule held only by a sentence, there is nothing to run. Read ten merged pull requests and count how many followed it.
+
+### 9. Change the page when an agent surprises you
+
+The list from step 1 gets old. A new tool gives the agent a new action, and nobody sorted it. *(Author's advice.)*
+
+- When an agent does something no one expected, add the action to the list and sort it the same day.
+- When people keep saying yes to the same "asks first" prompt without reading, the rule is in the wrong level. Move it to "alone", or make it narrower.
+- When a rule is switched off "just for today", ask why. Usually it blocks a safe look-alike.
+- Review the whole page on a date. In the lab, the instruction file and the agent's settings have a code owner, so a change to the rules asks for a review.
+
+## Check it works, and its limits
+
+You know the rules work when:
+
+- anyone on the team can say what the agent may never do, without opening the page;
+- a change to the tests, the bar, the pipeline or the agent's settings always shows a code owner's review;
+- no merged pull request was approved by the person who ran the agent;
+- each rule has a line in your notes from step 8: what was tried, and what happened.
+
+Limits:
+
+- **A hook guards one tool.** A colleague with another agent, or with a personal settings file, may not have it. The server rules are the ones that hold for everyone.
+- **"The person who ran the agent" can be hidden.** If the pull request is opened from a shared account or a bot, GitHub can't know who started it. Then the rule rests on the line in the template.
+- **An approval proves a click.** No setting shows what the approver read. [Set up review of AI-written tests](/guides/set-up-review-of-ai-written-tests) has a monthly audit for that.
+- **A team of one can't separate author and approver.** The lab is in that position and says so. Ask someone outside the team for the Tier 1 changes.
+- **These rules cover the repository.** An agent with access to production, to a database or to a chat tool needs rules there too. This page doesn't cover them.
+
+## Pitfalls
+
+- **Starting from the tool's features.** Start from your actions and your risks. The tool's rule syntax comes last.
+- **A long "asks first" list.** People stop reading the prompts and press yes.
+- **Copying the lab's page.** Its choices fit a demo. Steps 4 and 5 need your team's answer.
+- **No owner for the rules.** Without one, the page and the settings drift apart.
+- **Leaving out the stand-in.** The rule "the author doesn't approve" breaks on the first day the other approver is on holiday.
+- **Rules only for agents.** The lab's bar applies "the same way to people and to every coding agent". A rule that only agents must follow invites people to do the forbidden thing by hand.
+
+## Sources
+
+All fetched and checked on 2026-12-18. The lab files were read at commit `ebdbc868` of [quality-golden-path](https://github.com/ksycz/quality-golden-path).
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [GitHub Docs: About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) | Code owners are requested for review automatically |
+| 2 | [GitHub Docs: Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | Required approvals, code owner review, approval of the last push |
+| 3 | [GitHub Docs: About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) | A ruleset can let certain users bypass its rules |
+| 4 | [Claude Code: All settings, `attribution`](https://code.claude.com/docs/en/settings-reference#attribution) | The commit trailer is added by default; the setting that changes it |
+| 5 | [GitHub Docs: Approving a pull request with required reviews](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/approving-a-pull-request-with-required-reviews) | Authors can't approve their own pull requests |
+
+Related pages: [Rules for agents in the team: four decisions for a lead](/guides/rules-for-agents-in-the-team), [Set up AGENTS.md and hooks](/guides/set-up-agents-md-and-hooks), [AGENTS.md vs hooks](/guides/agents-md-vs-hooks), [A guard for the agent](/guides/a-guard-for-the-agent), [Set up review of AI-written tests](/guides/set-up-review-of-ai-written-tests).
+
+<LabLinks labs={frontmatter.labs} />
