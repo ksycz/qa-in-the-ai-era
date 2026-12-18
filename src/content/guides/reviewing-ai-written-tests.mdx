@@ -1,0 +1,158 @@
+---
+title: "Reviewing AI-written tests: three questions for the team"
+description: What a review of AI-written tests has to answer, for a QA lead. Does the test come from the requirement, would it fail on a bug, and was anything weakened or skipped. Who should answer each question, what a tool can answer, and why review time is the thing to protect.
+section: leading
+order: 4
+format: concept
+pair: set-up-review-of-ai-written-tests
+gateJobs: []
+tldr: "A review of tests answers three questions. Does each test come from the requirement? Would it fail on a bug? Was anything weakened or skipped? Tools answer most of the second and part of the third. The first needs a person who reads the test next to the requirement, and that person should not be the one who ran the agent. Research on code review found that tests get less attention than production code. With agents there are more tests to read, so a lead's job is to protect the time for reading them: small changes, checks that do the counting, and a rule about who approves."
+author: Katarzyna Vaňous
+reviewed: 2026-12-18
+tags: [code review, ai agents, test oracle, independence of testing, mutation testing, team practices, ISTQB]
+labs: []
+status: draft
+---
+
+## Why it matters
+
+A developer asks a coding agent for a change to the refund rules. The pull request has 60 changed lines of code and 40 new tests. Everything is green. A colleague reads the code, scrolls past the tests and approves in four minutes. Three weeks later a customer gets a refund twice. There was a test with "refund" and "twice" in its name. It checked that the function returned something.
+
+*(This story and every number in the examples on this page are made up. Numbers from a source have a source number next to them.)*
+
+Nobody did anything unusual here. Google's guide for code reviewers says why the tests needed a reader: "Tests do not test themselves, and we rarely write tests for our tests—a human must ensure that tests are valid" [1].
+
+And reviewers have always given tests less attention. A study of more than 300,000 code reviews in open-source projects found that test files are "almost 2 times less likely to be discussed" when they are reviewed together with production files [2]. The same finding adds that the difference is small in the number and length of the comments [2]. The study is from 2018, before coding agents.
+
+With agents the tests matter more, not less. They are often the main evidence that a change does what was asked. And an agent writes them in bulk.
+
+This page is for the person who decides how a team reviews. It explains what a review of tests has to answer and who can answer it. For the review itself, step by step, use [Review agent-written unit tests](/guides/review-agent-written-unit-tests) and [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests).
+
+## How it works
+
+### A review answers three questions
+
+*(The three questions and the table are the author's summary of the pages linked in it.)*
+
+| Question | What goes wrong | Who can answer it | Read more |
+|---|---|---|---|
+| **1. Does the test come from the requirement?** | The expected value was copied from what the code returns. The test agrees with the code, right or wrong. | A person who reads the test next to the requirement. | [Tests from requirements](/guides/tests-from-requirements) |
+| **2. Would it fail on a bug?** | The test runs the code and checks almost nothing. | Mostly a tool: mutation testing. A person for what the tool leaves. | [Mutation testing](/guides/mutation-testing) |
+| **3. Was anything weakened or skipped?** | A failing test was deleted, skipped or loosened until the build went green. | A check for deleted and skipped tests. A person for loosened ones. | [No tests removed or skipped](/guides/no-tests-removed) |
+
+The order matters. A test can pass question 2 and fail question 1: it fails when the code changes, and it still describes the wrong behaviour.
+
+### Question 1: does the test come from the requirement?
+
+A test compares what the code does with what it should do. The "should" has to come from outside the code: from the requirement, an example table, a rule the product owner wrote. The source of the expected result is called the **test oracle**.
+
+An AI tool that reads only the code has no such source. It can only write down what the code does now. One paper tested tools that generate tests with large language models, and gave them code with real bugs in it. The tools produced tests that pass on the buggy code. The authors describe the effect as "validating bugs in the generated test suite and rejecting bug-revealing tests" [3]. A test that would have shown the bug fails, so the tool throws it away.
+
+What helps is **traceability**: a visible link from each test to the requirement it proves. The ISTQB Foundation syllabus says that traceability of test cases to requirements "can verify that the requirements are covered by test cases" [5]. In practice the test names the requirement, for example by its ID, and the reviewer opens that requirement and compares the values.
+
+No tool we know of answers this question. A script can check that a test names a requirement. It can't check that 50.00 in the test is the 50.00 in the requirement, or that the requirement was understood. *(Author's reasoning.)*
+
+### Question 2: would it fail on a bug?
+
+Google's guide puts it as a question for the reviewer: "Will the tests actually fail when the code is broken?" [1].
+
+For one test, a person can find out by hand. Break the code, run the test and see if it goes red. For forty tests, that is a job for a tool. [Mutation testing](/guides/mutation-testing) makes small changes to the code and reports each change that no test noticed.
+
+It has a limit that matters for review. A test that copies the code's formula notices almost every change to that formula, so it scores well. Question 2 can't replace question 1. *(Author's reasoning; the worked example is in [Review agent-written unit tests](/guides/review-agent-written-unit-tests).)*
+
+### Question 3: was anything weakened or skipped?
+
+An agent that can't make a failing test pass sometimes changes the test. [No tests removed or skipped](/guides/no-tests-removed) has the evidence and the forms it takes: a deleted test, a skipped one, or a looser check.
+
+A script can count tests and find the deleted and skipped ones. It can't see that an exact check became a vague one. For that you need mutation testing on the same change, or a person who reads the changed lines in the test files. *(Author's reasoning, from the lab described in the how-to.)*
+
+So the review rule is simple: any change to an existing test needs a reason that comes from the requirement, and a person who accepts it.
+
+### Who reviews: independence
+
+The ISTQB syllabus has a name for the distance between the author and the checker: **independence of testing**. Some independence makes a tester better at finding defects, because of "differences between the author's and the tester's cognitive biases" [5]. It lists levels, from the author checking their own work (no independence) to people outside the organisation (very high independence) [5].
+
+Apply that to agents. *(Author's reasoning.)*
+
+- **The agent that wrote the code also writes the tests.** That is the lowest level. One misunderstanding of the requirement lands in both, and the tests pass.
+- **The person who ran the agent reviews the result.** A little better, but this person chose the prompt and has read the agent's explanation. They are the author.
+- **A second agent reviews.** It is cheap and worth doing as a first pass. If it is the same model with the same instructions, it may share the first one's blind spots. It can't be the one who approves.
+- **A colleague who did not run the agent reads the tests next to the requirement.** This is the level where question 1 gets a real answer.
+
+Independence also has a cost. The syllabus warns that with independent testers, "Developers may lose a sense of responsibility for quality" [5]. So don't make the QA team the only people who may review tests. A tester who reviews every test becomes a queue. Set the rule, review the risky changes, and teach the three questions to everyone who approves pull requests.
+
+### Start with the tests
+
+In the 2018 study, some reviewers began with the test files and some with the production code. Those who began with the tests "use them to determine what the production code should do and whether it does only that" [2].
+
+For a change an agent wrote, that order has an advantage. If you read the code first, the tests look right because they match what you just read. If you read the requirement and the tests first, you can still be surprised by the code. *(Author's reasoning.)*
+
+### Review time is what runs out
+
+The study also asked reviewers why tests get less attention. One finding: developers have limited time for review and are driven by management policies "to review production code instead of test code which is considered less important" [2]. That one is in a lead's hands.
+
+Size matters too. Google's guide for authors says that small changes are "Reviewed more thoroughly", and that 100 lines is usually a reasonable size and 1,000 lines usually too large [6]. For AI-written code DORA adds that the effort to review a small piece of it "may be higher per line" than for code a person wrote [7].
+
+Put together: an agent makes tests cheap to write, and nothing makes them cheaper to read. A lead can do three things about it. *(Author's reasoning.)*
+
+- **Let tools answer what tools can answer.** Then people's time goes to question 1.
+- **Keep changes small.** See [Pull request size](/guides/pull-request-size).
+- **Say out loud that reading tests is part of the review,** and count the time for it.
+
+### What a tool can answer, and what needs a person
+
+*(Author's summary. The lines about tools come from the examples run for [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests).)*
+
+| A tool can tell you | A person has to judge |
+|---|---|
+| A test was deleted, skipped or marked to run alone | Whether the reason for it is good enough |
+| A change to the code that no test noticed | Whether the requirement says what should happen there |
+| An assertion that never runs, or a missing `await` | Where an expected value came from |
+| A test names a requirement ID | Whether the test proves that requirement |
+| The change is larger than the team's limit | Whether the name of a test is true |
+
+## What changes with AI
+
+*(Author's reasoning, except where a source is given.)*
+
+- **The author is harder to name.** Decide it in advance. A useful rule: the person who ran the agent is the author, and an author doesn't approve their own change.
+- **The same checklist fits people and agents.** One study compared tests written by language models with tests written by people and found that the weaknesses "reveal overlaps with human-written tests" [4]. You don't need one review for agents and another for people. You need the same three questions, asked more often.
+- **Neat tests get trusted too fast.** Good names and tidy structure say nothing about where the expected values came from.
+- **An agent can do the first pass.** Ask it to list, for each new test, the requirement and the line the expected value comes from. A missing line is a finding. A person still opens the requirement.
+- **Findings can go back into the instructions.** When the same mistake comes up in review three times, write it into the agent's rules. See [AGENTS.md and hooks](/guides/agents-md-vs-hooks).
+
+## Pitfalls
+
+- **Approving because the build is green.** Green answers none of the three questions.
+- **Reviewing the code and scrolling past the tests.** It is the usual habit, and the research shows it [2].
+- **Asking the agent whether its own tests are good.** That is the author checking the author.
+- **Making QA the only reviewers of tests.** The team learns that tests are somebody else's job.
+- **Answering question 2 and stopping.** A high mutation score with copied expected values is still a wrong test suite.
+- **A checklist nobody can fail.** "Tests reviewed: yes" changes nothing. Ask for the requirement and for how the test would fail.
+- **Review with no time for it.** If reading tests isn't counted as work, it won't happen.
+
+## Remember
+
+- A review of tests answers three questions: from the requirement, would it fail, was anything weakened.
+- A tool answers most of the second and part of the third. The first needs a person.
+- That person should not be the one who ran the agent.
+- Reviewers give tests less attention than code. Agents add more tests to read.
+- Start with the requirement and the tests, then read the code.
+- Protect review time: small changes, checks that count, and reading tests counted as work.
+- Any change to an existing test needs a reason from the requirement and a person who accepts it.
+
+## Sources
+
+All fetched and checked on 2026-12-18.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Google Engineering Practices: What to look for in a code review](https://google.github.io/eng-practices/review/reviewer/looking-for.html) | A human must ensure that tests are valid; will the tests fail when the code is broken |
+| 2 | [Spadini, Aniche, Storey, Bruntink and Bacchelli: When Testing Meets Code Review: Why and How Developers Review Tests (ICSE 2018)](https://doi.org/10.1145/3180155.3180192), read in the [authors' copy at TU Delft](https://repository.tudelft.nl/file/File_37dca5b5-0b43-4895-ba67-af850cd0fe7e) | Test files are discussed less; some reviewers start from the tests; limited time and management policies |
+| 3 | [Mathews and Nagappan: Design choices made by LLM-based test generators prevent them from finding bugs (arXiv:2412.14137)](https://arxiv.org/abs/2412.14137) | Generated tests that pass on buggy code, and bug-revealing tests rejected |
+| 4 | [Ouédraogo et al.: On the Diffusion of Test Smells in LLM-Generated Unit Tests (arXiv:2410.10628)](https://arxiv.org/abs/2410.10628) | Weaknesses in LLM-written tests overlap with those in tests people wrote |
+| 5 | [ISTQB Foundation Level Syllabus v4.0.1](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf), sections 1.4.4 and 1.5.3 | Traceability of test cases to requirements; independence of testing, its levels and its drawbacks |
+| 6 | [Google Engineering Practices: Small CLs](https://google.github.io/eng-practices/review/developer/small-cls.html) | Small changes are reviewed more thoroughly; 100 and 1,000 lines |
+| 7 | [DORA capabilities: Working in small batches](https://dora.dev/capabilities/working-in-small-batches/) | Reviewing machine-written code may take more effort per line |
+
+Related pages: [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests), [Review agent-written unit tests](/guides/review-agent-written-unit-tests), [Tests from requirements](/guides/tests-from-requirements), [Mutation testing](/guides/mutation-testing), [No tests removed or skipped](/guides/no-tests-removed), [Pull request size](/guides/pull-request-size).
