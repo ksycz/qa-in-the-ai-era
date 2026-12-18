@@ -11,7 +11,7 @@ reviewed: 2026-12-11
 tags: [agents.md, claude code, hooks, guardrails, ci gates, agent instructions]
 labs:
   - lab: quality-golden-path
-    label: command-guard.ts · the Bash guard hook and its rules
+    label: command-guard.ts · the guard hook and its rules
     path: .claude/hooks/command-guard.ts
   - lab: quality-golden-path
     label: AGENTS.md · the requirement is the oracle
@@ -124,8 +124,8 @@ A rule can live in two places. The strongest pairing is a line in AGENTS.md that
 | Never run `git reset --hard`, force push, `rm -rf src` | Hook (or a deny rule for simple cases) | Must never happen; visible in the command | GP `command-guard.ts`, built |
 | Never edit `requirements/` | An `Edit(...)` deny rule (a `Write(...)` rule alone does nothing), plus one line in CLAUDE.md | Must never happen; the path says it all | PW and GP `.claude/settings.json`, built |
 | Never read `.env` or keys | Deny rule or hook, plus secrets kept out of files | Whatever the agent reads goes to the model | GP: **planned** (Task 1b) |
-| Ask a human before editing QA Guild files | Hook answering `ask`, plus CODEOWNERS | Sometimes right, always needs a human | GP: **planned** (Task 1b); CODEOWNERS built |
-| No new package without a reason; no package that doesn't exist | CI gate now; a hook answering `ask` later | Installing runs install scripts on the laptop before CI | GP: CI built (`check:deps`); hook **planned** |
+| Ask a human before editing QA Guild files | Hook answering `ask`, plus CODEOWNERS | Sometimes right, always needs a human | GP `command-guard.ts` (`guild-file` rule) and CODEOWNERS, built |
+| No new package without a reason; no package that doesn't exist | CI gate, plus a hook answering `ask` | Installing runs install scripts on the laptop before CI | GP: CI (`check:deps`) and the guard's `npm-new-package` rule, built |
 | Mutation score ≥ 80% on changed code; tests not removed; no secrets in the diff | CI gate, required on `main` | Must be proven, on the server, for every PR | GP `quality.yml`, built |
 | Only a human merges | Branch ruleset (required review), plus a hook as a seatbelt | A server rule; the hook only stops the agent asking | GP ruleset copy and `gh-merge` rule, built |
 | How to review a generated test, step by step | Skill | Long, and needed only for one task | PW `review-generated-test/SKILL.md` |

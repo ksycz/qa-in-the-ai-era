@@ -80,7 +80,7 @@ Splitting means finding the seams between reasons to change.
 | Refactor first | One PR only reshapes code, tests unchanged. The behaviour change comes on top. Google's guide gives the same advice [2]. | PR 35: tests first, then the move, tests unchanged |
 | Docs apart from code | Notes, roadmap and README changes in their own PR | PR 33 (notes) apart from PR 32 (guard) |
 | Tooling apart from features | A change to the build, CI or the gates is its own PR | PR 34: mutation testing now covers the guard |
-| Vertical slices | Each PR delivers one thin, complete piece of behaviour, end to end, with its tests. Google's guide describes splitting vertically and horizontally [2]. | **Planned, not built** (the owner's plan): the next guard rules as two PRs, one per group of rules |
+| Vertical slices | Each PR delivers one thin, complete piece of behaviour, end to end, with its tests. Google's guide describes splitting vertically and horizontally [2]. | PR 80: the guard's three rules that ask a person, as one PR. The next group, rules for what the agent reads, is **planned** as its own PR |
 | Expand, then contract | Add the new thing next to the old, move the callers, then remove the old. Each step is safe on its own [8]. | **Planned, not built** (the owner's plan): a database column change |
 | Branch by abstraction | Make a large-scale change gradually, behind an abstraction, while you keep releasing regularly [9]. | Not used in the lab |
 | Feature flags | Merge unfinished work switched off, so `main` stays releasable. Release flags are meant to be short-lived, and the number of flags should be kept small [10]. | Not built |

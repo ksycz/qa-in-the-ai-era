@@ -99,3 +99,17 @@ The page describes the pin. Where it says the hooks on other tools and the "ask"
 - Other tools' hooks (GitHub Copilot, Codex): covered and sourced on the published AGENTS.md vs hooks page; not repeated.
 - Claude Code's exact rule for how a hook's block shows in each permission mode, and whether hooks run in `bypassPermissions` mode: not found stated in one sentence on the pages fetched, so nothing is claimed.
 - Stryker's documentation: not fetched. Mutant states are explained on the published Mutation testing page.
+
+
+## Update on 2026-12-18: the lab pin moved to ebdbc868dedb5e22c8f6030efa0d84f66e0f9bd8
+
+The page was reread against the new pin, and every snippet range was moved with `npm run check:lab-drift`. Everything above describes the old pin. What changed:
+
+- **Rules that ask** (lab pull request 80): `guild-file`, `publish` and `npm-new-package` return an `ask` verdict; `hookAnswer` answers it with exit code 0 and a JSON decision on stdout. The table on the page is copied from `docs/learning/claude-code-hooks.md`, lines 31-35. The quote about the third answer is from line 15 of the same file.
+- **Wiring**: `.claude/settings.json` lines 8-29 have two matchers, `Bash` and `Edit|Write|MultiEdit|NotebookEdit`. There is none for `Read`. The note's "Next" section (lines 74-76) names blocking the reading of secrets and customer data as the next step.
+- **Deciding**: `checkCommand` (lines 329-337) collects every rule's verdict; "a block wins over an ask" is its own comment. Unreadable input is let through in `judge` (lines 354-365).
+- **Counts, by running the tests at the new pin**: `tests/command-guard.test.ts` has 90 blocked rows, 67 allowed rows and 174 tests; `tests/guard-ask-rules.test.ts` has 153 tests.
+- **Mutation score with the ask rules**: 84.86% (729 killed, 86 survived), from `npm run gates` on a laptop on the branch of lab pull request 83, whose guard is the same file as at the pin. It is written in that pull request's description. No CI log was read for it.
+- **The commit-message comment** (lab pull request 83): the header now says a message is blocked only when a separator comes before the blocked command. Both cases are test rows.
+- **Run against `checkCommand` at the new pin**: `/bin/rm -rf src`, `bash -c 'rm -rf src'` and `sh -c 'git reset --hard'` were allowed; `rm -rf src` was blocked (`rm-recursive`). `npm install left-pad`, `gh release create v1` and `echo x > AGENTS.md` asked; `npx vitest` and `gh pr create --fill` were allowed. The hook was not run inside Claude Code.
+- **Not checked again**: the five Claude Code documentation pages. No new claim on the page cites them.

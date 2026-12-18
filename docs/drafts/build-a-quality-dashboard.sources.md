@@ -122,3 +122,13 @@ Not quoted from a source, and marked that way on the page:
 - **Nothing was built or run locally.** Node is not installed on the machine used. The page, the snippets' line ranges as rendered, and the end-to-end spec were not run. The lab's build and tests were not run either. Its code was read at the pinned commit, and its published page was fetched.
 - **Grafana was read about, not used.** No tool was connected to the lab's `metrics.json`.
 - **GitHub Pages access control** (private Pages sites on some plans) was not looked into beyond the quoted warning.
+
+
+## Update on 2026-12-18: the lab pin moved to ebdbc868dedb5e22c8f6030efa0d84f66e0f9bd8
+
+The page was reread against the new pin, and every snippet range was moved with `npm run check:lab-drift`. What changed in the lab, and on the page:
+
+- **A missing value is "unknown", not "steady"** (lab pull request 82). `src/dashboard-metrics.ts` line 50: `if (current === null || previous === null) return 'unknown';`. `dashboard/render.ts` lines 82-87: `DIRECTION` has a fourth entry, `unknown`, shown as "○ not enough data". The rows above for lines 48-50 and 81-85 describe the old pin.
+- **The diagnostics headings name the two weeks** (same pull request). `dashboard/render.ts` line 253: "Week of …" twice, and line 252 says "Each column is one week, not a 4-week window." The row above for line 169 and its "4 weeks before" / "Last week" headings describes the old pin.
+- **A missing value prints as a bare "n/a"**: `withUnit` replaces `fixed` in `dashboard/render.ts`.
+- **Run at the new pin, on a laptop with Node 22:** `npx vitest run` (922 passed) and `npm run dashboard`, then the headings were read in `site/index.html` ("Week of 26 Oct", "Week of 23 Nov"). The page was not opened in a browser.

@@ -20,7 +20,7 @@ test.describe('set up AGENTS.md and hooks guide', () => {
     const guard = page.locator('.snippet', { hasText: 'export function hookAnswer' });
     await expect(guard).toContainText('exitCode: 2');
     await expect(guard.getByRole('link', { name: /View in repo/ })).toHaveAttribute(
-      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.claude\/hooks\/command-guard\.ts#L226-L238$/,
+      'href', /^https:\/\/github\.com\/ksycz\/quality-golden-path\/blob\/[0-9a-f]{40}\/\.claude\/hooks\/command-guard\.ts#L372-L379$/,
     );
   });
 
@@ -30,8 +30,8 @@ test.describe('set up AGENTS.md and hooks guide', () => {
   });
 
   test('says what the guard does not do yet', async ({ page }) => {
-    await expect(page.locator('article')).toContainText('it watches only the Bash tool');
-    await expect(page.locator('article')).toContainText('Task 1b');
+    await expect(page.locator('article')).toContainText('What it asks a person about at this commit');
+    await expect(page.locator('article')).toContainText(/it doesn.t watch the Read tool/);
   });
 
   test('says the Edit rule protects requirements and a Write rule alone does nothing', async ({ page }) => {

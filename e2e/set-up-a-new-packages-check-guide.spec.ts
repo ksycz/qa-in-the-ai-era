@@ -26,7 +26,8 @@ test.describe('set up a new packages check guide', () => {
   test('the layers table says what is built and what is only planned', async ({ page }) => {
     const table = page.locator('h3:has-text("Layers") ~ .table-scroll table').first();
     await expect(table.locator('tbody tr')).toHaveCount(8);
-    await expect(table.locator('tr', { hasText: 'Ask a person before a new package' })).toContainText('Planned');
+    await expect(table.locator('tr', { hasText: 'Ask a person before a new package' })).toContainText('Built (golden path)');
+    await expect(table.locator('tr', { hasText: 'ignore-scripts=true' })).toContainText('planned (golden path)');
     await expect(table.locator('tr', { hasText: 'Age and download floors' })).toContainText('Built (inspector)');
   });
 
