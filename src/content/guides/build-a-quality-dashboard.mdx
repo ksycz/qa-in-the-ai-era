@@ -1,0 +1,321 @@
+---
+title: Build and read a quality dashboard
+description: Put four quality numbers on one page so that a reader can act on them. What each tile has to show, what stays off the front, how to plot a trend and mark an event, a box for what isn't working, how the page gets misread or gamed, and when to publish it. With the code of a real dashboard from the lab.
+section: leading
+order: 2.7
+format: how-to
+gateJobs: []
+tldr: "Write down who reads the dashboard and what they decide. Put four headline numbers on the front, with some tension between them, and move everything else to a diagnostics table. Compute every number in one place. Give each tile its definition, the counts behind the rate, the direction in words and the value before. Plot the same window as the headline number, and mark the week something changed. Keep a box called \"What isn't working\" and never leave it empty. Label teams, never rank them. Have a person review any change to the data, the bands and the bars."
+author: Katarzyna Vaňous
+reviewed: 2026-12-18
+tags: [metrics, dashboard, reporting, change fail rate, escaped defects, risk coverage, feedback time, trends, GitHub Pages]
+labs:
+  - lab: quality-golden-path
+    label: dashboard/render.ts · the page, its tiles, charts and boxes
+    path: dashboard/render.ts
+  - lab: quality-golden-path
+    label: dashboard/export.ts · the same numbers as JSON for other tools
+    path: dashboard/export.ts
+  - lab: quality-golden-path
+    label: dashboard/data.json · the synthetic weeks, teams, bars and events
+    path: dashboard/data.json
+  - lab: quality-golden-path
+    label: tests/dashboard-page.test.ts · what the page must always show
+    path: tests/dashboard-page.test.ts
+  - lab: quality-golden-path
+    label: .github/workflows/pages.yml · publishing after the gate passes
+    path: .github/workflows/pages.yml
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Before you start
+
+This page is for a QA engineer or QA lead who has a few quality numbers and wants to show them on one page. It covers the page itself: what goes on it, how each number is shown, and how people read it wrongly.
+
+It doesn't cover which metrics to choose or how to count them. Two other pages do:
+
+- [Quality metrics: which question does each one answer?](/guides/quality-metrics) explains the metrics, what each can't tell you and how each gets gamed.
+- [Measure quality without vanity metrics](/guides/measure-quality-without-vanity-metrics) sets up the definitions, the data and the comparison with your own past.
+
+You need:
+
+- two to four numbers that already have a written definition and a few weeks of data;
+- a place where the page can live. A static HTML file is enough.
+
+The example is the dashboard of the `quality-golden-path` lab. It is one HTML file with no JavaScript, built by a script from a data file. You can open it at [ksycz.github.io/quality-golden-path](https://ksycz.github.io/quality-golden-path/). That site is built from the newest version of the lab. The snippets here come from a pinned commit, so the two can differ later.
+
+**What is real here, and what is an illustration.**
+
+- **From the lab:** the snippets with a "View in repo" link. The code is real and has tests. The numbers it shows are synthetic, and the dashboard says so at the top.
+- **Numbers:** every number on this page that names the lab comes from its synthetic data file. The teams in it are made up too.
+- **Author's reasoning:** the advice on this page, unless it has a source number. The steps follow what the lab does and say why.
+
+## Decide what goes on the page
+
+### 1. Write down who reads it and what they decide
+
+Grafana's guide to dashboards starts with the same question: "What is the goal for this dashboard?" And it adds: "If the dashboard doesn't have a goal, then ask yourself if you really need the dashboard" [2].
+
+So write two lines before you draw anything. An illustration:
+
+```yaml
+# dashboard/README (an illustration)
+readers: head of engineering and team leads, once a month
+decisions:
+  - where does the next month of quality work go?
+  - did the change we made last month help, and what did it cost?
+```
+
+The lab's dashboard is for leadership. That choice shows in the page. It has a table called "Diagnostics", and the line under the heading says: "Not for leadership. They explain a headline number when it moves."
+
+A dashboard for a different reader has different tiles. A team that wants to know why its pipeline is slow needs the diagnostics on the front.
+
+### 2. Put four numbers on the front, with tension between them
+
+DORA, Google Cloud's research programme, warns against "one metric to rule them all". Teams should pick several metrics, "including some with a healthy amount of tension between them" [1]. *(This is not [DORA, the EU regulation](/guides/dora-for-testers).)*
+
+The lab has four tiles in three groups:
+
+| Group | Tile | What it counts | Good when it goes | A change this small is "steady" |
+|---|---|---|---|---|
+| Stability | Change failure rate | Releases that caused a rollback, hotfix or incident | down | 1 percentage point |
+| Stability | Tier 1 escaped defects | Money, identity and access bugs found in production, per 100 releases | down | 0.2 per 100 releases |
+| Speed | Feedback time | Median time from a pull request marked ready for review to its evidence being ready | down | 1 minute |
+| Strength | Tier 1 Risk Coverage | Listed Tier 1 risks with a test that kills its mutants | up | 2 percentage points |
+
+Tier 1 is the lab's name for its most critical code. [Risk-based testing](/guides/risk-based-testing) explains tiers.
+
+The tension is between the groups. A stricter gate can improve stability and strength, and slow the feedback down. With only the stability tiles, that cost would not be on the page. Step 7 shows it happening in the lab's data.
+
+These four are not the same as the four in [Measure quality without vanity metrics](/guides/measure-quality-without-vanity-metrics). The lab's page has no time to restore, because its data has no recovery times. Its mutation score is a diagnostic. Its feedback time and Risk Coverage are headline numbers. Your four depend on the reader from step 1.
+
+Each tile is one entry in a list. Here is the first one:
+
+<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="58-62" />
+
+### 3. Move the rest to a diagnostics table
+
+Everything else that someone collects goes below the tiles, in a plain table. The lab has six diagnostics for each week:
+
+<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="8-16" />
+
+A diagnostic has no direction arrow and no chart. It is there for the moment a headline number moves and someone asks why.
+
+What to leave off the page completely *(author's reasoning)*:
+
+- **Anything about one person.** Bugs per tester or failed releases per developer change how people report, and the numbers stop being true.
+- **A single "quality score".** It hides which part got worse. DORA's pitfall above says the same about one metric [1].
+- **A number nobody defined.** If two people would count it differently, it is not ready for a tile.
+- **A row for something you don't measure yet, with a made-up value.** The lab's table has a row for a tool that isn't running. The row says "Not running yet" where the numbers would be.
+
+## Build the page
+
+### 4. Compute every number in one place
+
+When a spreadsheet, a slide and a dashboard each work out the change failure rate, there will be three numbers. So the arithmetic goes in one file, and everything else reads from it. *(Author's reasoning.)*
+
+The lab does this in three layers. `src/dashboard-metrics.ts` has the definitions and the rule for better, worse or steady. `dashboard/render.ts` only lays the numbers out. Its first comment says so. The build script writes two files from the same data:
+
+<LabSnippet lab="quality-golden-path" path="dashboard/build.ts" lines="8-12" />
+
+`metrics.json` has the page's numbers for other tools, such as Grafana. The comment in `dashboard/export.ts` gives the reason: a tool that reads this file "only plots it and can't disagree with the page". We didn't connect a tool to it for this page.
+
+### 5. Give each tile five things
+
+A big number alone invites a guess. A tile that can be read without a guide has five parts. *(The list is the author's reasoning, from what the lab's tile shows.)*
+
+1. **The name, and one line on what it counts.** "Change failure rate" and under it "Releases that caused a rollback, hotfix or incident".
+2. **The value** for the last window.
+3. **The counts behind it.** "15 of 199 releases" under "7.5%". With small numbers the counts say more than the percentage.
+4. **The direction, in a word.** Better, worse or steady.
+5. **The value before.** "was 9.9% in the 4 weeks before".
+
+The lab's tile, with a chart at the bottom:
+
+<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="121-129" />
+
+With the lab's synthetic data, the four tiles read:
+
+| Tile | Value | Counts | Direction |
+|---|---|---|---|
+| Change failure rate | 7.5% | 15 of 199 releases | ▲ better · was 9.9% in the 4 weeks before |
+| Tier 1 escaped defects | 1.0 per 100 releases | 2 defects in 199 releases | ▲ better · was 1.6 per 100 releases in the 4 weeks before |
+| Feedback time | 13.5 min | average of the weekly medians | ▼ worse · was 8.5 min in the 4 weeks before |
+| Tier 1 Risk Coverage | 78% | 31 of 40 risks | ▲ better · was 55% in the 4 weeks before |
+
+Two details matter here.
+
+**The arrow points at "better", not at "up".** The change failure rate went down and its arrow points up, because down is good for that number. A reader doesn't have to know which way is good for each metric.
+
+**The direction is a word as well as a colour.** The Web Content Accessibility Guidelines say that colour "is not used as the only visual means of conveying information" [4]. A tile that is only red or green fails readers who can't tell the two apart, and it fails everyone on a black-and-white printout. The lab has a test for it:
+
+<LabSnippet lab="quality-golden-path" path="tests/dashboard-page.test.ts" lines="22-25" />
+
+### 6. Plot the same window as the number, and mark what changed
+
+A chart under a tile should end at the number above it. In the lab, the headline is the last four weeks. So each point on the chart is also four weeks: the four weeks that end on that date. Twelve weeks of data give nine points. A test keeps the two in step:
+
+<LabSnippet lab="quality-golden-path" path="tests/dashboard-page.test.ts" lines="37-40" />
+
+If the chart showed single weeks, its last point would be one week and the big number four. Readers would ask which one is right.
+
+Then mark the dates when something changed: a new gate, a new team, a change in a definition. The lab keeps them in the data file, and draws each as a dashed line on every chart:
+
+<LabSnippet lab="quality-golden-path" path="dashboard/data.json" lines="4-6" lang="json" />
+
+Dashboard tools have the same idea. Grafana calls them annotations, "a way to mark points on a visualization with rich events" [3]. Without the mark, a reader sees a line bend in November and makes up a reason.
+
+The exact values sit in the hover text of each point. Hover doesn't work on a phone or on paper, so the lab also has every window in a table at the bottom of the page.
+
+### 7. Keep a box for what isn't working
+
+A page where every tile is green gets less trust, not more. The lab's page has a box right under the tiles, called "What isn't working". A test fails if the heading or its first paragraph is missing:
+
+<LabSnippet lab="quality-golden-path" path="tests/dashboard-page.test.ts" lines="27-30" />
+
+The box has two paragraphs in the lab's data: what got worse and why, and what happens next with a date to check again. In short: feedback time went from about 8.5 to 13.5 minutes after the mutation gate started, because mutation testing now runs on every Tier 1 pull request. Next, the team turns on Stryker's incremental mode, so that a pull request re-runs only the mutants its change can affect, and checks again after four weeks.
+
+This is the tension from step 2. Three tiles got better in the same weeks. The box says what that cost.
+
+Write the box by hand. It is the one part of the page a script can't work out, and the part a reader with two minutes will read. *(Author's reasoning.)*
+
+### 8. Label teams, never rank them
+
+DORA lists "competing" as a pitfall: the goal is to improve "over time, not to compete against other teams or organizations" [1]. A table of teams sorted by a number is a ranking, whatever its title says.
+
+The lab shows teams on the "good or lucky" chart instead. It has Risk Coverage across and escaped defects up, and two lines that split it into four boxes. The concept page [explains the four boxes](/guides/quality-metrics). On the dashboard, each box comes with a next step:
+
+<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="131-136" />
+
+With the lab's made-up teams, one lands in each box:
+
+| Team | Risk Coverage | Escaped per 100 releases | Box |
+|---|---|---|---|
+| Fremen | 82% | 0.4 | Good |
+| Sardaukar | 38% | 0.5 | Lucky |
+| Harkonnen | 41% | 2.6 | Exposed |
+| Atreides | 79% | 2.1 | Wrong risks |
+
+Sardaukar and Fremen have almost the same number of escaped defects. A list sorted by escaped defects would put them side by side. The chart puts one in "Lucky".
+
+The two lines are choices. In the lab they are 70% Risk Coverage and 1 escaped defect per 100 releases, kept in the data file as `bars`. Draw them on the chart with their values, as the lab does, so nobody takes them for a law.
+
+### 9. Publish it only from code that passed the gate
+
+The dashboard is built by code, so it can be wrong like any code. The lab publishes it to GitHub Pages with a workflow [5] that starts when the "Quality gates" workflow finishes on `main`:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/pages.yml" lines="12-17" />
+
+That trigger alone is not enough. GitHub says a workflow started this way "is triggered regardless of the conclusion of the previous workflow" [6]. So the build job checks the result itself:
+
+<LabSnippet lab="quality-golden-path" path=".github/workflows/pages.yml" lines="38-40" />
+
+Before you publish, check who can see the page. GitHub's documentation warns that Pages sites "are publicly available on the internet, even if the repository for the site is private" [5]. The lab's numbers are synthetic, so a public page is fine. Real escaped defects and failure rates usually belong on an internal page.
+
+## Read it, and keep it honest
+
+### 10. Read it in this order
+
+A way to read the page in a few minutes *(author's reasoning)*, with the lab's synthetic numbers as the example:
+
+1. **The scope line.** The lab's says "All Tier 1 services" and "weeks to 23 Nov 2026". A number without a scope and a date can't be compared with anything.
+2. **"What isn't working".** Feedback time is worse.
+3. **The tile that is worse, and its chart.** Feedback time is 13.5 minutes, and was 8.5. The line bends at the dashed mark, the week of 2 November, when the mutation gate started.
+4. **The diagnostics that explain it.** Pipeline duration went from 6 to 11 minutes. CI cost per merge went from €0.40 to €0.90. The mutation score went from 70% to 84%.
+5. **The other tiles.** Change failure rate, escaped defects and Risk Coverage are all better.
+6. **The decision.** The gate is doing its job, and feedback on a pull request takes five minutes longer. Keep it, and make it faster. That is what the box proposes.
+
+A dashboard with only the three green tiles would have led to "well done". One with only feedback time would have led to "switch the gate off".
+
+### 11. Know how it gets misread
+
+Each row is a way a reader goes wrong, and what on the page prevents it. The middle column is from the lab's code. The rest is the author's reasoning.
+
+| The misreading | What the lab's page does | What is still left to you |
+|---|---|---|
+| A percentage of a small number looks precise | Shows the counts under each rate | With very few events, write the events |
+| A small wobble is read as a trend | Calls a change inside the band "steady" | Choose the band, and write it down |
+| A steep line looks dramatic | Nothing. The chart's scale is fitted to the data, so a small change can fill the whole height. | Read the word and the two values, not the slope |
+| No data looks like "no change" | Shows "n/a" for the value. The direction still says "steady". | Treat "n/a" as a gap in the data, and find out why |
+| Two columns look like the same kind of period | The diagnostics table compares one week with the week four weeks earlier. The tiles compare four weeks with four weeks. | Say in the headings that both columns are single weeks. The lab's say "4 weeks before" and "Last week". |
+| A box on the team chart is read as a grade | Says under the heading that the boxes "are never a ranking" | Say it again in the meeting |
+
+Two of these rows come from single lines of the lab's code. The scale of each chart is set from the lowest and highest value:
+
+<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="95-97" />
+
+And the rule for better or worse returns "steady" when either value is missing:
+
+<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="48-50" />
+
+Neither is a bug. Both are choices that a reader should know about.
+
+### 12. Guard it against gaming, by people and by agents
+
+DORA's first pitfall is setting a metric as a goal. Doing so "increases the likelihood that teams will try to game the metrics" [1]. A dashboard makes this easier, because the number is on a wall.
+
+On a dashboard built from files, there are four quiet ways to turn a tile green. None of them changes the product. *(Author's reasoning.)*
+
+| The change | What it does | Where it lives in the lab |
+|---|---|---|
+| Widen a steady band | "Worse" becomes "steady" | The last argument of `trend(...)` in `src/dashboard-metrics.ts` |
+| Move a bar | A team moves from "Lucky" to "Good" | `bars` in `dashboard/data.json` |
+| Remove a risk from the list | Risk Coverage goes up | `risks.yml` |
+| Edit a week's number | Anything | `dashboard/data.json` |
+
+So treat these files like a gate's settings. A change to them needs a review by a person who owns the numbers.
+
+The lab does this for part of the list. Its code owners file names `risks.yml`, the tests and the workflows. It doesn't name `dashboard/` or `src/dashboard-metrics.ts`. For a demo with synthetic numbers that is a small gap. For a real dashboard, add them.
+
+With coding agents, three more points. *(Author's reasoning.)*
+
+- **Don't give an agent a tile as its goal.** "Make Risk Coverage green" can be done by deleting a risk. Give it the requirement and the risk, as [Quality metrics](/guides/quality-metrics) explains.
+- **Have a job write the data, not a person or an agent.** The lab's data file is written by hand because it is synthetic. For Risk Coverage, the lab has a script that works the number out from a real mutation run. Its README says a nightly job for it is described and not built.
+- **Keep the tests for the page.** The lab's tests say that the counts, the direction word and the "What isn't working" box are always there. An agent that "tidies" the page can't drop them without a red test.
+
+## Check it works, and its limits
+
+You know it works when:
+
+- a new reader can say, for each tile, what it counts and whether it got better, without asking;
+- the page and any other report show the same numbers, because both read from one place;
+- "What isn't working" changed in the last three months. If it never changes, nobody writes it;
+- in the last three months, at least one decision was made from the page.
+
+Its limits:
+
+- **It looks back.** The page shows the last weeks, not the change you ship tomorrow.
+- **It shows only what someone counted.** A risk nobody listed and a bug nobody reported are not on it.
+- **The lab's numbers are synthetic.** The code shows how to build the page. It is no evidence that a mutation gate lowers escaped defects.
+- **Four-week windows are slow.** A bad week takes time to show, and stays in the number for four weeks.
+- **Nothing here was built locally.** We read the lab's code and its published page. We didn't run its build for this page.
+
+## Pitfalls
+
+- **Starting with the charts.** The tool's default panels answer the tool's questions. Start with step 1.
+- **Twenty tiles.** Nobody reads the twentieth. Four on the front, the rest in the table.
+- **Green and red with no word.** Some readers can't tell them apart, and a printout loses them.
+- **A chart with a different period than the number above it.** Readers will find the difference and stop trusting both.
+- **An unmarked change of definition.** The line jumps, and the jump is in the counting. Mark the date like any other event.
+- **A team table sorted by a number.** It is a ranking, and people will defend their place in it.
+- **An empty "What isn't working".** Something always costs something.
+- **A public page with real incident numbers.** Check who can open the link before you share it.
+
+## Sources
+
+All fetched and checked on 2026-12-18.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [DORA: software delivery performance metrics](https://dora.dev/guides/dora-metrics/) | The pitfalls: one metric, metrics with tension, metrics as a goal, competing |
+| 2 | [Grafana documentation: Best practices for creating dashboards](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/best-practices/) | A dashboard needs a goal |
+| 3 | [Grafana documentation: Annotate visualizations](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/annotate-visualizations/) | Marking events on a chart |
+| 4 | [W3C: Understanding Success Criterion 1.4.1, Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html) | Colour is not the only way to show information |
+| 5 | GitHub Docs: [Creating a GitHub Pages site](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site) and [Configuring a publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) | Pages sites are public even from a private repository; publishing with a workflow |
+| 6 | [GitHub Docs: Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) | `workflow_run` starts whatever the first workflow's result was |
+
+Related pages: [Quality metrics](/guides/quality-metrics), [Measure quality without vanity metrics](/guides/measure-quality-without-vanity-metrics), [DORA metrics](/guides/dora-metrics), [Risk-based testing](/guides/risk-based-testing), [Mutation testing](/guides/mutation-testing), [Faster quality gates](/guides/faster-quality-gates).
+
+<LabLinks labs={frontmatter.labs} />
