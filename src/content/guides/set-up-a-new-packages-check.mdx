@@ -46,7 +46,7 @@ This page is for testers and leads who want a check on the packages a pull reque
 4. **Turn install scripts off in CI and on the laptop**: `npm ci --ignore-scripts` in CI, `ignore-scripts=true` in the repo's `.npmrc`. Check which npm version you actually run. See both labs.
 5. **Pin exact versions and commit the lockfile.** See the golden path.
 6. **Wait before taking new versions**, for example with Renovate. See both labs.
-7. **Ask a person before an agent installs a new package on the laptop.** This is planned in the golden path, not built.
+7. **Ask a person before an agent installs a new package on the laptop.** See the golden path's agent guard.
 
 What each layer stops and misses is in [the layers table](#layers-what-each-one-stops-and-misses).
 
@@ -100,13 +100,13 @@ Nothing merges on its own. A person merges each update, as with any other pull r
 
 <LabSnippet lab="quality-golden-path" path="renovate.json" lines="44-50" />
 
-**Built at this commit:** the check above, in its own job that every install waits for and run from the base branch's copy, `npm ci --ignore-scripts` in CI, exact versions and the lockfile, the `AGENTS.md` rule, and the Renovate configuration with its 3-day wait.
+**Built at this commit:** the check above, in its own job that every install waits for and run from the base branch's copy, `npm ci --ignore-scripts` in CI, exact versions and the lockfile, the `AGENTS.md` rule, the Renovate configuration with its 3-day wait, and an agent guard rule that asks before a new package is installed.
 
-**Planned, not built yet.** Three decisions in the owner's notes that aren't in the repo yet:
+The guard rule is `npm-new-package`, in `.claude/hooks/command-guard.ts`. It reads the package names from `npm install`, `npx`, `pnpm dlx` and similar commands, and compares them with what `package.json` already has. For a name the project doesn't have, Claude Code stops and asks the person. The rule asks and nothing more: it doesn't look the package up on npm, so the CI check above is still needed.
 
-- **Planned:** an agent guard rule that asks before `npm install <new name>` or `npx` of a tool the project doesn't have. The guard in `.claude/hooks/command-guard.ts` has no such rule today, and its `hookAnswer` only acts on `block`, so an "ask" answer would need a change there too:
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="293-298" />
 
-<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="235-237" mark="2" />
+**Planned, not built yet.** Two decisions in the owner's notes that aren't in the repo yet:
 
 - **Planned:** warning signs (age, downloads, install script) printed by the check for the reviewer.
 - **Planned:** `ignore-scripts=true` in the repo's `.npmrc`, after a trial, so local installs skip install scripts too. The golden path has no `.npmrc` at this commit.
@@ -151,7 +151,7 @@ And Renovate waits 3 days before it proposes an npm update, with a test that kee
 
 | Layer | Stops | Misses | In the lab |
 |---|---|---|---|
-| Ask a person before a new package (agent guard) | The install on the laptop, before any pull request | Commands the guard doesn't recognise; a person who clicks "yes" without looking | **Planned** (golden path) |
+| Ask a person before a new package (agent guard) | The install on the laptop, before any pull request | Commands the guard doesn't recognise; a person who clicks "yes" without looking | Built (golden path) |
 | New package must exist on the registry | A made-up name nobody has registered yet | A made-up name an attacker has registered: it exists, so it passes. The golden path checks names only, so it doesn't check where a package comes from: a version that is an alias (`npm:other-package@1.0.0`), a git URL or a tarball URL, in a new entry or an existing one | Built (both labs) |
 | New package named with a reason, a person decides | A package nobody meant to add | A reason line the agent wrote itself and a reviewer who doesn't read it | Built (golden path) |
 | Age and download floors | A name registered last week; a package almost nobody uses | An old squat that has collected downloads: the Lasso empty package had more than 30,000 in three months | Built (inspector) |

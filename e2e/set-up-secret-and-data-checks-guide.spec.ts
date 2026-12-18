@@ -34,9 +34,10 @@ test.describe('set up checks for secrets and customer data guide', () => {
     await expect(page.locator('article li', { hasText: 'Some card layouts' })).toContainText('lines 102 to 105');
   });
 
-  test('the agent guards for secrets and customer data are marked as planned', async ({ page }) => {
+  test('the agent guards for secrets and customer data are marked as mostly planned, with publish built', async ({ page }) => {
     await expect(page.locator('table tr', { hasText: 'Guard: secret files (Task 1b)' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 3, name: /Agent guards for secrets and customer data \(planned\)/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: /Agent guards for secrets and customer data \(mostly planned\)/ })).toBeVisible();
+    await expect(page.locator('article')).toContainText(/One guard from the owner.s notes is built: publish\./);
   });
 
   test('a leaked secret is rotated before it is deleted', async ({ page }) => {

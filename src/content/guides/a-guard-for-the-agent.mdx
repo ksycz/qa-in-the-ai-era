@@ -1,16 +1,16 @@
 ---
 title: "A guard for the agent: one hook, its rules and its tests"
-description: A worked example from the golden path lab. A hook that blocks destructive shell commands before a coding agent runs them, why each rule exists, why every rule is tested on two sides, what mutation testing found in those tests, and what a guard that reads text cannot stop.
+description: A worked example from the golden path lab. A hook that blocks destructive shell commands before a coding agent runs them and asks a person before a few risky ones, why each rule exists, why every rule is tested on two sides, what mutation testing found in those tests, and what a guard that reads text cannot stop.
 section: ai-assisted
 order: 1.7
 gateJobs: []
-tldr: "The golden path's command guard is a program that Claude Code runs before every shell command the agent wants to run. It has 14 rules, and each one says why it blocked and what to do instead. Each rule is tested on two sides: the dangerous command must be blocked, and its safe look-alike must be allowed. The first 49 tests were green and scored 62% in mutation testing; one surviving mutant would have let `rm -rf /tmp/x src` through. The guard reads text, so it stops honest mistakes. Review, code owners and CI stop the rest."
+tldr: "The golden path's command guard is a program that Claude Code runs before every shell command the agent wants to run. It has 14 rules that block and 3 that ask a person first, and each one says why and what to do instead. Each rule is tested on two sides: the dangerous command must be blocked, and its safe look-alike must be allowed. The first 49 tests were green and scored 62% in mutation testing; one surviving mutant would have let `rm -rf /tmp/x src` through. The guard reads text, so it stops honest mistakes. Review, code owners and CI stop the rest."
 author: Katarzyna Vaňous
 reviewed: 2026-12-18
 tags: [hooks, claude code, guardrails, mutation testing, agent safety, test design]
 labs:
   - lab: quality-golden-path
-    label: command-guard.ts · the guard and its 14 rules
+    label: command-guard.ts · the guard and its rules
     path: .claude/hooks/command-guard.ts
   - lab: quality-golden-path
     label: command-guard.test.ts · blocked rows and their safe twins
@@ -24,7 +24,7 @@ labs:
   - lab: quality-golden-path
     label: PR 43 · the requirements rule and its mutation score
     pr: 43
-status: draft
+status: published
 ---
 import LabSnippet from '../../components/code/LabSnippet.astro';
 import LabLinks from '../../components/LabLinks.astro';
@@ -50,15 +50,16 @@ Everything below describes the lab at one pinned commit. Each code block links t
 
 The guard is a `PreToolUse` hook for Claude Code. Claude Code's documentation describes that moment as "Before a tool call executes. Can block it" [1]. The tool runs the hook, not the model, which is the point: hooks give "deterministic control" [2].
 
-One entry in the lab's settings file switches it on for the `Bash` tool, the tool an agent uses for shell commands:
+Two entries in the lab's settings file switch it on: one for the `Bash` tool, which an agent uses for shell commands, and one for the tools that edit files:
 
-<LabSnippet lab="quality-golden-path" path=".claude/settings.json" lines="8-20" />
+<LabSnippet lab="quality-golden-path" path=".claude/settings.json" lines="8-29" />
 
-What happens on each shell command the agent wants to run:
+Most of this page is about shell commands. What happens on each one the agent wants to run:
 
 1. Claude Code starts the hook and passes the tool call as JSON on standard input [2]. For the Bash tool, the command is in `tool_input.command`.
 2. The guard reads the command and checks it against its rules.
 3. It answers with an exit code. Exit code 2 from a `PreToolUse` hook "Blocks the tool call" [1], and what the hook wrote to stderr "becomes Claude's feedback" [2]. Exit code 0 is not an approval: the call "still goes through the normal permission flow" [2].
+4. For a few actions the guard gives a third answer. The lab's note describes it: exit code 0 "and a JSON decision, `"permissionDecision": "ask"`: Claude Code stops and **asks the human**, showing the reason." [AGENTS.md vs hooks](/guides/agents-md-vs-hooks#hooks-programs-the-tool-runs-for-you) has the documentation for that answer.
 
 Four more facts from the documentation matter for a guard:
 
@@ -71,19 +72,23 @@ The guard only sees the agent. In the lab's words: "Commands a person types in t
 
 ### How it decides
 
-The command line is split into its separate commands at `&&`, `||`, `;`, `|` and line breaks. Every part is checked against every rule, and the first rule that objects wins. One rule is checked on the whole line first, because a download piped into a shell spans two parts:
+The command line is split into its separate commands at `&&`, `||`, `;`, `|` and line breaks. Every part is checked against every rule. If any rule blocks, the line is blocked, and a block wins over an ask. One rule is checked on the whole line first, because a download piped into a shell spans two parts:
 
-<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="207-219" />
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="329-337" />
 
-The decision and the conversation with Claude Code are kept apart. `hookAnswer` turns a verdict into an exit code and a message. Notice the last case: input the guard can't read is let through.
+The decision and the conversation with Claude Code are kept apart. `judge` reads the tool call and picks the check for a shell command or for a file edit. Notice its first case: input the guard can't read is let through.
 
-<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="226-238" />
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="354-365" />
+
+`hookAnswer` then turns the verdict into an exit code and a message:
+
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="372-379" />
 
 That is a choice. The lab lets unreadable input through "so a broken call never breaks the session". The example in Claude Code's hooks guide goes the other way and exits with code 2 when it can't read its input [2]. Neither is wrong. Decide it on purpose, and write a test for it, as the lab does.
 
 ### The rules, and why each exists
 
-The guard has 14 rules. Each block carries three things: the rule's name, the reason, and what to do instead. The "why" column below is the guard's own reason, shortened. The "safe twin" column holds commands from the lab's tests that must stay allowed. File paths are shortened to `file` in both columns.
+The guard has 14 rules that block. Each block carries three things: the rule's name, the reason, and what to do instead. The "why" column below is the guard's own reason, shortened. The "safe twin" column holds commands from the lab's tests that must stay allowed. File paths are shortened to `file` in both columns.
 
 | Rule | Blocks, for example | Why (the guard's own reason) | Safe twin that stays allowed |
 |---|---|---|---|
@@ -102,7 +107,15 @@ The guard has 14 rules. Each block carries three things: the rule's name, the re
 | `pr-9-frozen` | `gh pr edit 9`, a push to the branch of pull request 9 | Pull request 9 is the lab's case study and stays as it was presented | `gh pr view 9`, `gh pr edit 19` |
 | `pipe-to-shell` | a download from `curl` or `wget` piped into `sh` or `bash` | Runs code from the internet that nobody has read | `curl -O https://example.com/file.txt` |
 
-Three things in this list are worth copying. *(Author's reading of the lab.)*
+Three more rules don't block. They make Claude Code stop and ask the person, because the action is sometimes right. The table is from the lab's note:
+
+| Rule | Asks before | Runs freely |
+|---|---|---|
+| `guild-file` | Changing a QA Guild file: `quality.yml`, `risks.yml`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`, `.github/`, `.claude/`, through the shell or an editing tool | Reading one, `git diff AGENTS.md` |
+| `publish` | A GitHub release, a pushed tag, `npm publish`, changing the repo or an issue, a `gh api` call that writes | `gh release view`, pushing a branch, `gh pr create` |
+| `npm-new-package` | Installing or running a package the project doesn't have: `npm install`, `npx`, `pnpm dlx` | `npm ci`, `npx vitest` |
+
+Three things in these lists are worth copying. *(Author's reading of the lab.)*
 
 - **Most rules guard something git can't bring back.** Uncommitted edits, untracked files, stashes, Docker volumes, database rows.
 - **Some rules are about the team, not about damage.** `gh-merge` and `git-push-main` repeat rules that belong on the server, as branch rules. The hook only stops the agent from trying.
@@ -110,25 +123,25 @@ Three things in this list are worth copying. *(Author's reading of the lab.)*
 
 The message is part of the rule. A block that only says "no" teaches the agent nothing, and it may try the same thing another way. Here is one rule in full, with the helper that decides what counts as a throwaway folder:
 
-<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="147-155" />
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="251-259" />
 
-<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="183-188" />
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="301-306" />
 
 ### Two sides of every rule
 
-The test file starts by saying why it has two lists: "a guard that blocks normal work gets switched off and then protects nothing". At the pinned commit it holds 89 blocked rows and 66 allowed rows, and 173 tests in all.
+The test file starts by saying why it has two lists: "a guard that blocks normal work gets switched off and then protects nothing". At the pinned commit it holds 90 blocked rows and 67 allowed rows, and 174 tests in all. The three rules that ask have a test file of their own, `tests/guard-ask-rules.test.ts`, with 153 more.
 
 Every blocked row is checked for more than "blocked". It must name the right rule and carry a reason and an "instead":
 
-<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="178-187" />
+<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="180-189" />
 
 The rows for `rm` show how close the two sides sit. These must be blocked:
 
-<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="57-61" />
+<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="59-63" />
 
 And these must be allowed:
 
-<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="135-141" />
+<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="137-143" />
 
 This is [boundary value testing](/guides/boundary-value-testing) on text instead of numbers. `/tmp/qgp-scratch-1` is on one side of the line and `/tmp` itself is on the other. `node_modules` is on one side and `src/node_modules-backup` is on the other.
 
@@ -158,7 +171,8 @@ The numbers, in order. All of them are recorded in the lab.
 |---|---|---|---|
 | First run, by hand | 49 | 62% (296 killed, 147 survived, 35 no coverage, 3 timeouts) | The learning note |
 | After the new rows | 119 | 82.9% (401 killed or timed out, 63 survived, 20 no coverage) | The learning note |
-| After the `requirements-protected` rule | 173 | 84.26% (467 killed, 4 timeouts, 65 survived, 23 no coverage) | The CI run of pull request 43, and the nightly run on the pinned commit |
+| After the `requirements-protected` rule | 173 | 84.26% (467 killed, 4 timeouts, 65 survived, 23 no coverage) | The CI run of pull request 43, and a nightly run on the same guard |
+| With the three rules that ask | 327, in two files | 84.86% (729 killed, 86 survived) | The description of [pull request 83](https://github.com/ksycz/quality-golden-path/pull/83), from a run of `npm run gates` on a laptop |
 
 Four things to take from this.
 
@@ -170,7 +184,7 @@ Four things to take from this.
 
 - **The score is not 100%, and the note says why.** What survives is the thin wrapper that reads stdin and sets the exit code, a few equivalent mutants, and small parsing details. The note's own judgment: "None of them would let a destructive command through or block a safe one in any case we could name."
 
-The last run in the table counted 4 more mutants that ended in an error. The score leaves those out: (467 + 4) ÷ 559 = 84.26%. *(The division is the author's check of the logged numbers.)*
+The third run in the table counted 4 more mutants that ended in an error. The score leaves those out: (467 + 4) ÷ 559 = 84.26%. *(The division is the author's check of the logged numbers.)*
 
 ## What changes with AI
 
@@ -179,7 +193,7 @@ The last run in the table counted 4 more mutants that ended in an error. The sco
 - **The agent types faster than you can read.** A person pauses before `rm -rf`. An agent runs it in the middle of a ten-step plan. The check has to sit in the path of the command.
 - **The guard's message is a prompt.** The agent reads the stderr text and acts on it. "Use `git push --force-with-lease`" leads to a better next step than "blocked".
 - **An agent will route around a block if the goal still stands.** The lab saw a harmless version of this: the guard blocked a shell command whose text contained a download piped into a shell, and "The agent wrote the file with its file editor instead, which runs nothing." Here that was the right outcome. With a different goal, the same move is a way around the guard.
-- **The agent can edit its own guard.** At the pinned commit the hook watches the Bash tool only, so the editing tools can change the guard file or the settings. The lab's answer is ownership: `.claude/` has a code owner, "so an agent can't loosen its own guardrails without a code owner's review".
+- **The agent can try to edit its own guard.** The lab has two answers. The guard asks a person before any change to a QA Guild file, and `.claude/` is one of them, "so the guard guards itself". And `.claude/` has a code owner, "so an agent can't loosen its own guardrails without a code owner's review".
 
 <LabSnippet lab="quality-golden-path" path=".github/CODEOWNERS" lines="18-20" lang="txt" />
 
@@ -191,7 +205,7 @@ The last run in the table counted 4 more mutants that ended in an error. The sco
 
 The guard reads the text of a command. It doesn't run it and it doesn't follow it. Its own header lists what gets through for the requirements rule:
 
-<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="16-24" />
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="23-31" />
 
 In short:
 
@@ -199,7 +213,8 @@ In short:
 - **A path built in a variable**, or a relative path after `cd requirements`.
 - **A wrapper in front of the command**, such as `sh -c '…'` or `xargs rm`.
 - **A command it doesn't know**, such as `find … -delete`.
-- **Any tool that is not Bash.** The matcher is `Bash`, so the hook never sees the tools that read and edit files. The lab's note lists hooks on those tools, and a third answer that asks a person, as the next step.
+- **What the agent reads.** The hook is wired to `Bash` and the editing tools, not to the `Read` tool. The lab's note lists blocking the reading of secrets and customer data as the next step.
+- **A person who says yes.** The three rules that ask only help if the person reads the question.
 - **A person.** Claude Code has a `disableAllHooks` setting [1]. A guard in the repo protects against the agent's mistakes, not against someone who decides to turn it off.
 
 The learning note says it in one line: "A guard stops **honest mistakes**. A determined agent could hide a command inside a script. CI gates and pull request review stay the real safety net."
@@ -208,7 +223,7 @@ The learning note says it in one line: "A guard stops **honest mistakes**. A det
 
 Claude Code's documentation says the same about its own built-in Bash permission rules. Such a rule "covers the invocation Claude usually produces and isn't a security boundary around the program" [3]. Its examples of what a rule doesn't stop are the program called by its full path (`/bin/rm -rf build/`), the command inside `bash -c '…'`, and git with an option before the subcommand (`git -C . push origin main`) [3].
 
-The lab's guard handles the third form: `git -C ../other reset --hard` and `git -c core.pager=cat reset --hard` are both blocked rows in its tests. For the first two, reading the code says they get through: the `rm` rule looks for a command named exactly `rm`, and the git rules look for a line that starts with `git`. *(This is the author's reading of the code at the pinned commit. The lab has no test row for either form, and they were not run for this page.)*
+The lab's guard handles the third form: `git -C ../other reset --hard` and `git -c core.pager=cat reset --hard` are both blocked rows in its tests. The first two get through: the `rm` rule looks for a command named exactly `rm`, and the git rules look for a line that starts with `git`. We ran `/bin/rm -rf src`, `bash -c 'rm -rf src'` and `sh -c 'git reset --hard'` against the guard's `checkCommand` at the pinned commit, and all three were allowed, while plain `rm -rf src` was blocked. *(The lab has no test row for these forms.)*
 
 For enforcement that "doesn't depend on the command text", the documentation points to sandboxing [3]. That has limits too: "Bash sandboxing isn't a security boundary", and to limit what Claude Code itself can reach, the documentation says to run it in a container or virtual machine [4]. A hook is not inside the sandbox either: command hooks "run outside the sandbox, with the same access you have" [4].
 
@@ -219,6 +234,7 @@ The guard can block too much, and the lab accepts that:
 - **One dangerous part blocks the whole line.** The first live check was a line that created a folder and ran `git stash clear`. Nothing ran, not even the safe part.
 - **It can't tell a scratch repository from a real one.** `git stash clear` is blocked even in an empty test repo. The note explains why this stays: "allow it if the folder looks temporary" is the kind of loophole that one day lets a real deletion through.
 - **Text that only mentions a pattern can match.** The pipe-to-shell rule reads the whole line, so a command that only contains that text is blocked. Pull request 43 lists the same for the requirements rule: a commit message or a search that contains `> requirements/x`.
+- **It doesn't understand quotes.** A commit message is cut at `;`, `&&`, `||` and `|` like any other command. So `git commit -m "docs: stash first; git reset --hard after"` is blocked, while `git commit -m "docs: never run git reset --hard"` is allowed. Both are rows in the lab's tests.
 
 ### Other pitfalls
 
@@ -232,10 +248,11 @@ The guard can block too much, and the lab accepts that:
 
 - A guard hook is a program the agent's tool runs before a command. The model can't skip it.
 - Give every rule a name, a reason and an "instead". The agent reads the message.
+- Block what is never right. Ask a person about what is sometimes right.
 - Test every rule on two sides: the dangerous command is blocked, its safe twin is allowed.
 - Put the guard under mutation testing. In the lab, 49 green tests scored 62%, and one survivor would have let `rm -rf /tmp/x src` through.
 - Decide what happens on unreadable input, and test it. A hook that crashes does not block.
-- A guard that reads text stops honest mistakes. A script, a wrapper, a variable or another tool gets past it.
+- A guard that reads text stops honest mistakes. A script, a wrapper, a variable or a tool it isn't wired to gets past it.
 - Keep the real controls on the server: review, code owners, the CI gate.
 
 ## Sources
@@ -250,7 +267,7 @@ Fetched and checked on 2026-12-18.
 | 4 | [Claude Code: Bash sandboxing overview](https://code.claude.com/docs/en/sandboxing) | Sandboxing isn't a security boundary; a container or virtual machine to limit Claude Code itself; command hooks run outside the sandbox |
 | 5 | [Claude Code: Settings](https://code.claude.com/docs/en/settings) | The project settings file is committed so every clone gets the same hooks |
 
-From the lab, at the pinned commit: the guard, its settings entry, its tests, the two learning notes, `stryker.config.mjs` and `CODEOWNERS`. The 84.26% score is in the CI log of [pull request 43](https://github.com/ksycz/quality-golden-path/pull/43) and of the [nightly full run](https://github.com/ksycz/quality-golden-path/actions/runs/49379469993) on the pinned commit. GitHub keeps those logs for a limited time.
+From the lab, at the pinned commit: the guard, its settings entries, its two test files, the two learning notes, `stryker.config.mjs` and `CODEOWNERS`. The 84.26% score is in the CI log of [pull request 43](https://github.com/ksycz/quality-golden-path/pull/43) and of a [nightly full run](https://github.com/ksycz/quality-golden-path/actions/runs/49379469993) on the same guard, before the rules that ask were added. GitHub keeps those logs for a limited time. The 84.86% score is from our own run and is written in the description of [pull request 83](https://github.com/ksycz/quality-golden-path/pull/83).
 
 Related pages: [AGENTS.md vs hooks](/guides/agents-md-vs-hooks), [Set up AGENTS.md and hooks](/guides/set-up-agents-md-and-hooks), [Mutation testing](/guides/mutation-testing), [Boundary value testing](/guides/boundary-value-testing), [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests), [Secrets and customer data](/guides/secrets-and-customer-data).
 

@@ -124,7 +124,7 @@ gh issue list --state all \
 
 A team that releases twice as often will usually see more bugs in total. So divide by releases. The lab does this for its most serious bugs:
 
-<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="71-76" />
+<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="73-78" />
 
 With the lab's synthetic weeks, that is 2 escaped defects in 199 releases, or 1.0 per 100 releases. In the four weeks before it was 3 in 182, or 1.6.
 
@@ -153,7 +153,7 @@ That is 2 failed out of 5, or 40%. With five deployments, write "2 of 5", not "4
 
 The lab computes the rate from weekly totals:
 
-<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="64-69" />
+<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="66-71" />
 
 With its synthetic weeks, the last four weeks have 15 failed releases out of 199, or 7.5%. The four weeks before had 18 out of 182, or 9.9%.
 
@@ -207,9 +207,9 @@ A number on its own invites the question "is that good?" Compare it with the sam
 
 Small changes are noise. Decide in advance how big a change has to be before you call it better or worse. The lab compares the last four weeks with the four before, and each metric has a band that counts as steady:
 
-<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="38-53" />
+<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="39-55" />
 
-For the change fail rate the lab's band is 1 percentage point. So 9.9% to 7.5% is "better", and 9.9% to 9.2% would be "steady". The size of the band is a choice. Write it on the definition card.
+For the change fail rate the lab's band is 1 percentage point. So 9.9% to 7.5% is "better", and 9.9% to 9.2% would be "steady". When one of the two values is missing, the answer is "unknown", not "steady": no data is not the same as no change. The size of the band is a choice. Write it on the definition card.
 
 Measure for a few weeks before you set any target. Without a starting point you can't see a change. *(Author's reasoning.)*
 
@@ -245,7 +245,7 @@ A report template *(an illustration, with made-up numbers)*:
 
 Then one check before you send it. Few escaped defects can mean good testing, or luck. The concept page's [good or lucky grid](/guides/quality-metrics) reads escaped defects next to risk coverage, and the lab has it as a function:
 
-<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="106-115" />
+<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="108-117" />
 
 ### 9. Adjust for agents
 

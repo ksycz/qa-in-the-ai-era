@@ -3,7 +3,7 @@ title: Set up AGENTS.md and hooks
 description: Sort each agent rule into instructions, a permission rule or hook, or a CI gate, keep AGENTS.md short, and see the golden path's guard hook, deny rules and required gate at a pinned commit.
 section: ai-assisted
 order: 1.5
-tldr: Ask three questions about each rule to place it, keep AGENTS.md to one screen with the check named next to each rule, and give it an owner. The labs show one AGENTS.md for three tools, deny rules on requirements/, a tested Bash guard hook, and CI as the gate for what the guard cannot see yet.
+tldr: Ask three questions about each rule to place it, keep AGENTS.md to one screen with the check named next to each rule, and give it an owner. The labs show one AGENTS.md for three tools, deny rules on requirements/, a tested guard hook that blocks some actions and asks a person before others, and CI as the gate for what the guard cannot see yet.
 author: Katarzyna Vaňous
 reviewed: 2026-12-12
 tags: [agents.md, claude code, hooks, guardrails, ci gates, permission rules]
@@ -12,7 +12,7 @@ pair: agents-md-vs-hooks
 gateJobs: []
 labs:
   - lab: quality-golden-path
-    label: command-guard.ts · the Bash guard hook and its rules
+    label: command-guard.ts · the guard hook and its rules
     path: .claude/hooks/command-guard.ts
   - lab: quality-golden-path
     label: AGENTS.md · the requirement is the oracle
@@ -121,21 +121,21 @@ Its settings deny edits in `requirements/`. The `Edit(requirements/**)` rule is 
 
 <LabSnippet lab="quality-golden-path" path=".claude/settings.json" lines="1-7" />
 
-### 5. A command guard hook (built for shell commands only)
+### 5. A command guard hook (built for shell commands and file edits)
 
-The golden path switches on one `PreToolUse` hook for the `Bash` tool, in the same settings file. It lives in the repo, so it is reviewed and the same for everyone who clones it:
+The golden path wires one `PreToolUse` hook to the `Bash` tool and to the tools that edit files, in the same settings file. It lives in the repo, so it is reviewed and the same for everyone who clones it:
 
-<LabSnippet lab="quality-golden-path" path=".claude/settings.json" lines="8-20" />
+<LabSnippet lab="quality-golden-path" path=".claude/settings.json" lines="8-29" />
 
 The guard's header says what it is for, and what it is not:
 
-<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="1-27" />
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="1-38" />
 
-One rule, and the answer Claude Code gets: exit code 2 and a message that says why and what to do instead.
+One rule, and the answers Claude Code gets. To block, the hook exits with code 2 and a message that says why and what to do instead. To have a person decide, it exits with code 0 and a JSON decision, and Claude Code asks.
 
-<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="97-102" />
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="201-206" />
 
-<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="226-238" />
+<LabSnippet lab="quality-golden-path" path=".claude/hooks/command-guard.ts" lines="372-379" />
 
 The limits of this guard at the pinned commit are listed under [Check it works, and its limits](#check-it-works-and-its-limits).
 
@@ -143,19 +143,19 @@ The limits of this guard at the pinned commit are listed under [Check it works, 
 
 The guard's tests treat each rule like a money limit: one row just on the dangerous side, one just on the safe side.
 
-<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="106-119" />
+<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="108-121" />
 
 They also check that broken input never breaks the session:
 
-<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="237-239" />
+<LabSnippet lab="quality-golden-path" path="tests/command-guard.test.ts" lines="239-241" />
 
 What the owner learned running it, including the limit of any guard that reads text:
 
-<LabSnippet lab="quality-golden-path" path="docs/learning/claude-code-hooks.md" lines="41-46" />
+<LabSnippet lab="quality-golden-path" path="docs/learning/claude-code-hooks.md" lines="57-62" />
 
 ### 7. Where secrets and new packages are enforced today: CI (built)
 
-At this commit, secrets and unknown packages are not caught by a hook. They are caught before merge, in Stage 0. The PR checks job runs gitleaks for secrets, and also fails on real card numbers and IBANs.
+At this commit no hook catches secrets. For a new package the guard only asks the person; it doesn't check that the package exists or that the pull request names it. Both are enforced before merge, in Stage 0. The PR checks job runs gitleaks for secrets, and also fails on real card numbers and IBANs.
 
 <LabSnippet lab="quality-golden-path" path=".github/workflows/quality.yml" lines="158-162" />
 
@@ -209,11 +209,13 @@ The command guard from step 5 of the lab, at the pinned commit:
 
 **What it blocks at this commit:** `git reset --hard` (and `--merge`, `--keep`), force pushes, pushes to `main`, `git clean -f`, discarding uncommitted edits, `git branch -D`, `git stash drop` and `clear`, `rm -rf` outside temporary and generated folders, deleting Docker volumes, `DROP` and `TRUNCATE` through `psql`, `gh pr merge`, any change to the frozen PR 9, a download piped into a shell, and shell commands that change `requirements/` (a redirect, `sed -i`, `tee`, `cp`, `mv`, `rm`, `git checkout`).
 
-**What it does not do yet:** it watches only the `Bash` tool. Reading secret files, editing QA Guild files, installing new packages and publishing are a **planned** second step ("Task 1b" in the owner's plan), which adds hooks on the `Read`, `Edit` and `Write` tools and the `ask` answer. The `Verdict` type already has an `ask` value, but nothing returns it yet. The lab's learning note lists the plan:
+**What it asks a person about at this commit:** changing a QA Guild file (`quality.yml`, `risks.yml`, `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS`, `.github/`, `.claude/`), through the shell or an editing tool; publishing (a GitHub release, a pushed tag, `npm publish`, a change to the repo or an issue, a `gh api` call that writes); and installing or running a package the project doesn't have (`npm install`, `npx`, `pnpm dlx`). If one command line has both, a block wins over an ask.
 
-<LabSnippet lab="quality-golden-path" path="docs/learning/claude-code-hooks.md" lines="58-60" />
+**What it does not do yet:** it doesn't watch the `Read` tool. Blocking the reading of secrets and customer data, and the writing of card numbers or IBANs into a file, is the **planned** next step. The lab's learning note says so:
 
-Until that step is built, secrets and new packages are caught by the CI gate in step 7, before merge but after the agent has run.
+<LabSnippet lab="quality-golden-path" path="docs/learning/claude-code-hooks.md" lines="74-76" />
+
+Until that step is built, secrets are caught by the CI gate in step 7, before merge but after the agent has run.
 
 ## Pitfalls
 

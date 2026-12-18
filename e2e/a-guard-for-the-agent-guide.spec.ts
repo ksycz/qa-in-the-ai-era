@@ -24,7 +24,7 @@ test.describe('A guard for the agent guide', () => {
     await expect(page.locator('article')).toContainText('This scene is an illustration, not a recorded incident.');
   });
 
-  test('lists the 14 rules, each with a reason and a safe twin', async ({ page }) => {
+  test('lists the 14 rules that block, each with a reason and a safe twin', async ({ page }) => {
     const rows = page.locator('article table').filter({ hasText: 'Safe twin that stays allowed' }).locator('tbody tr');
     await expect(rows).toHaveCount(RULES.length);
     await expect(rows.locator('td:first-child code')).toHaveText(RULES);
@@ -36,25 +36,33 @@ test.describe('A guard for the agent guide', () => {
 
   test('shows the lab code at a pinned commit', async ({ page }) => {
     const links = page.locator('article .snippet a.view');
-    await expect(links).toHaveCount(13);
+    await expect(links).toHaveCount(14);
     for (const href of await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) {
       expect(href).toMatch(PINNED);
     }
     await expect(page.locator('article')).toContainText("['rm -rf /tmp/qgp-scratch-1 src', 'rm-recursive']");
   });
 
-  test('gives the three recorded mutation scores and where each is recorded', async ({ page }) => {
+  test('lists the three rules that ask a person first', async ({ page }) => {
+    const rows = page.locator('article table').filter({ hasText: 'Asks before' }).locator('tbody tr');
+    await expect(rows.locator('td:first-child code')).toHaveText(['guild-file', 'publish', 'npm-new-package']);
+  });
+
+  test('gives the four recorded mutation scores and where each is recorded', async ({ page }) => {
     const rows = page.locator('article table').filter({ hasText: 'Where it is recorded' }).locator('tbody tr');
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(4);
+    await expect(rows.nth(3)).toContainText('84.86%');
+    await expect(rows.nth(3)).toContainText('pull request 83');
     await expect(rows.nth(0)).toContainText('62%');
     await expect(rows.nth(1)).toContainText('82.9%');
     await expect(rows.nth(2)).toContainText('84.26%');
     await expect(rows.nth(2)).toContainText('pull request 43');
   });
 
-  test('says which bypasses were read from the code and not run', async ({ page }) => {
+  test('says which bypasses were run against the guard and got through', async ({ page }) => {
     const article = page.locator('article');
-    await expect(article).toContainText('The lab has no test row for either form, and they were not run for this page.');
+    await expect(article).toContainText('all three were allowed, while plain rm -rf src was blocked');
+    await expect(article).toContainText('The lab has no test row for these forms.');
     await expect(article).toContainText(/isn.t a security boundary around the program/);
   });
 

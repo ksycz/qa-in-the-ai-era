@@ -25,7 +25,7 @@ labs:
   - lab: quality-golden-path
     label: .github/workflows/pages.yml · publishing after the gate passes
     path: .github/workflows/pages.yml
-status: draft
+status: published
 ---
 import LabLinks from '../../components/LabLinks.astro';
 import LabSnippet from '../../components/code/LabSnippet.astro';
@@ -93,7 +93,7 @@ These four are not the same as the four in [Measure quality without vanity metri
 
 Each tile is one entry in a list. Here is the first one:
 
-<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="58-62" />
+<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="59-63" />
 
 ### 3. Move the rest to a diagnostics table
 
@@ -129,12 +129,12 @@ A big number alone invites a guess. A tile that can be read without a guide has 
 1. **The name, and one line on what it counts.** "Change failure rate" and under it "Releases that caused a rollback, hotfix or incident".
 2. **The value** for the last window.
 3. **The counts behind it.** "15 of 199 releases" under "7.5%". With small numbers the counts say more than the percentage.
-4. **The direction, in a word.** Better, worse or steady.
+4. **The direction, in a word.** Better, worse or steady. When there is no earlier value to compare with, the lab's tile says "not enough data".
 5. **The value before.** "was 9.9% in the 4 weeks before".
 
 The lab's tile, with a chart at the bottom:
 
-<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="121-129" />
+<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="123-131" />
 
 With the lab's synthetic data, the four tiles read:
 
@@ -151,13 +151,13 @@ Two details matter here.
 
 **The direction is a word as well as a colour.** The Web Content Accessibility Guidelines say that colour "is not used as the only visual means of conveying information" [4]. A tile that is only red or green fails readers who can't tell the two apart, and it fails everyone on a black-and-white printout. The lab has a test for it:
 
-<LabSnippet lab="quality-golden-path" path="tests/dashboard-page.test.ts" lines="22-25" />
+<LabSnippet lab="quality-golden-path" path="tests/dashboard-page.test.ts" lines="29-32" />
 
 ### 6. Plot the same window as the number, and mark what changed
 
 A chart under a tile should end at the number above it. In the lab, the headline is the last four weeks. So each point on the chart is also four weeks: the four weeks that end on that date. Twelve weeks of data give nine points. A test keeps the two in step:
 
-<LabSnippet lab="quality-golden-path" path="tests/dashboard-page.test.ts" lines="37-40" />
+<LabSnippet lab="quality-golden-path" path="tests/dashboard-page.test.ts" lines="55-58" />
 
 If the chart showed single weeks, its last point would be one week and the big number four. Readers would ask which one is right.
 
@@ -173,7 +173,7 @@ The exact values sit in the hover text of each point. Hover doesn't work on a ph
 
 A page where every tile is green gets less trust, not more. The lab's page has a box right under the tiles, called "What isn't working". A test fails if the heading or its first paragraph is missing:
 
-<LabSnippet lab="quality-golden-path" path="tests/dashboard-page.test.ts" lines="27-30" />
+<LabSnippet lab="quality-golden-path" path="tests/dashboard-page.test.ts" lines="45-48" />
 
 The box has two paragraphs in the lab's data: what got worse and why, and what happens next with a date to check again. In short: feedback time went from about 8.5 to 13.5 minutes after the mutation gate started, because mutation testing now runs on every Tier 1 pull request. Next, the team turns on Stryker's incremental mode, so that a pull request re-runs only the mutants its change can affect, and checks again after four weeks.
 
@@ -187,7 +187,7 @@ DORA lists "competing" as a pitfall: the goal is to improve "over time, not to c
 
 The lab shows teams on the "good or lucky" chart instead. It has Risk Coverage across and escaped defects up, and two lines that split it into four boxes. The concept page [explains the four boxes](/guides/quality-metrics). On the dashboard, each box comes with a next step:
 
-<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="131-136" />
+<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="133-138" />
 
 With the lab's made-up teams, one lands in each box:
 
@@ -238,19 +238,19 @@ Each row is a way a reader goes wrong, and what on the page prevents it. The mid
 | A percentage of a small number looks precise | Shows the counts under each rate | With very few events, write the events |
 | A small wobble is read as a trend | Calls a change inside the band "steady" | Choose the band, and write it down |
 | A steep line looks dramatic | Nothing. The chart's scale is fitted to the data, so a small change can fill the whole height. | Read the word and the two values, not the slope |
-| No data looks like "no change" | Shows "n/a" for the value. The direction still says "steady". | Treat "n/a" as a gap in the data, and find out why |
-| Two columns look like the same kind of period | The diagnostics table compares one week with the week four weeks earlier. The tiles compare four weeks with four weeks. | Say in the headings that both columns are single weeks. The lab's say "4 weeks before" and "Last week". |
+| No data looks like "no change" | Shows "n/a" for the value and "not enough data" for the direction, never "steady" | Treat "n/a" as a gap in the data, and find out why |
+| Two columns look like the same kind of period | The diagnostics table compares one week with the week four weeks earlier, while the tiles compare four weeks with four weeks. Its headings name the two weeks ("Week of 26 Oct", "Week of 23 Nov"), and a line above the table says each column is one week. | Keep the two kinds of period apart in your own tables too |
 | A box on the team chart is read as a grade | Says under the heading that the boxes "are never a ranking" | Say it again in the meeting |
 
 Two of these rows come from single lines of the lab's code. The scale of each chart is set from the lowest and highest value:
 
-<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="95-97" />
+<LabSnippet lab="quality-golden-path" path="dashboard/render.ts" lines="97-99" />
 
-And the rule for better or worse returns "steady" when either value is missing:
+And the rule for better or worse answers "unknown" when either value is missing, which the page shows as "not enough data":
 
-<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="48-50" />
+<LabSnippet lab="quality-golden-path" path="src/dashboard-metrics.ts" lines="50-52" />
 
-Neither is a bug. Both are choices that a reader should know about.
+The scale is a choice that a reader should know about. The second line is a fix. An earlier version of the lab answered "steady" for a missing value, and its diagnostics headings said "4 weeks before" and "Last week" for two single weeks. Both were found while this page was written, and both were corrected in the lab.
 
 ### 12. Guard it against gaming, by people and by agents
 
@@ -290,7 +290,7 @@ Its limits:
 - **It shows only what someone counted.** A risk nobody listed and a bug nobody reported are not on it.
 - **The lab's numbers are synthetic.** The code shows how to build the page. It is no evidence that a mutation gate lowers escaped defects.
 - **Four-week windows are slow.** A bad week takes time to show, and stays in the number for four weeks.
-- **Nothing here was built locally.** We read the lab's code and its published page. We didn't run its build for this page.
+- **We ran the lab, but didn't look at the page in a browser.** At the pinned commit we ran the lab's tests and its dashboard build, and read the HTML it wrote. Nobody checked how the page looks on a small screen.
 
 ## Pitfalls
 
