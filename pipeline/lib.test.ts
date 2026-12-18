@@ -22,6 +22,11 @@ describe('arxivPaperId', () => {
       'https://arxiv.org/pdf/2612.22284v1.pdf',
       'https://www.alphaxiv.org/abs/2612.22284?ref=feed',
       'https://doi.org/10.48550/arXiv.2612.22284',
+      'https://dx.doi.org/10.48550/arXiv.2612.22284',
+      'https://export.arxiv.org/abs/2612.22284',
+      'https://www.alphaxiv.org/overview/2612.22284',
+      'https://alphaxiv.org/pdf/2612.22284v3',
+      'https://huggingface.co/papers/2612.22284',
     ];
     expect(urls.map(arxivPaperId)).toEqual(urls.map(() => '2612.22284'));
     expect(arxivPaperId('https://arxiv.org/pdf/hep-th/9901001v2.pdf')).toBe('hep-th/9901001');
@@ -32,6 +37,9 @@ describe('arxivPaperId', () => {
       'https://arxiv.org.example/abs/2612.22284',
       'https://arxiv.org/search/?query=2612.22284',
       'https://doi.org/10.1000/arXiv.2612.22284',
+      'https://huggingface.co/papers',
+      'https://huggingface.co/microsoft/2612.22284',
+      'https://arxiv.org/abs/2612.22284v0',
     ]) expect(arxivPaperId(url)).toBeUndefined();
   });
 });

@@ -79,31 +79,107 @@ describe('runPipeline', () => {
     expect(r.report).toContain('4 already published or pending');
   });
 
-  test('a broken or previously seen arXiv alias does not hide a working copy with the same title', async () => {
-    const broken = 'https://arxiv.org/pdf/2612.22284v1.pdf';
+  test('scores one copy of a paper, the abstract page when it opens, and remembers every copy', async () => {
+    const pdf = 'https://arxiv.org/pdf/2612.22284';
+    const html = 'https://arxiv.org/html/2612.22284v1';
+    const abs = 'https://arxiv.org/abs/2612.22284';
+    const assessed: string[] = [];
+    const r = await runPipeline(deps({
+      search: async () => [pdf, html, abs].map((url) => cand(1, { url })),
+      assess: async (c) => (assessed.push(c.url), good()),
+    }));
+    expect(assessed).toEqual([abs]);
+    expect(r.items.map((i) => i.url)).toEqual([abs]);
+    expect(Object.keys(r.seen).sort()).toEqual([abs, html, pdf, 'arxiv:2612.22284'].sort());
+    expect(r.report).toContain('2 extra copies in this run');
+  });
+
+  test('a broken or previously seen copy does not hide a working copy with the same title', async () => {
+    const broken = 'https://arxiv.org/abs/2612.22284';
     const previouslySeen = 'https://www.alphaxiv.org/abs/2612.22284';
-    const working = 'https://arxiv.org/abs/2612.22284';
+    const working = 'https://arxiv.org/pdf/2612.22284v1.pdf';
+    const assessed: string[] = [];
     const r = await runPipeline(deps({
       seen: { 'https://alphaxiv.org/abs/2612.22284': '2026-12-10' },
       search: async () => [broken, previouslySeen, working].map((url) => cand(1, { url })),
       checkSource: async (url) => url === broken ? { ok: false, reason: 'HTTP 503' } : { ok: true },
+      assess: async (c) => (assessed.push(c.url), good()),
     }));
+    expect(assessed).toEqual([working]);
     expect(r.items.map((i) => i.url)).toEqual([working]);
-    expect(r.seen).not.toHaveProperty([broken]);
     expect(r.report).toContain('HTTP 503');
+    expect(r.report).toContain('Source down: 0.');
   });
 
-  test('keeps the highest-ranked alias before applying the item cap without collapsing distinct paper IDs', async () => {
-    const weaker = 'https://arxiv.org/pdf/2612.22284';
-    const stronger = 'https://arxiv.org/abs/2612.22284v2';
+  test('when no copy of a paper opens, nothing is remembered, so the next run tries again', async () => {
+    const r = await runPipeline(deps({
+      search: async () => ['https://arxiv.org/abs/2612.22284', 'https://arxiv.org/pdf/2612.22284'].map((url) => cand(1, { url })),
+      checkSource: async () => ({ ok: false, reason: 'HTTP 503' }),
+    }));
+    expect(r.items).toEqual([]);
+    expect(r.seen).toEqual({});
+    expect(r.report).toContain('Source down: 1.');
+  });
+
+  test('a copy without a usable date is passed over for a dated copy of the same paper', async () => {
+    const undated = 'https://arxiv.org/abs/2612.22284';
+    const dated = 'https://arxiv.org/pdf/2612.22284';
+    const r = await runPipeline(deps({
+      search: async () => [cand(1, { url: undated, publishedDate: undefined }), cand(1, { url: dated })],
+    }));
+    expect(r.items.map((i) => i.url)).toEqual([dated]);
+    expect(r.report).toContain('No usable date: 0.');
+  });
+
+  test('a paper removed in review does not come back through another copy', async () => {
+    const first = await runPipeline(deps({ search: async () => [cand(1, { url: 'https://arxiv.org/abs/2612.22284' })] }));
+    expect(first.items).toHaveLength(1);
+    let calls = 0;
+    // The reviewer deleted the item, so it is in neither the published nor the pending list.
+    const second = await runPipeline(deps({
+      seen: first.seen,
+      existingUrls: [],
+      search: async () => ['https://arxiv.org/pdf/2612.22284', 'https://huggingface.co/papers/2612.22284'].map((url) => cand(1, { url })),
+      assess: async () => (calls++, good()),
+    }));
+    expect(calls).toBe(0);
+    expect(second.items).toEqual([]);
+    expect(second.report).toContain('2 decided on an earlier run');
+  });
+
+  test('a paper scored low is not scored again through another copy on a later run', async () => {
+    let calls = 0;
+    const assess = async () => (calls++, good(1));
+    const first = await runPipeline(deps({ search: async () => [cand(1, { url: 'https://arxiv.org/abs/2612.22284' })], assess }));
+    await runPipeline(deps({ seen: first.seen, search: async () => [cand(1, { url: 'https://arxiv.org/html/2612.22284v2' })], assess }));
+    expect(calls).toBe(1);
+  });
+
+  test('a post about the paper, with the same title, is remembered with the paper', async () => {
+    const blog = 'https://blog.example/about-the-paper';
+    const abs = 'https://arxiv.org/abs/2612.22284';
+    const hits = ['https://arxiv.org/pdf/2612.22284', blog, abs].map((url) => cand(1, { url }));
+    const first = await runPipeline(deps({ search: async () => hits }));
+    expect(first.items.map((i) => i.url)).toEqual([abs]);
+    let calls = 0;
+    const second = await runPipeline(deps({ seen: first.seen, existingUrls: [abs], search: async () => hits, assess: async () => (calls++, good()) }));
+    expect(calls).toBe(0);
+    expect(second.items).toEqual([]);
+  });
+
+  test('copies of one paper take one review slot and one model call, and distinct paper IDs stay apart', async () => {
+    const pdf = 'https://arxiv.org/pdf/2612.22284';
+    const abs = 'https://arxiv.org/abs/2612.22284v2';
     const distinct = 'https://arxiv.org/abs/2612.23840';
     const others = Array.from({ length: 8 }, (_, i) => cand(i + 10, { title: `Unrelated topic ${i} ${'xyz'.repeat(i + 1)}` }));
+    let calls = 0;
     const r = await runPipeline(deps({
-      search: async () => [cand(1, { url: weaker }), cand(1, { url: stronger }), cand(1, { url: distinct }), ...others],
-      assess: async (c) => good(c.url === stronger ? 5 : 4),
+      search: async () => [cand(1, { url: pdf }), cand(1, { url: abs }), cand(1, { url: distinct }), ...others],
+      assess: async () => (calls++, good()),
     }));
-    expect(r.items.map((i) => i.url)).toEqual([stronger, distinct, ...others.map((c) => c.url)]);
-    expect(r.report).toContain('1 redundant accepted links');
+    expect(calls).toBe(10);
+    expect(r.items.map((i) => i.url)).toEqual([abs, distinct, ...others.map((c) => c.url)]);
+    expect(r.report).toContain('1 extra copy in this run');
     expect(r.report).toContain('Over the limit of 10: 0');
   });
 
