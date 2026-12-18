@@ -1,6 +1,6 @@
 import type { NewsSourceCheck } from '../scripts/check-news-lib.ts';
 import type { NewsCategory, NewsItem, Seen } from './lib.ts';
-import { isBlocked, normalizeUrl, similarTitles, sourceLabel } from './lib.ts';
+import { arxivPaperId, isArxivAbstract, isBlocked, normalizeUrl, paperKey, similarTitles, sourceLabel } from './lib.ts';
 
 /** A search hit. `text` is the page text the summary must come from. */
 export type Candidate = { title: string; url: string; publishedDate?: string; text: string };
@@ -55,7 +55,9 @@ const PARALLEL = 4;
 /** Spending cap: at most this many model calls per run. The rest wait for the next run. */
 export const MAX_ASSESS = 25;
 
-type Fresh = { c: Candidate; key: string; twins: string[] };
+type Copy = { c: Candidate; key: string };
+/** One story. `others` are more copies of the same arXiv paper; `twins` are other pages with a near-identical title. */
+type Fresh = Copy & { twins: string[]; paperId: string | undefined; others: Copy[] };
 
 /** Page-written text in a PR comment must not @mention anyone or embed images. */
 const defang = (t: string) => t.replace(/@/g, '@\u200b').replace(/!\[/g, '[');
@@ -67,12 +69,18 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   const since = new Date(deps.now.getTime() - WINDOW_DAYS * 86_400_000);
   const seen: Seen = { ...deps.seen };
   const known = new Set([...Object.keys(seen), ...deps.existingUrls.map(normalizeUrl)]);
+  // A whole paper is suppressed when it is published or pending, or when an earlier run kept it or scored it low
+  // (its `arxiv:<id>` key in the seen list). A seen URL alone doesn't: it may be an undated or unreliable copy.
+  const existingPapers = new Set(deps.existingUrls.map(arxivPaperId).filter((id) => id !== undefined));
+  const paperCopies = { existing: 0, decided: 0, extra: 0 };
   const notes: string[] = [];
   const dropped: string[] = [];
   const blocked = deps.blocked ?? [];
   /** withTwins = false when the reason is this copy's own (no usable date): a dated twin should still get its turn. */
   const remember = (e: Fresh, withTwins = true) => {
-    for (const k of withTwins ? [e.key, ...e.twins] : [e.key]) seen[k] ??= day;
+    for (const k of withTwins ? [e.key, ...e.others.map((o) => o.key), ...e.twins] : [e.key]) seen[k] ??= day;
+    // The decision was about the paper, so no other copy of it needs a model call on a later run.
+    if (withTwins && e.paperId) seen[paperKey(e.paperId)] ??= day;
   };
 
   // 1. Search, then drop what we've seen and duplicates within this run.
@@ -98,14 +106,31 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       }
       if (known.has(key)) continue;
       known.add(key);
+      const paperId = arxivPaperId(c.url);
+      if (paperId && existingPapers.has(paperId)) {
+        paperCopies.existing++;
+        continue;
+      }
+      if (paperId && seen[paperKey(paperId)]) {
+        paperCopies.decided++;
+        continue;
+      }
       if (isBlocked(c.url, blocked)) {
         seen[key] ??= day;
         dropped.push(`- ${c.url} (blocked domain)`);
         continue;
       }
-      const twin = fresh.find((f) => similarTitles(f.c.title, c.title));
+      // Copies of one paper are one story: one model call and one review slot, whatever their titles.
+      const samePaper = paperId ? fresh.find((f) => f.paperId === paperId) : undefined;
+      if (samePaper) {
+        samePaper.others.push({ c, key });
+        paperCopies.extra++;
+        continue;
+      }
+      // Two different paper IDs are never the same story, however alike their titles.
+      const twin = fresh.find((f) => !(f.paperId && paperId) && similarTitles(f.c.title, c.title));
       if (twin) twin.twins.push(key); // same story elsewhere: remembered together with it
-      else fresh.push({ c, key, twins: [] });
+      else fresh.push({ c, key, twins: [], paperId, others: [] });
     }
   }
 
@@ -114,21 +139,38 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   const counts = { noDate: 0, sourceDown: 0, lowScore: 0, failed: 0, overCap: 0 };
   let assessed = 0;
   let modelErrors = 0;
-  const check = async (e: Fresh) => {
-    const { c } = e;
+  const usableDate = (c: Candidate) => {
     const date = /^\d{4}-\d{2}-\d{2}/.exec(c.publishedDate ?? '')?.[0];
     const t = date ? Date.parse(date) : NaN;
-    if (!date || Number.isNaN(t) || t > deps.now.getTime() || t < since.getTime() - 86_400_000) {
-      counts.noDate++;
-      remember(e, false);
+    return !date || Number.isNaN(t) || t > deps.now.getTime() || t < since.getTime() - 86_400_000 ? undefined : date;
+  };
+  const check = async (e: Fresh) => {
+    // Of a paper's copies, read the first that has a date and opens: arXiv's abstract page before the rest.
+    const copies: Copy[] = [e, ...e.others];
+    const preferred = [...copies.filter((o) => isArxivAbstract(o.c.url)), ...copies.filter((o) => !isArxivAbstract(o.c.url))];
+    let read: { c: Candidate; key: string; date: string } | undefined;
+    let down = false;
+    for (const copy of preferred) {
+      const copyDate = usableDate(copy.c);
+      if (!copyDate) {
+        seen[copy.key] ??= day; // this copy's own fault: another copy, or a dated twin, still gets its turn
+        continue;
+      }
+      const src = await deps.checkSource(copy.c.url);
+      if (!src.ok) {
+        down = true;
+        notes.push(`- Source didn't open, will retry: ${copy.c.url} (${src.reason})`);
+        continue;
+      }
+      read = { ...copy, date: copyDate };
+      break;
+    }
+    if (!read) {
+      if (down) counts.sourceDown++;
+      else counts.noDate++;
       return;
     }
-    const src = await deps.checkSource(c.url);
-    if (!src.ok) {
-      counts.sourceDown++;
-      notes.push(`- Source didn't open, will retry: ${c.url} (${src.reason})`);
-      return;
-    }
+    const { c, date } = read;
     if (assessed >= MAX_ASSESS) {
       counts.overCap++;
       return;
@@ -153,7 +195,7 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       return;
     }
     if (a.sourceType === 'other') {
-      remember(e, false); // a twin may be the official page: it gets its turn on a later run
+      seen[read.key] ??= day; // a twin or another copy may be the official page: it gets its turn on a later run
       dropped.push(`- ${c.url} (unreliable source)`);
       return;
     }
@@ -182,6 +224,10 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     `Searched ${deps.queries.length} queries, ${found} results, ${fresh.length} new. ` +
       `No usable date: ${counts.noDate}. Source down: ${counts.sourceDown}. Below ${MIN_RELEVANCE}: ${counts.lowScore}. ` +
       `Model gave no answer: ${counts.failed}. Left for the next run (over ${MAX_ASSESS} model calls): ${counts.overCap}. Over the limit of ${MAX_ITEMS}: ${accepted.length - kept.length}.`,
+    ...(paperCopies.existing || paperCopies.decided || paperCopies.extra
+      ? [`Copies of arXiv papers skipped: ${paperCopies.existing} already published or pending, ${paperCopies.decided} decided on an earlier run, ` +
+          `${paperCopies.extra} extra ${paperCopies.extra === 1 ? 'copy' : 'copies'} in this run.`]
+      : []),
     ...(dropped.length ? ['', `Dropped ${dropped.length} result${dropped.length === 1 ? '' : 's'} from unreliable sources:`, ...dropped] : []),
     ...(notes.length ? ['', ...notes] : []),
   ].join('\n');

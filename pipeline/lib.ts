@@ -14,7 +14,7 @@ export type NewsItem = {
   summary: string;
 };
 
-/** URL -> the day it was first seen (YYYY-MM-DD). */
+/** URL -> the day it was first seen (YYYY-MM-DD). A paper that was kept or scored low also has an `arxiv:<id>` key. */
 export type Seen = Record<string, string>;
 
 const TRACKING = /^(utm_|ref$|ref_src$|fbclid$|gclid$|mc_[a-z]+$)/;
@@ -27,6 +27,35 @@ export function normalizeUrl(raw: string): string {
   for (const key of [...u.searchParams.keys()]) if (TRACKING.test(key)) u.searchParams.delete(key);
   if (u.pathname.length > 1) u.pathname = u.pathname.replace(/\/+$/, '');
   return u.toString();
+}
+
+/** A paper identity, not a replacement for the source URL or for checking that it opens. */
+export function arxivPaperId(raw: string): string | undefined {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return undefined;
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return undefined;
+  const host = u.hostname.replace(/^www\./, '');
+  const path = u.pathname.replace(/\/+$/, '');
+  let id: string | undefined;
+  if (host === 'arxiv.org' || host === 'export.arxiv.org') id = /^\/(?:abs|html|pdf)\/(.+)$/.exec(path)?.[1];
+  if (host === 'alphaxiv.org') id = /^\/(?:abs|overview|pdf)\/(.+)$/.exec(path)?.[1];
+  if (host === 'doi.org' || host === 'dx.doi.org') id = /^\/10\.48550\/arxiv\.(.+)$/i.exec(path)?.[1];
+  if (host === 'huggingface.co') id = /^\/papers\/(.+)$/.exec(path)?.[1];
+  // arXiv has both modern numeric identifiers and pre-2007 archive/number identifiers.
+  return /^(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7})(?:v[1-9]\d*)?(?:\.pdf)?$/i.exec(id ?? '')?.[1].toLowerCase();
+}
+
+/** The key under which the seen list remembers a paper that was kept or scored low, whichever copy was read. */
+export const paperKey = (paperId: string) => `arxiv:${paperId}`;
+
+/** arXiv's own abstract page: the copy a reader should land on when it opens. */
+export function isArxivAbstract(raw: string): boolean {
+  const u = new URL(raw);
+  return u.hostname.replace(/^www\./, '') === 'arxiv.org' && u.pathname.startsWith('/abs/');
 }
 
 /** How the source is named on the site: the repository for GitHub, otherwise the host. */
