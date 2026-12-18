@@ -267,6 +267,8 @@ describe('runPipeline', () => {
     const twin = cand(2, { title: 'Story number 1 about testing agents' });
     const r = await runPipeline(deps({ search: async () => [cand(1), twin] }));
     expect(Object.keys(r.seen).sort()).toEqual(['https://site1.example/post', 'https://site2.example/post']);
+    expect(r.report).toContain('1 new.');
+    expect(r.report).toContain('Pages with a near-identical title to another result, skipped: 1.');
   });
 
   test('counts model failures, so a run where every assessment failed can be reported as broken', async () => {
@@ -355,5 +357,159 @@ describe('runPipeline', () => {
   test('the report shows each kept item\'s source type', async () => {
     const r = await runPipeline(deps({ assess: async () => ({ ...good(), sourceType: 'research' }) }));
     expect(r.report).toMatch(/agents, 4\/5, research source/);
+  });
+
+  // The links are real: the first news runs found them (pull request 42 and the seen list). The search titles were not
+  // stored, so each title is the page's headline as its URL slug gives it, or GitHub's "Release <tag> · <owner>/<repo>".
+  describe('one item per release', () => {
+    const pw = {
+      official: cand(1, { url: 'https://github.com/microsoft/playwright/releases/tag/v1.66.0', title: 'Release v1.66.0 · microsoft/playwright' }),
+      herald: cand(2, {
+        url: 'https://machineherald.io/article/2026-12/11-playwright-166-ships-configurable-retry-rules-project-scoped-web-servers-and-ffmpeg-free-mp4-recording-in-chromium/',
+        title: 'Playwright 1.66 Ships Configurable Retry Rules, Project-Scoped Web Servers, and FFmpeg-Free MP4 Recording in Chromium',
+      }),
+      testdino: cand(3, { url: 'https://testdino.com/blog/playwright-1-66-release', title: 'Playwright 1.66 Release' }),
+      changes: cand(4, { url: 'https://changes.watch/updates/playwright-2026-12-10-v1-66-0', title: 'Playwright v1.66.0' }),
+    };
+    const mcp = {
+      official: cand(5, { url: 'https://github.com/microsoft/playwright-mcp/releases/tag/v0.0.87', title: 'Release v0.0.87 · microsoft/playwright-mcp' }),
+      burdee: cand(6, {
+        url: 'https://burdee.com/en/news/playwright-mcp-0087-from-browser-diagnosis-to-regression-evidence-20261213',
+        title: 'Playwright MCP 0.0.87: From Browser Diagnosis to Regression Evidence',
+      }),
+    };
+    const vitest = {
+      official: cand(7, { url: 'https://github.com/vitest-dev/vitest/releases/tag/v5.2.0-beta.2', title: 'Release v5.2.0-beta.2 · vitest-dev/vitest' }),
+      vuetron: cand(8, { url: 'https://vuetron.io/article/vitest-v5-2-0-beta-2-expands-test-diagnostics-and-cache-work.html', title: 'Vitest v5.2.0-beta.2 Expands Test Diagnostics and Cache Work' }),
+      beta1: cand(9, { url: 'https://vitejs.cn/news/2026-12-06-vitest-v5.2.0-beta.1', title: 'Vitest v5.2.0-beta.1' }),
+    };
+    const keys = (seen: Record<string, string>) => Object.keys(seen).sort();
+    const seenUrl = (c: Candidate) => c.url.replace(/\/$/, '');
+
+    test('several sites reporting one release take one review slot and one model call', async () => {
+      const assessed: string[] = [];
+      const r = await runPipeline(deps({
+        search: async () => [pw.herald, pw.testdino, pw.official, mcp.burdee, pw.changes, mcp.official, vitest.vuetron, vitest.official],
+        assess: async (c) => (assessed.push(c.url), good()),
+      }));
+      expect(r.items.map((i) => i.url)).toEqual([pw.official.url, mcp.official.url, vitest.official.url]);
+      expect(assessed.sort()).toEqual([pw.official.url, mcp.official.url, vitest.official.url].sort());
+      expect(r.report).toContain('3 new.');
+      expect(r.report).toContain('Other reports of a release skipped: 0 already published or pending, 0 decided on an earlier run, 5 extra reports in this run.');
+    });
+
+    test('the release page is kept even when a blog was found first and would have scored higher', async () => {
+      const assessed: string[] = [];
+      const r = await runPipeline(deps({
+        search: async () => [pw.herald, pw.testdino, pw.official],
+        assess: async (c) => (assessed.push(c.url), c.url === pw.official.url ? good(4) : { ...good(5), sourceType: 'publication' }),
+      }));
+      expect(assessed).toEqual([pw.official.url]);
+      expect(r.items).toEqual([expect.objectContaining({ url: pw.official.url, source: 'github.com/microsoft/playwright', score: 4 })]);
+    });
+
+    test("without a release page, the tool's own site is read before a blog", async () => {
+      const own = cand(10, { url: 'https://playwright.dev/blog/playwright-1-66', title: 'Playwright 1.66 released' });
+      const r = await runPipeline(deps({ search: async () => [pw.herald, own, pw.testdino] }));
+      expect(r.items.map((i) => i.url)).toEqual([own.url]);
+    });
+
+    test('when the release page does not open, the next report is used and the release is settled', async () => {
+      const r = await runPipeline(deps({
+        search: async () => [pw.herald, pw.official],
+        checkSource: async (url) => (url === pw.official.url ? { ok: false, reason: 'HTTP 503' } : { ok: true }),
+      }));
+      expect(r.items.map((i) => i.url)).toEqual([pw.herald.url]);
+      expect(r.report).toContain('HTTP 503');
+      expect(r.report).toContain('Source down: 0.');
+      expect(keys(r.seen)).toEqual([seenUrl(pw.official), seenUrl(pw.herald), 'release:playwright@1.66'].sort());
+    });
+
+    test('when the release page has no usable date, the next report is used', async () => {
+      const r = await runPipeline(deps({ search: async () => [{ ...pw.official, publishedDate: undefined }, pw.testdino] }));
+      expect(r.items.map((i) => i.url)).toEqual([pw.testdino.url]);
+      expect(r.report).toContain('No usable date: 0.');
+    });
+
+    test('when no report of a release opens, nothing is remembered, so the next run tries again', async () => {
+      const r = await runPipeline(deps({ search: async () => [pw.herald, pw.official], checkSource: async () => ({ ok: false, reason: 'HTTP 503' }) }));
+      expect(r.items).toEqual([]);
+      expect(r.seen).toEqual({});
+      expect(r.report).toContain('Source down: 1.');
+    });
+
+    test('every link of the group is remembered, so none comes back after the owner deletes the item in review', async () => {
+      const first = await runPipeline(deps({ search: async () => [pw.herald, pw.official, pw.testdino] }));
+      expect(first.items.map((i) => i.url)).toEqual([pw.official.url]);
+      expect(keys(first.seen)).toEqual([seenUrl(pw.official), seenUrl(pw.herald), seenUrl(pw.testdino), 'release:playwright@1.66'].sort());
+      let calls = 0;
+      // Deleted in review: the item is in neither the published nor the pending list. A site not seen before reports it.
+      const second = await runPipeline(deps({
+        seen: first.seen,
+        existingUrls: [],
+        search: async () => [pw.herald, pw.official, pw.testdino, pw.changes],
+        assess: async () => (calls++, good()),
+      }));
+      expect(calls).toBe(0);
+      expect(second.items).toEqual([]);
+      expect(second.report).toContain('0 already published or pending, 1 decided on an earlier run, 0 extra reports in this run.');
+    });
+
+    test('a release scored low is not scored again from another site on a later run', async () => {
+      let calls = 0;
+      const assess = async () => (calls++, good(2));
+      const first = await runPipeline(deps({ search: async () => [mcp.official], assess }));
+      await runPipeline(deps({ seen: first.seen, search: async () => [mcp.burdee], assess }));
+      expect(calls).toBe(1);
+    });
+
+    test('a release that is already published or pending is not proposed again from another site', async () => {
+      const checked: string[] = [];
+      let calls = 0;
+      // Published before the pipeline kept release keys: the seen list knows the URL only.
+      const r = await runPipeline(deps({
+        seen: { [seenUrl(pw.official)]: '2026-12-10' },
+        existingUrls: [pw.official.url, mcp.official.url],
+        search: async () => [pw.testdino, pw.changes, mcp.burdee, vitest.vuetron],
+        checkSource: async (url) => (checked.push(url), { ok: true }),
+        assess: async () => (calls++, good()),
+      }));
+      expect(checked).toEqual([vitest.vuetron.url]);
+      expect(calls).toBe(1);
+      expect(r.items.map((i) => i.url)).toEqual([vitest.vuetron.url]);
+      expect(r.report).toContain('3 already published or pending, 0 decided on an earlier run, 0 extra reports in this run.');
+    });
+
+    test('an aggregator judged "other" is passed over: the next run reads the next report of the release', async () => {
+      const assess = async (c: Candidate) => ({ ...good(), sourceType: c.url === pw.changes.url ? ('other' as const) : ('publication' as const) });
+      const first = await runPipeline(deps({ search: async () => [pw.changes, pw.herald], assess }));
+      expect(first.items).toEqual([]);
+      expect(keys(first.seen)).toEqual([seenUrl(pw.changes)]);
+      const second = await runPipeline(deps({ seen: first.seen, search: async () => [pw.changes, pw.herald], assess }));
+      expect(second.items.map((i) => i.url)).toEqual([pw.herald.url]);
+    });
+
+    test('two releases of one tool stay apart, whatever their headlines share', async () => {
+      const v165 = cand(11, { url: 'https://blog.example/playwright-1-65', title: 'Playwright 1.65 released with new features for end-to-end testing teams' });
+      const v166 = cand(12, { url: 'https://blog.example/playwright-1-66', title: 'Playwright 1.66 released with new features for end-to-end testing teams' });
+      const old = cand(13, { url: 'https://github.com/microsoft/playwright/releases/tag/v1.65.0', title: 'Release v1.65.0 · microsoft/playwright' });
+      const r = await runPipeline(deps({ search: async () => [v165, v166, old, pw.official, vitest.beta1, vitest.official] }));
+      expect(r.items.map((i) => i.url)).toEqual([old.url, pw.official.url, vitest.beta1.url, vitest.official.url]);
+      expect(r.report).toContain('2 extra reports in this run.');
+    });
+
+    test('a published release does not hide the next release of the same tool', async () => {
+      const r = await runPipeline(deps({
+        existingUrls: ['https://github.com/microsoft/playwright/releases/tag/v1.65.0'],
+        search: async () => [pw.testdino],
+      }));
+      expect(r.items.map((i) => i.url)).toEqual([pw.testdino.url]);
+    });
+
+    test('a how-to that only mentions the version is its own story', async () => {
+      const howto = cand(14, { url: 'https://pyrastra.com/posts/playwright-166-conditional-retries-python-2026', title: 'Playwright 1.66 Conditional Retries in Python' });
+      const r = await runPipeline(deps({ search: async () => [pw.official, howto] }));
+      expect(r.items.map((i) => i.url)).toEqual([pw.official.url, howto.url]);
+    });
   });
 });

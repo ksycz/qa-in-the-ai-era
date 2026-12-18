@@ -1,6 +1,6 @@
 import type { NewsSourceCheck } from '../scripts/check-news-lib.ts';
 import type { NewsCategory, NewsItem, Seen } from './lib.ts';
-import { arxivPaperId, isArxivAbstract, isBlocked, normalizeUrl, paperKey, similarTitles, sourceLabel } from './lib.ts';
+import { arxivPaperId, isArxivAbstract, isBlocked, normalizeUrl, paperKey, releaseKey, releaseSourceRank, similarTitles, sourceLabel } from './lib.ts';
 
 /** A search hit. `text` is the page text the summary must come from. */
 export type Candidate = { title: string; url: string; publishedDate?: string; text: string };
@@ -56,31 +56,50 @@ const PARALLEL = 4;
 export const MAX_ASSESS = 25;
 
 type Copy = { c: Candidate; key: string };
-/** One story. `others` are more copies of the same arXiv paper; `twins` are other pages with a near-identical title. */
-type Fresh = Copy & { twins: string[]; paperId: string | undefined; others: Copy[] };
+type StoryKind = 'paper' | 'release';
+/**
+ * One story. `story` is its `arxiv:<id>` or `release:<tool>@<version>` key, when it has one. `others` are more copies
+ * of the same paper or more reports of the same release; `twins` are other pages with a near-identical title.
+ */
+type Fresh = Copy & { twins: string[]; story: string | undefined; kind: StoryKind | undefined; others: Copy[] };
+
+/** What a candidate is one more page of. A published or pending item is known by its URL alone, so the title is optional. */
+function storyOf(url: string, title?: string): { story: string; kind: StoryKind } | undefined {
+  const paperId = arxivPaperId(url);
+  if (paperId) return { story: paperKey(paperId), kind: 'paper' };
+  const release = releaseKey(url, title);
+  return release ? { story: release, kind: 'release' } : undefined;
+}
 
 /** Page-written text in a PR comment must not @mention anyone or embed images. */
 const defang = (t: string) => t.replace(/@/g, '@\u200b').replace(/!\[/g, '[');
 
 type Accepted = { item: NewsItem; entry: Fresh; reason: string; sourceType: SourceType };
 
+/** How many links were folded into another item, or nothing when there were none. */
+function foldedLine(label: string, n: { existing: number; decided: number; extra: number }, one: string, many: string): string[] {
+  if (!n.existing && !n.decided && !n.extra) return [];
+  return [`${label}: ${n.existing} already published or pending, ${n.decided} decided on an earlier run, ${n.extra} extra ${n.extra === 1 ? one : many} in this run.`];
+}
+
 export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   const day = deps.now.toISOString().slice(0, 10);
   const since = new Date(deps.now.getTime() - WINDOW_DAYS * 86_400_000);
   const seen: Seen = { ...deps.seen };
   const known = new Set([...Object.keys(seen), ...deps.existingUrls.map(normalizeUrl)]);
-  // A whole paper is suppressed when it is published or pending, or when an earlier run kept it or scored it low
-  // (its `arxiv:<id>` key in the seen list). A seen URL alone doesn't: it may be an undated or unreliable copy.
-  const existingPapers = new Set(deps.existingUrls.map(arxivPaperId).filter((id) => id !== undefined));
-  const paperCopies = { existing: 0, decided: 0, extra: 0 };
+  // A whole paper or release is suppressed when it is published or pending, or when an earlier run kept it or scored
+  // it low (its story key in the seen list). A seen URL alone doesn't: it may be an undated or unreliable copy.
+  const existingStories = new Set(deps.existingUrls.map((url) => storyOf(url)?.story).filter((s) => s !== undefined));
+  const folded = { paper: { existing: 0, decided: 0, extra: 0 }, release: { existing: 0, decided: 0, extra: 0 } };
+  let twinCount = 0;
   const notes: string[] = [];
   const dropped: string[] = [];
   const blocked = deps.blocked ?? [];
   /** withTwins = false when the reason is this copy's own (no usable date): a dated twin should still get its turn. */
   const remember = (e: Fresh, withTwins = true) => {
     for (const k of withTwins ? [e.key, ...e.others.map((o) => o.key), ...e.twins] : [e.key]) seen[k] ??= day;
-    // The decision was about the paper, so no other copy of it needs a model call on a later run.
-    if (withTwins && e.paperId) seen[paperKey(e.paperId)] ??= day;
+    // The decision was about the paper or the release, so no other page of it needs a model call on a later run.
+    if (withTwins && e.story) seen[e.story] ??= day;
   };
 
   // 1. Search, then drop what we've seen and duplicates within this run.
@@ -106,13 +125,13 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       }
       if (known.has(key)) continue;
       known.add(key);
-      const paperId = arxivPaperId(c.url);
-      if (paperId && existingPapers.has(paperId)) {
-        paperCopies.existing++;
+      const { story, kind } = storyOf(c.url, c.title) ?? {};
+      if (story && kind && existingStories.has(story)) {
+        folded[kind].existing++;
         continue;
       }
-      if (paperId && seen[paperKey(paperId)]) {
-        paperCopies.decided++;
+      if (story && kind && seen[story]) {
+        folded[kind].decided++;
         continue;
       }
       if (isBlocked(c.url, blocked)) {
@@ -120,17 +139,20 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
         dropped.push(`- ${c.url} (blocked domain)`);
         continue;
       }
-      // Copies of one paper are one story: one model call and one review slot, whatever their titles.
-      const samePaper = paperId ? fresh.find((f) => f.paperId === paperId) : undefined;
-      if (samePaper) {
-        samePaper.others.push({ c, key });
-        paperCopies.extra++;
+      // Copies of one paper, or reports of one release, are one story: one model call and one review slot, whatever
+      // their titles.
+      const sameStory = story ? fresh.find((f) => f.story === story) : undefined;
+      if (sameStory && kind) {
+        sameStory.others.push({ c, key });
+        folded[kind].extra++;
         continue;
       }
-      // Two different paper IDs are never the same story, however alike their titles.
-      const twin = fresh.find((f) => !(f.paperId && paperId) && similarTitles(f.c.title, c.title));
-      if (twin) twin.twins.push(key); // same story elsewhere: remembered together with it
-      else fresh.push({ c, key, twins: [], paperId, others: [] });
+      // Two different papers or releases are never the same story, however alike their titles.
+      const twin = fresh.find((f) => !(f.story && story) && similarTitles(f.c.title, c.title));
+      if (twin) {
+        twin.twins.push(key); // same story elsewhere: remembered together with it
+        twinCount++;
+      } else fresh.push({ c, key, twins: [], story, kind, others: [] });
     }
   }
 
@@ -145,9 +167,10 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     return !date || Number.isNaN(t) || t > deps.now.getTime() || t < since.getTime() - 86_400_000 ? undefined : date;
   };
   const check = async (e: Fresh) => {
-    // Of a paper's copies, read the first that has a date and opens: arXiv's abstract page before the rest.
-    const copies: Copy[] = [e, ...e.others];
-    const preferred = [...copies.filter((o) => isArxivAbstract(o.c.url)), ...copies.filter((o) => !isArxivAbstract(o.c.url))];
+    // Of a story's pages, read the first that has a date and opens: arXiv's abstract page before a paper's other
+    // copies; a release's GitHub release page, then the tool's own site, before other reports of it.
+    const rank = (url: string) => (e.kind === 'release' && e.story ? releaseSourceRank(url, e.story) : isArxivAbstract(url) ? 0 : 1);
+    const preferred: Copy[] = [e, ...e.others].sort((a, b) => rank(a.c.url) - rank(b.c.url));
     let read: { c: Candidate; key: string; date: string } | undefined;
     let down = false;
     for (const copy of preferred) {
@@ -224,10 +247,9 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     `Searched ${deps.queries.length} queries, ${found} results, ${fresh.length} new. ` +
       `No usable date: ${counts.noDate}. Source down: ${counts.sourceDown}. Below ${MIN_RELEVANCE}: ${counts.lowScore}. ` +
       `Model gave no answer: ${counts.failed}. Left for the next run (over ${MAX_ASSESS} model calls): ${counts.overCap}. Over the limit of ${MAX_ITEMS}: ${accepted.length - kept.length}.`,
-    ...(paperCopies.existing || paperCopies.decided || paperCopies.extra
-      ? [`Copies of arXiv papers skipped: ${paperCopies.existing} already published or pending, ${paperCopies.decided} decided on an earlier run, ` +
-          `${paperCopies.extra} extra ${paperCopies.extra === 1 ? 'copy' : 'copies'} in this run.`]
-      : []),
+    ...foldedLine('Copies of arXiv papers skipped', folded.paper, 'copy', 'copies'),
+    ...foldedLine('Other reports of a release skipped', folded.release, 'report', 'reports'),
+    ...(twinCount ? [`Pages with a near-identical title to another result, skipped: ${twinCount}.`] : []),
     ...(dropped.length ? ['', `Dropped ${dropped.length} result${dropped.length === 1 ? '' : 's'} from unreliable sources:`, ...dropped] : []),
     ...(notes.length ? ['', ...notes] : []),
   ].join('\n');

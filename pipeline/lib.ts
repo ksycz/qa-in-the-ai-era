@@ -14,7 +14,10 @@ export type NewsItem = {
   summary: string;
 };
 
-/** URL -> the day it was first seen (YYYY-MM-DD). A paper that was kept or scored low also has an `arxiv:<id>` key. */
+/**
+ * URL -> the day it was first seen (YYYY-MM-DD). A paper that was kept or scored low also has an `arxiv:<id>` key,
+ * and a release a `release:<tool>@<version>` key.
+ */
 export type Seen = Record<string, string>;
 
 const TRACKING = /^(utm_|ref$|ref_src$|fbclid$|gclid$|mc_[a-z]+$)/;
@@ -58,6 +61,78 @@ export function isArxivAbstract(raw: string): boolean {
   return u.hostname.replace(/^www\./, '') === 'arxiv.org' && u.pathname.startsWith('/abs/');
 }
 
+const VERSION = String.raw`v?(\d+(?:\.\d+){1,3})(?:[-.]?(alpha|beta|rc|canary|preview|next|dev)[-.]?(\d+)?)?`;
+const VERSION_WORD = new RegExp(`^${VERSION}$`, 'i');
+const VERSION_IN_TAG = new RegExp(`(?<![\\d.])${VERSION}(?![\\d.])`, 'i');
+/** Words that end a tool's name when reading a headline backwards from the version. */
+const NOT_A_NAME = new Set(
+  ('a an the in to of for with on from and or at by is as new now about into using use vs version v whats ' +
+    'release releases released releasing announcing announces announced introducing introduces ships shipped ' +
+    'launches launched upgrading upgrade updating update updated meet').split(' '),
+);
+/** A two-part version alone ("GPT 5.2") may be a product name: the headline or the URL must also talk about a release. */
+const RELEASE_WORDS = /\b(releas\w*|ship\w*|adds?|added|launch\w*|announc\w*|introduc\w*|changelog|what'?s new|breaking|upgrad\w*|is out|available|lands?)\b/i;
+
+/** 1.66.0 and v1.66 are one version; 5.2.0-beta.2 is not 5.2.0. */
+function versionId(core: string, pre?: string, n?: string): string {
+  const parts = core.split('.').map(Number);
+  while (parts.length > 1 && parts.at(-1) === 0) parts.pop();
+  return parts.join('.') + (pre ? `-${pre.toLowerCase()}${n ?? ''}` : '');
+}
+
+/**
+ * The release a page reports, as `release:<tool>@<version>`: read from a GitHub release URL, otherwise from a headline
+ * that names a tool right before a version ("Playwright MCP 0.0.87: ..."). Undefined when the page isn't clearly a
+ * release report, so two pages are only ever folded into one story on the same tool name and the same version.
+ */
+export function releaseKey(raw: string, title = ''): string | undefined {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return undefined;
+  }
+  const key = (name: string, v: RegExpExecArray) => {
+    const tool = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    return /[a-z]/.test(tool) ? `release:${tool}@${versionId(v[1], v[2], v[3])}` : undefined;
+  };
+  if (u.hostname.replace(/^www\./, '') === 'github.com') {
+    const m = /^\/[^/]+\/([^/]+)\/releases\/tag\/([^/]+)\/?$/.exec(u.pathname);
+    let tag = m?.[2] ?? '';
+    try {
+      tag = decodeURIComponent(tag);
+    } catch {
+      // keep the raw tag
+    }
+    const v = VERSION_IN_TAG.exec(tag);
+    if (m && v) return key(m[1], v);
+  }
+  const tokens = title.trim().split(/\s+/);
+  for (let i = 1; i < tokens.length; i++) {
+    const v = VERSION_WORD.exec(tokens[i].replace(/^\(/, '').replace(/[),:;!?.]+$/, ''));
+    if (!v) continue;
+    const name: string[] = [];
+    let j = i - 1;
+    if (/^(v|version)$/i.test(tokens[j])) j--;
+    for (; j >= 0 && name.length < 3; j--) {
+      const word = tokens[j];
+      if (!/^@?[a-z0-9][a-z0-9.+#/_-]*$/i.test(word) || NOT_A_NAME.has(word.toLowerCase())) break;
+      name.unshift(word);
+    }
+    const firm = v[1].split('.').length >= 3 || v[2] !== undefined;
+    if (!name.length || !(firm || RELEASE_WORDS.test(`${title} ${u.pathname.replace(/[-_/.]+/g, ' ')}`))) return undefined;
+    return key(name.join(''), v);
+  }
+  return undefined;
+}
+
+/** Which report of a release to read first: 0 its GitHub release page, 1 a page on the tool's own site, 2 any other. */
+export function releaseSourceRank(raw: string, release: string): 0 | 1 | 2 {
+  if (releaseKey(raw) === release) return 0;
+  const tool = release.slice('release:'.length).split('@')[0];
+  return new URL(raw).hostname.toLowerCase().split('.').includes(tool) ? 1 : 2;
+}
+
 /** How the source is named on the site: the repository for GitHub, otherwise the host. */
 export function sourceLabel(raw: string): string {
   const u = new URL(raw);
@@ -82,11 +157,19 @@ export function slugify(text: string): string {
 
 const words = (t: string) => new Set(t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
 
-/** Two headlines about the same story: at least 80% of their words are shared. */
+const versions = (t: string) =>
+  [...t.matchAll(new RegExp(`(?<![\\w.])${VERSION}(?!\\w)`, 'gi'))].map((m) => versionId(m[1], m[2], m[3])).sort().join(' ');
+
+/**
+ * Two headlines about the same story: at least 80% of their words are shared. Headlines that name different versions
+ * (Playwright 1.65 and 1.66) are different stories whatever else they share.
+ */
 export function similarTitles(a: string, b: string): boolean {
   const x = words(a);
   const y = words(b);
   if (!x.size || !y.size) return false;
+  const [va, vb] = [versions(a), versions(b)];
+  if (va && vb && va !== vb) return false;
   const shared = [...x].filter((w) => y.has(w)).length;
   return shared / new Set([...x, ...y]).size >= 0.8;
 }
