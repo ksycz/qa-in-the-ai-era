@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 import { newsSchema } from '../src/content/schemas.ts';
-import { isBlocked, normalizeUrl, pruneSeen, similarTitles, slugify, sourceLabel, toNewsMarkdown } from './lib.ts';
+import { arxivPaperId, isBlocked, normalizeUrl, pruneSeen, similarTitles, slugify, sourceLabel, toNewsMarkdown } from './lib.ts';
 
 describe('normalizeUrl', () => {
   test('treats www, tracking params, fragments and trailing slashes as the same page', () => {
@@ -11,6 +11,28 @@ describe('normalizeUrl', () => {
   });
   test('keeps the root path', () => {
     expect(normalizeUrl('https://example.com/')).toBe('https://example.com/');
+  });
+});
+
+describe('arxivPaperId', () => {
+  test('normalizes versions and recognized source aliases without changing the source URL', () => {
+    const urls = [
+      'https://arxiv.org/abs/2612.22284v2#abstract',
+      'https://arxiv.org/html/2612.22284v1',
+      'https://arxiv.org/pdf/2612.22284v1.pdf',
+      'https://www.alphaxiv.org/abs/2612.22284?ref=feed',
+      'https://doi.org/10.48550/arXiv.2612.22284',
+    ];
+    expect(urls.map(arxivPaperId)).toEqual(urls.map(() => '2612.22284'));
+    expect(arxivPaperId('https://arxiv.org/pdf/hep-th/9901001v2.pdf')).toBe('hep-th/9901001');
+  });
+  test('ignores malformed URLs, lookalike domains and unrelated DOI namespaces', () => {
+    for (const url of [
+      'not a URL',
+      'https://arxiv.org.example/abs/2612.22284',
+      'https://arxiv.org/search/?query=2612.22284',
+      'https://doi.org/10.1000/arXiv.2612.22284',
+    ]) expect(arxivPaperId(url)).toBeUndefined();
   });
 });
 

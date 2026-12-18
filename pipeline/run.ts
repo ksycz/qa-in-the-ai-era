@@ -1,6 +1,6 @@
 import type { NewsSourceCheck } from '../scripts/check-news-lib.ts';
 import type { NewsCategory, NewsItem, Seen } from './lib.ts';
-import { isBlocked, normalizeUrl, similarTitles, sourceLabel } from './lib.ts';
+import { arxivPaperId, isBlocked, normalizeUrl, similarTitles, sourceLabel } from './lib.ts';
 
 /** A search hit. `text` is the page text the summary must come from. */
 export type Candidate = { title: string; url: string; publishedDate?: string; text: string };
@@ -55,7 +55,7 @@ const PARALLEL = 4;
 /** Spending cap: at most this many model calls per run. The rest wait for the next run. */
 export const MAX_ASSESS = 25;
 
-type Fresh = { c: Candidate; key: string; twins: string[] };
+type Fresh = { c: Candidate; key: string; twins: string[]; paperId: string | undefined };
 
 /** Page-written text in a PR comment must not @mention anyone or embed images. */
 const defang = (t: string) => t.replace(/@/g, '@\u200b').replace(/!\[/g, '[');
@@ -67,6 +67,9 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   const since = new Date(deps.now.getTime() - WINDOW_DAYS * 86_400_000);
   const seen: Seen = { ...deps.seen };
   const known = new Set([...Object.keys(seen), ...deps.existingUrls.map(normalizeUrl)]);
+  // Only published or pending items can suppress a whole paper. Seen URLs may be rejected or broken copies.
+  const existingPapers = new Set(deps.existingUrls.map(arxivPaperId).filter((id) => id !== undefined));
+  let existingPaperDuplicates = 0;
   const notes: string[] = [];
   const dropped: string[] = [];
   const blocked = deps.blocked ?? [];
@@ -98,14 +101,21 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       }
       if (known.has(key)) continue;
       known.add(key);
+      const paperId = arxivPaperId(c.url);
+      if (paperId && existingPapers.has(paperId)) {
+        existingPaperDuplicates++;
+        continue;
+      }
       if (isBlocked(c.url, blocked)) {
         seen[key] ??= day;
         dropped.push(`- ${c.url} (blocked domain)`);
         continue;
       }
-      const twin = fresh.find((f) => similarTitles(f.c.title, c.title));
+      // Check recognized aliases independently: the first link may be broken, even with an identical title.
+      // Distinct recognized paper IDs also take precedence over title similarity.
+      const twin = fresh.find((f) => !(f.paperId && paperId) && similarTitles(f.c.title, c.title));
       if (twin) twin.twins.push(key); // same story elsewhere: remembered together with it
-      else fresh.push({ c, key, twins: [] });
+      else fresh.push({ c, key, twins: [], paperId });
     }
   }
 
@@ -172,7 +182,15 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
   // 3. Keep the best; the rest stay unseen so a later run can still pick them.
   const order = new Map(fresh.map((f, i) => [f.key, i]));
   accepted.sort((a, b) => b.item.score - a.item.score || order.get(a.entry.key)! - order.get(b.entry.key)!);
-  const kept = accepted.slice(0, MAX_ITEMS);
+  // Rank first, then collapse successful copies so they do not consume separate review slots.
+  const rankedPapers = new Set<string>();
+  const unique = accepted.filter(({ entry: { paperId } }) => {
+    if (!paperId) return true;
+    if (rankedPapers.has(paperId)) return false;
+    rankedPapers.add(paperId);
+    return true;
+  });
+  const kept = unique.slice(0, MAX_ITEMS);
   for (const k of kept) remember(k.entry);
 
   const report = [
@@ -181,7 +199,10 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     '',
     `Searched ${deps.queries.length} queries, ${found} results, ${fresh.length} new. ` +
       `No usable date: ${counts.noDate}. Source down: ${counts.sourceDown}. Below ${MIN_RELEVANCE}: ${counts.lowScore}. ` +
-      `Model gave no answer: ${counts.failed}. Left for the next run (over ${MAX_ASSESS} model calls): ${counts.overCap}. Over the limit of ${MAX_ITEMS}: ${accepted.length - kept.length}.`,
+      `Model gave no answer: ${counts.failed}. Left for the next run (over ${MAX_ASSESS} model calls): ${counts.overCap}. Over the limit of ${MAX_ITEMS}: ${unique.length - kept.length}.`,
+    ...(existingPaperDuplicates || accepted.length !== unique.length
+      ? [`arXiv duplicates: ${existingPaperDuplicates} already published or pending, ${accepted.length - unique.length} redundant accepted links.`]
+      : []),
     ...(dropped.length ? ['', `Dropped ${dropped.length} result${dropped.length === 1 ? '' : 's'} from unreliable sources:`, ...dropped] : []),
     ...(notes.length ? ['', ...notes] : []),
   ].join('\n');

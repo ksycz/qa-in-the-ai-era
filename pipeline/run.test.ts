@@ -56,6 +56,57 @@ describe('runPipeline', () => {
     expect(calls).toBe(0);
   });
 
+  test('skips aliases of published and pending arXiv papers before source checks or model calls', async () => {
+    const checked: string[] = [];
+    const assessed: string[] = [];
+    const r = await runPipeline(deps({
+      existingUrls: ['https://arxiv.org/html/2612.22284v1', 'https://arxiv.org/html/2612.23840', 'https://arxiv.org/pdf/2603.23443'],
+      search: async () => [
+        cand(1, { url: 'https://arxiv.org/pdf/2612.22284v1.pdf' }),
+        cand(2, { url: 'https://arxiv.org/abs/2612.23840' }),
+        cand(3, { url: 'https://www.alphaxiv.org/abs/2603.23443v2' }),
+        cand(4, { url: 'https://doi.org/10.48550/arXiv.2612.22284' }),
+        cand(5, { url: 'https://example.org/abs/2612.22284' }),
+        cand(6, { url: 'https://arxiv.org/abs/2612.22285' }),
+      ],
+      checkSource: async (url) => (checked.push(url), { ok: true }),
+      assess: async (c) => (assessed.push(c.url), good()),
+    }));
+    const expected = ['https://example.org/abs/2612.22284', 'https://arxiv.org/abs/2612.22285'];
+    expect(checked).toEqual(expected);
+    expect(assessed).toEqual(expected);
+    expect(r.items.map((i) => i.url)).toEqual(expected);
+    expect(r.report).toContain('4 already published or pending');
+  });
+
+  test('a broken or previously seen arXiv alias does not hide a working copy with the same title', async () => {
+    const broken = 'https://arxiv.org/pdf/2612.22284v1.pdf';
+    const previouslySeen = 'https://www.alphaxiv.org/abs/2612.22284';
+    const working = 'https://arxiv.org/abs/2612.22284';
+    const r = await runPipeline(deps({
+      seen: { 'https://alphaxiv.org/abs/2612.22284': '2026-12-10' },
+      search: async () => [broken, previouslySeen, working].map((url) => cand(1, { url })),
+      checkSource: async (url) => url === broken ? { ok: false, reason: 'HTTP 503' } : { ok: true },
+    }));
+    expect(r.items.map((i) => i.url)).toEqual([working]);
+    expect(r.seen).not.toHaveProperty([broken]);
+    expect(r.report).toContain('HTTP 503');
+  });
+
+  test('keeps the highest-ranked alias before applying the item cap without collapsing distinct paper IDs', async () => {
+    const weaker = 'https://arxiv.org/pdf/2612.22284';
+    const stronger = 'https://arxiv.org/abs/2612.22284v2';
+    const distinct = 'https://arxiv.org/abs/2612.23840';
+    const others = Array.from({ length: 8 }, (_, i) => cand(i + 10, { title: `Unrelated topic ${i} ${'xyz'.repeat(i + 1)}` }));
+    const r = await runPipeline(deps({
+      search: async () => [cand(1, { url: weaker }), cand(1, { url: stronger }), cand(1, { url: distinct }), ...others],
+      assess: async (c) => good(c.url === stronger ? 5 : 4),
+    }));
+    expect(r.items.map((i) => i.url)).toEqual([stronger, distinct, ...others.map((c) => c.url)]);
+    expect(r.report).toContain('1 redundant accepted links');
+    expect(r.report).toContain('Over the limit of 10: 0');
+  });
+
   test('keeps one of two candidates with the same URL or a near-identical title', async () => {
     const r = await runPipeline(
       deps({

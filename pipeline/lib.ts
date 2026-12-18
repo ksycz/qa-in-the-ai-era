@@ -29,6 +29,25 @@ export function normalizeUrl(raw: string): string {
   return u.toString();
 }
 
+/** A paper identity, not a replacement for the source URL or for checking that it opens. */
+export function arxivPaperId(raw: string): string | undefined {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return undefined;
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return undefined;
+  const host = u.hostname.replace(/^www\./, '');
+  const path = u.pathname.replace(/\/+$/, '');
+  let id: string | undefined;
+  if (host === 'arxiv.org') id = /^\/(?:abs|html|pdf)\/(.+)$/.exec(path)?.[1];
+  if (host === 'alphaxiv.org') id = /^\/abs\/(.+)$/.exec(path)?.[1];
+  if (host === 'doi.org') id = /^\/10\.48550\/arxiv\.(.+)$/i.exec(path)?.[1];
+  // arXiv has both modern numeric identifiers and pre-2007 archive/number identifiers.
+  return /^(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7})(?:v[1-9]\d*)?(?:\.pdf)?$/i.exec(id ?? '')?.[1].toLowerCase();
+}
+
 /** How the source is named on the site: the repository for GitHub, otherwise the host. */
 export function sourceLabel(raw: string): string {
   const u = new URL(raw);
