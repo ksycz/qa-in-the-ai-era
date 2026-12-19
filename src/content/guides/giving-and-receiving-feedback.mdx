@@ -1,0 +1,169 @@
+---
+title: "Giving and receiving feedback: situation, behaviour, impact"
+description: How a QA lead gives feedback that changes something, and takes feedback without defending. The Situation-Behavior-Impact model, what research says about when feedback helps and when it harms, feedback in code review, and feedback on how someone works with a coding agent.
+section: leading
+order: 5
+format: concept
+pair: give-feedback-with-sbi
+gateJobs: []
+tldr: "Feedback doesn't help just because it was given. A large review of studies found that it improved performance on average and made it worse in more than a third of cases, and that it works less well the closer it gets to the person and the further from the task. The Situation-Behavior-Impact model keeps it on the task: say when it happened, what you saw, and what it caused. Then ask what the person intended. In code review, comment on the code and say why. When someone works with an agent, give feedback on what the person did: what they read, what they checked, what they approved. A correction to the agent is a different thing. As the lead, ask for feedback on one specific thing, and answer it without defending."
+author: Katarzyna Vaňous
+reviewed: 2026-12-18
+tags: [feedback, situation-behavior-impact, code review, team practices, ai agents, psychological safety]
+labs: []
+status: draft
+---
+
+## Why it matters
+
+A QA lead sees the third pull request this month where a test was loosened until the build went green. She writes in the team channel: "Please be more careful with agent pull requests." Everybody reads it. Nobody thinks it is about them. The fourth pull request arrives the week after.
+
+*(This story and every example of feedback on this page are made up. Quotes from a source have a source number next to them.)*
+
+The message was feedback, and it changed nothing. That is common. Kluger and DeNisi reviewed studies of feedback in 1996: 607 effect sizes from 23,663 observations. Feedback improved performance on average, and in more than a third of the cases it made performance worse [1]. A caution about that number: the copy of the abstract we read is damaged at the fraction (it reads "over '/3"), so we read it as one third and could not check it against a clean copy. A later review of feedback in schools says the same in one line: the impact "can be either positive or negative" [2].
+
+Kluger and DeNisi also suggest why. Their results show that feedback works less well as attention moves "closer to the self and away from the task" [1]. Feedback that makes someone think about the work helps. Feedback that makes someone think about what kind of person they are doesn't.
+
+Two limits of this evidence. The studies are from laboratories, schools and workplaces of many kinds. None of them is about software testers or about people working with coding agents. And the authors call their own theory "preliminary" [1]. So read it as a direction, not as a number for your team.
+
+This page is for a QA lead. It explains one model for giving feedback, how it fits code review, and how to use it when the work was done with an agent. The [how-to](/guides/give-feedback-with-sbi) has worked examples.
+
+## How it works
+
+### Situation, behaviour, impact
+
+The model comes from the Center for Creative Leadership (CCL), which writes it as Situation-Behavior-Impact, or SBI. In CCL's words: "clarify the situation, describe the behavior, then share the impact" [3].
+
+| Part | What CCL says [3] | In a tester's work *(made-up example)* |
+|---|---|---|
+| **Situation** | "Describe the specific situation in which the behavior occurred." | "In Tuesday's pull request for the refund limit..." |
+| **Behaviour** | "Describe the actual, observable behavior. Keep to the facts." | "...the check on the refunded amount was changed to a check that a result exists." |
+| **Impact** | "Describe the results of the behavior." | "The test now passes when the amount is wrong. I found it only because I read the diff line by line, and I am worried about the changes where I didn't." |
+
+CCL's own example of the difference between behaviour and judgement: say "You interrupted me while I was telling the team about the monthly budget" and not "You were rude" [3].
+
+The model has a fourth step, and CCL treats it as the one that turns a statement into a conversation: ask about intent. "The only way to know what someone intended is to ask them" [3]. Their example question is "What were you hoping to accomplish with that?" [3].
+
+In the refund example, the answer might be: "The agent changed that line and said the old check was flaky. I believed it." That answer tells the lead what to fix. The person didn't decide to weaken a test. They trusted an explanation they had not checked.
+
+CCL says its research shows that SBI "reduces anxiety around giving feedback, as well as the defensiveness of the recipient in hearing it" [3]. The article doesn't name the study, so we could not check it.
+
+### Why behaviour, and not the person
+
+CCL describes four kinds of feedback [4]. The examples in the table are CCL's.
+
+| Kind | What it does | CCL's example [4] |
+|---|---|---|
+| Directive | Tells someone what to do | "I suggest that you make priorities clearer to your team." |
+| Contingency | Gives a future consequence | "If you keep interrupting people in meetings, they'll stop cooperating with you." |
+| Attribution | Describes the person with a label | "You're undisciplined." |
+| Impact | Says what the action caused | "Team members were confused, and I felt frustrated." |
+
+CCL's advice is that "impact feedback is the most effective to start with" [4]. It gives the person information and leaves the decision with them.
+
+Attribution is the kind to avoid. "You're careless with tests" gives the person nothing to do next, and it moves their attention to themselves. That is the direction in which Kluger and DeNisi found feedback working less well [1]. *(The link between CCL's four kinds and that finding is the author's reading. Neither source makes it.)*
+
+The same goes for guessing the reason. CCL: "whatever you think you know about someone's intents and motives is probably wrong" [4]. So describe what you saw, and ask.
+
+### Feedback in a code review
+
+A review comment is feedback in writing, read by the whole team, and it stays. Google's guide for reviewers starts its summary with two short rules: "Be kind." and "Explain your reasoning." [5].
+
+It makes the same cut as SBI. A reviewer should be "always making comments about the code and never making comments about the developer" [5]. And it asks the reviewer to say how much a comment matters, "differentiating required changes from guidelines or suggestions", because otherwise "authors may interpret all comments as mandatory" [5].
+
+What do authors find useful? A study at Microsoft asked developers to rate review comments and then analysed 1.5 million comments from five projects [6]. Authors rated comments that found a functional problem, or a case where the code could fail, as useful. They rated comments that only asked a question to understand the code, and comments that only praised, as not useful [6].
+
+The evidence on praise is mixed. Google's guide tells reviewers to comment on good things too, because "people learn from reinforcement of what they are doing well and not just what they could do better" [5]. The Microsoft authors note that praise "may help building positive impressions between the team members" even though the people they interviewed did not rate it as useful [6]. Our reading: praise in a review is worth writing when it says what was good and why, so the author can do it again. "Nice!" is noise. *(Author's view.)*
+
+### A review comment or a conversation
+
+A review comment is about one change. It is the right place for "this check no longer fails on a wrong amount".
+
+A pattern is about a person's way of working: the same thing in three pull requests. That belongs in a conversation, in private, with the three situations named. A public comment that says "again?" is attribution feedback with an audience. *(Author's reasoning.)*
+
+Google's guide for authors points the same way when a reviewer's tone is the problem: "explain this to them in person" [7].
+
+Timing matters too. CCL's advice is to give negative feedback "as soon as possible after a key event" [4], while both people still remember what happened.
+
+### Feedback on how someone works with an agent
+
+*(This section is the author's reasoning. We found no published guidance on it. It builds on [Rules for agents in the team](/guides/rules-for-agents-in-the-team), [Reviewing AI-written tests](/guides/reviewing-ai-written-tests) and [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests).)*
+
+When an agent wrote the code, what is the "behaviour" in SBI? It is what the person did. The agent's output is not their behaviour. Their choices around it are: what they asked for, what they read, what they checked, and what they approved.
+
+| What you can observe | Not this (a judgement) |
+|---|---|
+| The pull request was opened four minutes after the agent finished, with 600 changed lines. | "You don't read what the agent writes." |
+| The description says "tests added". It doesn't say which requirement they come from. | "You let the agent do your thinking." |
+| A test was loosened, and the reason in the description is the agent's sentence, word for word. | "You believe everything it says." |
+| Three bug reports this month were written by hand, each took a day, and the agent was not used for the log search. | "You are against AI." |
+| The line that says who ran the agent was left empty. | "You are hiding that you use it." |
+
+Two things are specific to agents.
+
+**The team's rules give you the standard.** Feedback needs something to compare the behaviour with. If the team wrote down what a person reviews and who approves, the feedback can point at the rule: "we agreed that the person who ran the agent reads the tests before asking for review". Without written rules, the feedback is one person's taste. [Write the team's rules for agents](/guides/write-team-rules-for-agents) shows how to write them.
+
+**Feedback goes both ways on use.** One person trusts the agent too much. Another doesn't use it where it would save a day. Both are about how someone works with a tool, and the lead owes feedback on both. Neither one is a fault of character.
+
+### Feedback to an agent is something else
+
+Correcting an agent's prompt, or adding a rule to its instruction file, is not feedback in the sense of this page. An agent has no intent to ask about, and the correction works only if it is written where the agent reads it next time. The person who ran the agent is the one who can learn. So when an agent keeps making the same mistake, two things happen: a rule changes, and a person hears what they could have caught. For the first, see [Set up AGENTS.md and hooks](/guides/set-up-agents-md-and-hooks).
+
+### Receiving feedback
+
+A lead receives feedback less often than anyone else in the team, because it is risky to give. Amy Edmondson's study of 51 work teams named the condition for it: team psychological safety, "a shared belief held by members of a team that the team is safe for interpersonal risk taking" [8]. In her study it was associated with the team's learning behaviour [8]. Telling the lead that the new review rule wastes an hour a day is that kind of risk.
+
+Google's guide for authors has the most practical advice we found for the moment you receive it. Ask yourself: "What is the constructive thing that the reviewer is trying to communicate to me?" [7]. Check first that you understood: "Do I understand what the reviewer is asking for?" [7]. And: "Never respond in anger to code review comments." [7].
+
+For a lead, three things follow. *(Author's reasoning.)*
+
+- **Ask for it, about one thing.** "Any feedback for me?" gets "no, all good". "What is one thing in how I review your tests that slows you down?" gets an answer.
+- **Listen for situation, behaviour and impact, even when they are missing.** People rarely give feedback in a model. If you hear "your reviews are harsh", ask for one example. You are asking for the situation and the behaviour.
+- **Say what you will do, and do it where they can see.** If a lead asks for feedback and nothing changes, the team stops giving it.
+
+## What changes with AI
+
+- **The behaviour to talk about moves.** It used to be how someone wrote the test. Now it is often how they checked a test they did not write. *(Author's reasoning.)*
+- **There is more to review, and less time for each comment.** Short comments drift towards labels: "lazy test", "AI slop". A label is attribution feedback.
+- **"The agent did it" is an answer to the intent question, not an excuse.** It tells you where the check was missing.
+- **Some feedback now has two receivers.** The agent's instructions need a correction, and the person needs to hear what they could have caught.
+- **Nobody has measured this yet, as far as we found.** The research on this page is from before coding agents.
+
+## Pitfalls
+
+- **Feedback to the whole team when it is for one person.** Everybody reads it and nobody takes it.
+- **A label in place of a behaviour.** "Careless", "sloppy", "against AI".
+- **The sandwich.** CCL lists it among the things not to do: "Sandwich negative feedback between positive messages" [4]. People learn to wait for the bad part.
+- **"Always" and "never".** CCL warns that such words make people defensive, because there is usually one time that was an exception [4].
+- **Feedback disguised as a question.** "Did you even run this?" is a judgement with a question mark. CCL advises against phrasing feedback as a question [4]. The intent question in SBI is different: it comes after you have said plainly what you saw.
+- **Saving it for the yearly review.** By then nobody remembers the pull request.
+- **Only negative feedback.** If the only time you speak is when something is wrong, people hide their work from you.
+- **Treating a model as a script.** SBI is a way to prepare. Read aloud from a template, it sounds like a form.
+
+## Remember
+
+- Feedback can make work worse. It helps when it stays on the task.
+- Situation, behaviour, impact. Then ask what the person intended.
+- In a review, comment on the code, say why, and say how much it matters.
+- With agents, the behaviour is what the person read, checked and approved.
+- One change gets a review comment. A pattern gets a private conversation.
+- As the lead, ask for feedback on one thing, and show what you did with it.
+
+Next: [Give feedback with Situation-Behavior-Impact](/guides/give-feedback-with-sbi) has weak and rewritten examples from a tester's work.
+
+## Sources
+
+All fetched and checked on 2026-12-18.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | Kluger, A. N. and DeNisi, A. (1996). [The effects of feedback interventions on performance: a historical review, a meta-analysis, and a preliminary feedback intervention theory](https://doi.org/10.1037/0033-2909.119.2.254). Psychological Bulletin, 119(2). Abstract only. | Feedback helped on average and harmed in more than a third of cases; it works less well closer to the self |
+| 2 | Hattie, J. and Timperley, H. (2007). [The Power of Feedback](https://doi.org/10.3102/003465430298487). Review of Educational Research, 77(1). Abstract only. | The impact of feedback can be positive or negative |
+| 3 | [Center for Creative Leadership: Use SBI (Situation-Behavior-Impact) to Inquire About Intent](https://www.ccl.org/articles/leading-effectively-articles/closing-the-gap-between-intent-vs-impact-sbii/) | The model, its three parts, the question about intent, and CCL's claim about its own research |
+| 4 | [Center for Creative Leadership: Tips for Giving Feedback & Avoiding Feedback Mistakes](https://www.ccl.org/articles/leading-effectively-articles/review-time-how-to-give-different-types-of-feedback/) | Four kinds of feedback; start with impact; what not to do; timing |
+| 5 | [Google Engineering Practices: How to write code review comments](https://google.github.io/eng-practices/review/reviewer/comments.html) | Comment on the code, explain why, label how much a comment matters, comment on good things |
+| 6 | Bosu, A., Greiler, M. and Bird, C. [Characteristics of Useful Code Reviews: An Empirical Study at Microsoft](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/bosu2015useful.pdf). Microsoft Research copy of the paper, 2015. | Which review comments authors rated as useful |
+| 7 | [Google Engineering Practices: How to handle reviewer comments](https://google.github.io/eng-practices/review/developer/handling-comments.html) | How to receive a review comment |
+| 8 | Edmondson, A. (1999). [Psychological Safety and Learning Behavior in Work Teams](https://doi.org/10.2307/2666999). Administrative Science Quarterly, 44(2). Abstract only. | The definition of team psychological safety, and its link with learning behaviour |
+
+Related pages: [Give feedback with Situation-Behavior-Impact](/guides/give-feedback-with-sbi), [Rules for agents in the team](/guides/rules-for-agents-in-the-team), [Reviewing AI-written tests](/guides/reviewing-ai-written-tests), [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests), [Review agent-written unit tests](/guides/review-agent-written-unit-tests).
