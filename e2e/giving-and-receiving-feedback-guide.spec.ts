@@ -24,6 +24,8 @@ test.describe('giving and receiving feedback guide', () => {
     const article = page.locator('article');
     await expect(article).toContainText('607 effect sizes from 23,663 observations');
     await expect(article).toContainText('in more than a third of the cases it made performance worse');
+    await expect(article).toContainText('the copy of the abstract we read is damaged at the fraction');
+    await expect(article).toContainText('could not check it against a clean copy');
     await expect(article).toContainText('None of them is about software testers or about people working with coding agents.');
     await expect(article).toContainText('The evidence on praise is mixed.');
   });

@@ -58,7 +58,7 @@ Marked on the page:
 
 ## Not verified
 
-- **The fraction in Kluger and DeNisi's abstract.** The only copy that could be fetched (OpenAlex) has a scanning error: "over '/3". The publisher's page (psycnet.apa.org) answered 403, Crossref has no abstract, and Semantic Scholar says the publisher withheld it. The page says "more than a third", which is how the paper is usually cited. **The owner should confirm this against the paper before publishing.**
+- **The fraction in Kluger and DeNisi's abstract.** The only copy that could be fetched (OpenAlex) has a scanning error: "over '/3". The publisher's page (psycnet.apa.org) answered 403, Crossref has no abstract, and Semantic Scholar says the publisher withheld it. The page says "more than a third", which is how the paper is usually cited. A second, independent read of the same OpenAlex record showed the same damage. **Decided by the owner on 2026-12-19:** the claim stays, and the page says next to it that the copy is damaged at the fraction, that it was read as one third, and that it could not be checked against a clean copy.
 - **Only abstracts were read** for Kluger and DeNisi, Hattie and Timperley, and Edmondson. The full papers were not opened. The page marks each as "Abstract only".
 - **CCL's research claim** about anxiety and defensiveness. The article names no study. The page says so.
 - **CCL's survey numbers** (65% and 77%, 35% and 23%, and the 75/25 ratio) are on the second CCL page without a named study. They were left out of the draft.
