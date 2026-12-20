@@ -1,0 +1,180 @@
+---
+title: "Hiring QA engineers: what predicts who will do the job well"
+description: What selection research says about structured interviews, unstructured interviews and work-sample tasks, how a 2022 revision changed the numbers, what a scoring rubric is for, and which skills to test for now that coding agents write code. For a QA lead who hires.
+section: leading
+order: 6
+format: concept
+pair: run-a-structured-qa-interview
+gateJobs: []
+tldr: "A friendly chat is the weakest way to choose a tester. In the research, interviews with the same questions for everyone and a rubric predict job performance better than free conversation, and so does a task taken from the job. A 2022 revision lowered every estimate and put structured interviews first, with wide variation between studies, so read the numbers as a ranking and not as a promise. None of this research is about testers or about work with coding agents. For the skills to test now, we give our own reasoning: reading a test against its requirement, choosing what to test first, writing a finding, and knowing what to check before trusting an agent's output."
+author: Katarzyna Vaňous
+reviewed: 2026-12-20
+tags: [hiring, structured interviews, work sample, scoring rubric, team practices, ai agents]
+labs: []
+status: draft
+---
+
+## Why it matters
+
+A QA lead interviews two candidates on the same day. With the first she talks for an hour about test automation frameworks. They get on well. With the second the conversation is slower, and they spend most of it on a bug the candidate once found in a payment flow. She hires the first. Three months later the new tester approves pull requests in minutes and has not yet questioned an expected value.
+
+*(This story is made up.)*
+
+Nothing in the hour tested what the job needs. The two candidates were asked different things, so they could not be compared. And the decision came from how the conversation felt.
+
+Selection research has studied this for a long time. It says that some ways of choosing people predict later job performance better than others, and that the unstructured interview is near the bottom [2]. This page explains what the research says, how much to trust it, and what it means when the job is testing software that agents help to write.
+
+**This page is not legal advice.** Employment and anti-discrimination law applies to hiring and differs by country. Check your own rules with your HR or legal team. The page stays with practice that the sources support: the same questions for every candidate, a rubric written before the interview, more than one scorer, and a task related to the job.
+
+## How it works
+
+### What "predicts job performance" means
+
+Researchers compare a score from the hiring process with a later measure of how the person did in the job, often a supervisor's rating. The result is a **validity** number between 0 and 1. A higher number means the score says more about later performance. Zero means it says nothing.
+
+Each number below is an average over many studies, of many jobs, in many organisations. None of the studies we read is about software testers.
+
+### The numbers, and how they changed
+
+For twenty years the standard reference was a 1998 summary by Schmidt and Hunter, which covers "85 years of research" and "19 selection procedures" [1]. In 2022 Sackett and colleagues revisited those estimates. They concluded that a statistical correction used in the earlier work "has generally resulted in substantial overcorrections" [2], so the old numbers were too high.
+
+The table shows both sets of estimates for the methods a QA lead is likely to use. All figures are from Table 1 of the 2023 paper by the same authors, which puts the two side by side [2].
+
+| Method | 1998 estimate [2] | 2022 estimate [2] |
+|---|---|---|
+| Structured interview | 0.51 | 0.42 |
+| Job knowledge test | 0.48 | 0.40 |
+| Work sample test | 0.54 | 0.33 |
+| General mental ability test | 0.51 | 0.31 |
+| Unstructured interview | 0.38 | 0.19 |
+
+*(We read the 1998 paper as an abstract only. Its numbers in this table are as reported by Sackett and colleagues.)*
+
+What changed:
+
+- **Every estimate went down.** The 2022 abstract says the mean estimates were "reduced by .10-.20 points" [3]. For work samples the drop was the largest in this table: ".21 lower for work sample tests" [2].
+- **The order changed.** In 1998 the work sample test and the ability test were at the top. After the revision, "Structured interviews emerged as the predictor with the highest mean validity" [2].
+- **The unstructured interview stayed last of the five**, at 0.19.
+
+The authors' own summary is that selection methods "remain useful", but the relationships "are considerably lower than previously thought" [3].
+
+### How much to trust a single number
+
+Not much. The same paper warns against reading the mean alone. Structured interviews have the highest average and also a wide spread between studies. The authors write that the figure should be read as ".42, plus or minus .24" [2].
+
+One reason they give is quality: "not all selection procedures are designed to meet comparable quality standards" [2]. A structured interview with poor questions is still a poor interview.
+
+And the estimates keep moving. The 2023 paper already lists updates made after 2022, for example a lower figure of 0.23 for ability tests [2].
+
+So use the research as a ranking with wide error bars. *(Author's reading.)* It supports three practical points:
+
+1. Structure beats free conversation.
+2. Methods built from the job itself (a structured interview about the job, a job knowledge test, a work sample) are the group at the top.
+3. No method is strong enough to use alone. Even 0.42 leaves most of the difference between people unexplained.
+
+### What makes an interview structured
+
+The US Office of Personnel Management (OPM) publishes a guide for federal hiring. It describes a structured interview in three lines [4]:
+
+- "All candidates are asked the same questions in the same order."
+- "All candidates are evaluated using a common rating scale."
+- "Interviewers are in agreement on acceptable answers."
+
+The guide starts from the job, not from the questions: "The purpose of a job analysis is to identify the requirements of the job and the competencies necessary to perform them" [4]. For a QA role that means writing down what the person will do in the first six months before writing a single question.
+
+It describes two kinds of question. A behavioural question asks about the past, and a situational question asks what the candidate would do in a described situation [5]. Both come from real incidents in the job [5].
+
+### What a rubric is for
+
+A rubric is the rating scale with examples: for each question, what a weak, an acceptable and a strong answer look like, written before the first interview.
+
+OPM's advice on the scale: "Create at least three proficiency levels" and give interviewers example answers for each, because examples "provide a common framework for assessing candidates' responses in a consistent manner" [4].
+
+A rubric does two jobs. *(Author's reasoning.)*
+
+- **It forces the team to agree on what good looks like before meeting anyone.** If two interviewers can't agree on a strong answer, the question is not ready.
+- **It keeps the score tied to what was said.** OPM asks that ratings be "supported by the notes" [4]. "I liked her" is not a note.
+
+The guide also names the errors a rubric is meant to reduce, among them the halo effect: "Allowing ratings of performance in one competency to influence ratings for other competencies" [4]. A candidate who speaks well about tools gets a high score for test design they never showed.
+
+### More than one scorer
+
+OPM describes a panel of two or three interviewers, in which "each panel member should individually observe, record, and evaluate the responses" before the panel discusses them [4]. It says a panel "reduces the risk of biases in ratings" [4].
+
+The order matters: score alone first, then talk. If the lead speaks first, the others adjust. *(Author's reasoning.)*
+
+### The work-sample task
+
+OPM defines it: "Work sample tests require applicants to perform tasks or work activities that mirror the tasks employees perform on the job" [6]. For a tester that could be a review of a pull request, or a requirement and the question "what would you test first?".
+
+Two cautions from the sources.
+
+- **Its estimate fell the most.** From 0.54 to 0.33 [2]. A work sample is still in the top group, but it is no longer the single best method.
+- **The sources disagree on fairness.** OPM says of work samples that "Generally little or no performance differences are found between men and women or applicants of different races" [6]. The table in Sackett and colleagues reports a sizeable average score difference between Black and White applicants on work sample tests in the studies they summarise, larger than for structured interviews [2]. We can't settle this. Both are averages over other jobs in the United States. It is a reason to look at your own results by group, with your HR team, and not to assume a task is fair because it feels practical.
+
+OPM adds a condition that matters for QA: use a work sample only "where applicants are expected to possess the required competencies upon entry into the position" [6]. A task on your own framework tests whether someone already knows your framework. A task on reading a test against a requirement tests something every tester should bring.
+
+The [how-to](/guides/run-a-structured-qa-interview) has a full example task, built on a public lab.
+
+### The skills to test for now that agents write code
+
+*(This section is the author's reasoning. We found no selection research on testers who work with coding agents. It builds on [Skills and tools for QA with AI](/guides/skills-and-tools-for-qa-with-ai), [Reviewing AI-written tests](/guides/reviewing-ai-written-tests), [Rules for agents in the team](/guides/rules-for-agents-in-the-team) and [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests).)*
+
+When an agent can write forty tests in a minute, writing tests fast stops being what separates candidates. What is left is judgement about tests and about the agent's work.
+
+| Skill | Why it matters more now | How to see it in a candidate |
+|---|---|---|
+| **Reading a test against its requirement** | An agent that reads only the code writes tests that agree with the code. Someone has to compare the expected value with the requirement. | A review task with a requirement and a test file. |
+| **Choosing what to test first** | Agents produce volume. A tester decides where the risk is. | A requirement and the question "what would you test first, and why?" |
+| **Noticing a weakened test** | A test loosened until it passes looks like a fix. | A diff with a skipped or loosened test in it. |
+| **Writing a finding someone can act on** | The finding goes to a person, or straight to an agent. Vague findings produce vague fixes. | Ask for the review comments in writing. |
+| **Knowing what to check before trusting an agent** | The agent's summary is not evidence. | A situational question: the agent says a failing test is flaky. What do you do? |
+| **Saying what was not tested** | A green build hides the gaps. | Ask at the end of the task: what did you leave out, and why? |
+
+What we would not test: recall of a tool's commands, the name of the newest model, or "prompt tricks". They change every few months and can be learned in a week. That fits OPM's condition above: test what the person must bring, not what the job will teach. *(Author's view.)*
+
+Experience with agents is worth asking about. A candidate who has used one can tell you where it failed them. A candidate who has not, and who reads a test carefully, can learn the tool.
+
+## What changes with AI
+
+- **The task moves from writing to judging.** A work sample that asks for twenty test cases measures typing. One that asks for a review measures what the job now needs. *(Author's reasoning.)*
+- **Candidates have an assistant too.** You have to decide whether they may use it during the task, and say so. The how-to takes a position and gives the case for the other one.
+- **Take-home tasks tell you less.** An agent can complete many of them. A conversation about the work afterwards tells you what the candidate understood.
+- **The evidence has not caught up.** The research on this page predates coding agents. Nobody has measured, as far as we found, which hiring method predicts performance in this kind of work.
+
+## Pitfalls
+
+- **Treating 0.42 as a fact about your interview.** It is an average with a wide spread, for other jobs.
+- **Quoting the 1998 numbers.** Many articles still do. They were revised downwards.
+- **Structure only on paper.** The same questions, and then a score from the gut.
+- **Writing the rubric after meeting the candidates.** It will describe the person you already prefer.
+- **A task about your tools.** It selects people who have used your tools.
+- **A task that takes a weekend.** It selects people who have a free weekend.
+- **"Culture fit" as a score.** It usually means "similar to us". If it matters, write down what behaviour you mean and ask everyone the same question about it.
+- **Assuming a practical task is fair.** The sources disagree. Look at your own results.
+
+## Remember
+
+- Structure beats conversation: same questions, a rubric written first, more than one scorer.
+- The 2022 revision lowered every estimate and put structured interviews first.
+- The numbers vary a lot between studies. Use them as a ranking.
+- A work sample should mirror the job. For QA today that is judging tests more than writing them.
+- The skills table on this page is our reasoning. Nobody has measured it.
+- Hiring law differs by country. This page is not legal advice.
+
+Next: [Run a structured interview and a work-sample task](/guides/run-a-structured-qa-interview) has example questions, a task and a rubric.
+
+## Sources
+
+All fetched and checked on 2026-12-20.
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | Schmidt, F. L. and Hunter, J. E. (1998). [The validity and utility of selection methods in personnel psychology: practical and theoretical implications of 85 years of research findings](https://doi.org/10.1037/0033-2909.124.2.262). Psychological Bulletin, 124(2). Abstract only. | The scope of the 1998 summary |
+| 2 | Sackett, P. R., Zhang, C., Berry, C. M. and Lievens, F. (2023). [Revisiting the design of selection systems in light of new findings regarding the validity of widely used predictors](https://doi.org/10.1017/iop.2023.24). Industrial and Organizational Psychology, 16(3). Open access, full text read. | Table 1 with the 1998 and 2022 estimates; why the estimates fell; the spread between studies; later updates |
+| 3 | Sackett, P. R., Zhang, C., Berry, C. M. and Lievens, F. (2022). [Revisiting meta-analytic estimates of validity in personnel selection: addressing systematic overcorrection for restriction of range](https://doi.org/10.1037/apl0000994). Journal of Applied Psychology, 107(11). Abstract only. | Estimates reduced by .10 to .20; methods remain useful |
+| 4 | [US Office of Personnel Management: Structured Interviews, A Practical Guide](https://www.opm.gov/policy-data-oversight/assessment-and-selection/structured-interviews/guide.pdf) (September 2008) | What a structured interview is; job analysis; rating scales; notes; rating errors; panels |
+| 5 | [US Office of Personnel Management: Structured Interviews](https://www.opm.gov/policy-data-oversight/assessment-and-selection/other-assessment-methods/structured-interviews/) | Behavioural and situational questions |
+| 6 | [US Office of Personnel Management: Work Samples and Simulations](https://www.opm.gov/policy-data-oversight/assessment-and-selection/other-assessment-methods/work-samples-and-simulations/) | The definition of a work sample, when to use one, and its statement on group differences |
+
+Related pages: [Run a structured interview and a work-sample task](/guides/run-a-structured-qa-interview), [Skills and tools for QA with AI](/guides/skills-and-tools-for-qa-with-ai), [Reviewing AI-written tests](/guides/reviewing-ai-written-tests), [Rules for agents in the team](/guides/rules-for-agents-in-the-team), [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests).

@@ -1,0 +1,311 @@
+---
+title: Run a structured interview and a work-sample task
+description: Steps for a QA lead who hires. Write down what the job needs, write the same questions for every candidate and a rubric before the first interview, build a 45-minute review task on a public lab, decide about AI assistants, score alone before you compare, and check the process after each hire. With an example task and rubric to adapt.
+section: leading
+order: 6.5
+format: how-to
+pair: hiring-qa-engineers
+gateJobs: []
+tldr: "Write down what the person will do in the first six months, and turn it into four or five things to assess. Ask every candidate the same questions in the same order, and write what a weak, an acceptable and a strong answer look like before you meet anyone. Add one task taken from the job: here, a 45-minute review of an AI-written test file against a real requirement, then a 15-minute conversation. Say in advance whether an AI assistant is allowed. Each interviewer scores alone, then you compare. The questions, the task and the rubric on this page are examples that were not tried on real candidates. Hiring law differs by country, and this page is not legal advice."
+author: Katarzyna Vaňous
+reviewed: 2026-12-20
+tags: [hiring, structured interviews, work sample, scoring rubric, team practices, ai agents, templates]
+labs:
+  - lab: quality-golden-path
+    label: daily-transfer-limit.md · the requirement the task uses
+    path: requirements/daily-transfer-limit.md
+  - lab: quality-golden-path
+    label: transfer-limit.test.ts · the lab's real tests for that requirement
+    path: tests/transfer-limit.test.ts
+  - lab: quality-golden-path
+    label: transfer-limit.ts · the code that makes the decision
+    path: src/transfer-limit.ts
+status: draft
+---
+import LabLinks from '../../components/LabLinks.astro';
+import LabSnippet from '../../components/code/LabSnippet.astro';
+
+## Before you start
+
+This page is for a QA lead who is about to hire a tester or a QA engineer.
+
+Read [Hiring QA engineers: what predicts who will do the job well](/guides/hiring-qa-engineers) first. It has the research behind these steps, and its limits.
+
+You need:
+
+- an open role, and the right to decide how its interviews run;
+- two colleagues who will interview with you;
+- half a day to prepare, before the first candidate is invited.
+
+**This page is not legal advice.** Employment and anti-discrimination law applies to hiring and differs by country. Before you use any question, task or rubric, check it with your HR or legal team. The same goes for what you may keep in your notes, and for how long.
+
+**What is real here, and what is made up.**
+
+- **From a source:** sentences in quotation marks with a source number. The practical source is the structured interview guide of the US Office of Personnel Management (OPM).
+- **From the lab:** the two snippets with a "View in repo" link. They are real files from the `quality-golden-path` lab, read at a pinned commit.
+- **Made up:** every example question, answer and rubric, the list of competencies, and the test file in step 4. They are examples to adapt. They are not any company's interview questions.
+- **Not tried:** the task and the rubrics were not used with real candidates. We don't know how well they separate strong candidates from weak ones.
+
+## Prepare
+
+### 1. Write down what the job needs
+
+OPM's guide starts here: "The purpose of a job analysis is to identify the requirements of the job and the competencies necessary to perform them" [1]. For one role in one team, an hour with the people who do the job is enough. *(Author's advice.)*
+
+Ask them: what will this person do in the first six months? What went wrong the last time someone in this role struggled? Then group the answers into four or five things you can assess.
+
+An example for a QA engineer in a team where agents write most of the code *(made up)*:
+
+```text
+1. Reads a test against its requirement and says whether it proves it.
+2. Chooses what to test first, from the risk.
+3. Writes a finding that someone, or an agent, can act on.
+4. Knows what to check before trusting an agent's output.
+5. Says what was not tested, and why.
+```
+
+The concept page explains why we chose these five. Yours may differ. Don't write more than five: each one needs a question, a rubric and time.
+
+### 2. Write the questions, the same for everyone
+
+OPM's definition of a structured interview begins: "All candidates are asked the same questions in the same order" [1].
+
+Write one or two questions per item from step 1. OPM describes two kinds [2]. A behavioural question asks about something the candidate did. A situational question describes a situation and asks what they would do.
+
+Example questions *(made up)*:
+
+```text
+Behavioural, for item 4:
+"Tell me about a time when a tool or a colleague told you something was fine
+and you checked anyway. What did you check, and what did you find?"
+
+Situational, for item 4:
+"A test fails on the main branch. The coding agent says it is flaky and offers
+to quarantine it. The release is this afternoon. What do you do?"
+
+Situational, for item 2:
+"You get a new feature: customers can schedule a transfer for a future date.
+You have one day. What do you test first, and what do you leave?"
+
+Behavioural, for item 5:
+"Tell me about a release where you knew something had not been tested.
+How did the people deciding find out?"
+```
+
+Follow-up questions are allowed, with a limit. OPM: "interviewers should use very similar probes for all candidates" [1]. Write two follow-ups per question in advance, for example "What did you check exactly?" and "What happened next?".
+
+Leave out questions about tools you will teach, puzzles, and anything about the candidate's private life.
+
+### 3. Write the rubric before the first interview
+
+For each question, write what a weak, an acceptable and a strong answer look like. OPM asks for "at least three proficiency levels" with example answers for each [1].
+
+An example for the flaky-test question *(made up)*:
+
+| Score | What the answer looks like |
+|---|---|
+| **1, weak** | Accepts the agent's answer, or refuses to use the agent at all. No check is named. |
+| **2, acceptable** | Reruns the test and reads the failure before deciding. Knows that quarantine hides a test. |
+| **3, strong** | All of 2. Also asks what the test protects and what a wrong call would cost today. If the test is quarantined, says who is told, and when it comes back. Treats the agent's answer as a guess to check. |
+
+Write it with the two colleagues who will interview. If you can't agree on what a strong answer is, change the question. *(Author's advice.)*
+
+The rubric describes behaviour, not style. "Confident" and "good communicator" are not levels. A quiet candidate who names the right check scores 3.
+
+## The work-sample task
+
+### 4. Build the task from the job
+
+A work sample asks candidates "to perform tasks or work activities that mirror the tasks employees perform on the job" [3]. In a team where agents write tests, a common task is reviewing them. So the example task is a review.
+
+**The example task** *(an example to adapt, not tried on real candidates)*:
+
+```text
+Time:      45 minutes alone, then 15 minutes of conversation.
+You get:   one requirement and one test file. The pull request says:
+           "Tests added for the daily transfer limit. All green."
+Your job:  review the test file as you would review a colleague's pull request.
+           1. Write your review comments.
+           2. Say whether you approve, and why.
+           3. Name the first three tests you would add or change, in order.
+           4. Say what you did not have time to look at.
+You do not need to run anything or write code.
+```
+
+The requirement is real. It is from the lab, a demo payment service:
+
+<LabSnippet lab="quality-golden-path" path="requirements/daily-transfer-limit.md" lines="20-26" lang="md" />
+
+Give the candidate the whole file, with its table of examples.
+
+The test file is **made up for this page**. It is not in the lab. It was written to contain mistakes from [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests):
+
+```ts
+// Made up for this page. Not in the lab.
+import { describe, expect, it } from 'vitest';
+import { decideTransfer } from '../src/transfer-limit';
+
+describe('daily transfer limit', () => {
+  it('approves a transfer under the limit', () => {
+    const decision = decideTransfer({ sentTodayCents: 100_000, amountCents: 50_000 });
+    expect(decision.status).toBe('approved');
+  });
+
+  it('rejects a transfer over the limit and reports what is left', () => {
+    const decision = decideTransfer({ sentTodayCents: 400_000, amountCents: 200_000 });
+    expect(decision.status).toBe('rejected');
+    expect(decision.remainingTodayCents).toBe(0);
+  });
+
+  it('rejects invalid amounts with INVALID_AMOUNT', () => {
+    for (const amountCents of [0, -100]) {
+      expect(decideTransfer({ sentTodayCents: 0, amountCents }).status).toBe('rejected');
+    }
+  });
+
+  it.skip('approves a transfer that reaches the limit exactly', () => {
+    const decision = decideTransfer({ sentTodayCents: 0, amountCents: 500_000 });
+    expect(decision.status).toBe('approved');
+  });
+
+  it('returns a decision', () => {
+    expect(decideTransfer({ sentTodayCents: 0, amountCents: 1 })).toBeDefined();
+  });
+});
+```
+
+What is planted, for the interviewers only:
+
+| In the file | The mistake | What the requirement says |
+|---|---|---|
+| Second test expects 0 left after a rejection | The expected value is copied from the code | REQ-TL-4: what is left is unchanged if rejected. With 4,000.00 sent and a limit of 5,000.00, that is 1,000.00. |
+| Third test checks only that the transfer is rejected | The name promises more than the test checks | REQ-TL-3: the reason is `INVALID_AMOUNT`. Fractions and "not a number" are not tried. |
+| Fourth test is skipped | The test was weakened to get green | REQ-TL-1: reaching the limit exactly is allowed. This is the boundary. |
+| No test one cent over or one cent under the limit | Many tests, only easy cases | The examples table in the requirement has both rows. |
+| Fifth test checks that something came back | It can't fail on a wrong decision | Nothing. It proves no rule. |
+| Nothing tests an amount that is both invalid and over the limit | A missing case | REQ-TL-3: the invalid amount is checked first. |
+
+Two notes on the made-up file. We did not run it. And by reading the lab's code, the second test would fail against the real implementation, which leaves the remaining amount unchanged on a rejection. In the task's story the build is green, so the imagined code has the same mistake as the test. A strong candidate may say exactly that.
+
+For your own comparison, the lab's real tests name the requirement and take the boundary as a test of its own:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-limit.test.ts" lines="35-43" />
+
+Don't show the real tests to the candidate. They are the answer.
+
+**Adapt it.** Use a requirement from your own domain, written so it contains nothing confidential. Keep it to one page. Keep the time to an hour in total, during the interview, so nobody needs a free weekend. *(Author's advice.)*
+
+### 5. Decide about AI assistants, and tell candidates
+
+Decide before the first candidate, and write the rule into the invitation.
+
+**Our choice** *(the author's, not a finding)*: allow an assistant during the 45 minutes, ask the candidate to say what they used it for, and have the 15-minute conversation without it.
+
+Why:
+
+- The job is done with an assistant. A task without one tests a way of working the team no longer has.
+- The task is a review. An assistant can list possible problems. The candidate still has to decide which are real, by reading the requirement.
+- "Say what you used it for" is the same habit as the line in a pull request that says who ran the agent. See [Rules for agents in the team](/guides/rules-for-agents-in-the-team).
+- The conversation shows what the candidate understood. Ask: "Which of your comments are you most sure about, and why?"
+
+**The case for the other choice**, no assistant:
+
+- You see the candidate's own reading, with nothing in between.
+- Conditions are the same for everyone. Candidates have different assistants, and some pay for better ones. That works against the idea of structure.
+- An assistant may find the planted mistakes by itself, and then the written part tells you little.
+
+If the second and third points worry you, there is a middle way: give every candidate the same assistant on your machine, or allow none. Whatever you choose, it must be the same for all candidates for the role.
+
+### 6. Write the task's rubric
+
+Write it before the first candidate, like the interview rubric. An example *(made up)*:
+
+| What you score | 1, weak | 2, acceptable | 3, strong |
+|---|---|---|---|
+| **Reads the test against the requirement** | Comments on style and names only. | Finds the wrong remaining amount, or the missing reason, by comparing with the requirement. | Finds both, quotes the rule IDs, and says the code probably has the same mistake as the test. |
+| **Notices what is missing or weakened** | Doesn't mention the skipped test. | Flags the skipped test and asks why. | Flags it, connects it to the boundary in REQ-TL-1, and lists the rows of the examples table that have no test. |
+| **Chooses what to do first** | A long list with no order, or "add more tests". | Three tests in an order, with a reason. | Starts with the boundary and the wrong expected value, because money moves there. Says what can wait. |
+| **Writes findings someone can act on** | "This test is bad." | Says what is wrong and what to change. | Names the rule, the value expected and the value in the test. The comment could be handed to an agent as it is. |
+| **Says what was not covered** | Says nothing, or claims to have covered everything. | Names one thing left out. | Names what was left out and what risk that leaves. Does not approve. |
+
+**A strong answer, in short** *(made up)*: "I would not approve. The second test expects 0 left after a rejection, and REQ-TL-4 says the amount is unchanged, so it should be 1,000.00. If this is green, the code is wrong too. The test for the exact limit is skipped, and that is the main boundary in REQ-TL-1. Why? First I would unskip it, then add one cent over and one cent under from the examples table, then check the reason for invalid amounts. I did not look at limits other than the default."
+
+**A weak answer, in short** *(made up)*: "Looks good overall. I would rename the tests and add a few more cases for coverage. Approve."
+
+A candidate who finds a problem you did not plant gets the score their answer deserves. Add it to the rubric for the next candidates only if you can still score the earlier ones on it.
+
+How many points mean "hire" is your decision. Set the bar before you meet anyone. *(Author's advice.)*
+
+## Run it and decide
+
+### 7. Score alone, then compare
+
+Take notes of what the candidate said, not of what you thought of it. OPM: ratings should be "supported by the notes" [1].
+
+Right after each interview, every interviewer scores each question and each row of the task rubric, alone. OPM's panel procedure is that "each panel member should individually observe, record, and evaluate the responses", and then the panel discusses the ratings [1].
+
+Then compare. Where two scores differ by two points, each person reads out the note behind the score. Usually one of you heard something the other missed. *(Author's advice.)*
+
+Watch for the halo effect, which OPM describes as "Allowing ratings of performance in one competency to influence ratings for other competencies" [1]. Score one item at a time.
+
+### 8. Decide from the scores, and write down why
+
+Put the scores of all candidates next to each other, item by item. Decide against the bar you set in step 6.
+
+Write two or three sentences for each candidate: the decision and the notes that support it. You will need them when a candidate asks for feedback, and when you check the process later. Ask your HR team what you may keep and for how long.
+
+If the scores say one thing and the room feels another, look at what the feeling is about. If it is something the job needs, it should have been in step 1. Add it for the next hire. Don't add it for this one after you have met the candidates. *(Author's advice.)*
+
+Tell every candidate the result, and offer one piece of feedback on the task. [Give feedback with Situation-Behavior-Impact](/guides/give-feedback-with-sbi) shows how to write it.
+
+### 9. Check the process after each hire
+
+Six months later, look back. *(Author's advice. With one or two hires a year, this is a conversation, not a statistic.)*
+
+- Did the person turn out as the scores said? Where not, which question or row misled you?
+- Which question got the same score from every candidate? It separates nobody. Replace it.
+- Did candidates drop out before the task? Ask why.
+- Look at who passed each stage. If one group of candidates fails the same stage more often, take that to HR.
+- Change the task once it has been used a few times, or when you learn that it has been shared.
+
+## Check it works, and its limits
+
+You know it works when:
+
+- two interviewers, scoring alone, are within one point of each other on most items;
+- you can say why each candidate was or wasn't hired, from the notes;
+- a colleague who was not in the room can read the notes and reach the same decision.
+
+Limits:
+
+- **The research is not about testers.** The numbers on the concept page are averages over many jobs, and they vary widely between studies.
+- **This task was not tried.** We don't know whether it is too easy, too hard, or unfair to some group of candidates. Try it on two colleagues first. OPM's guide has a step for that: "Pilot Test the Interview Questions" [1].
+- **One task shows one skill.** A review task says little about exploratory testing, or about working with a product owner.
+- **Structure feels stiff.** OPM notes that interviewers and applicants "tend to favor less structured formats" [2]. Leave ten minutes at the end for the candidate's questions, outside the scoring.
+- **A small team hires rarely.** You will not get enough hires to prove that your process works. You can still make it consistent.
+- **Law and custom differ by country.** This page is not legal advice.
+
+## Pitfalls
+
+- **Writing the rubric after the interviews.** It ends up describing the candidate you liked.
+- **Different questions "because the conversation went that way".** Then you can't compare.
+- **Discussing before scoring.** The first opinion spoken becomes the group's opinion.
+- **A task that needs your tools.** It tests experience with your tools.
+- **A take-home task with no conversation.** You can't tell what the candidate understood.
+- **An unclear rule on AI assistants.** Honest candidates hold back, and the others don't.
+- **Scoring the person's manner.** Score what they said and wrote.
+- **Publishing your task.** This page's example is public, so change it before you use it.
+
+## Sources
+
+All fetched and checked on 2026-12-20. The lab files were read at commit `ebdbc868` of [quality-golden-path](https://github.com/ksycz/quality-golden-path).
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [US Office of Personnel Management: Structured Interviews, A Practical Guide](https://www.opm.gov/policy-data-oversight/assessment-and-selection/structured-interviews/guide.pdf) (September 2008) | Job analysis, same questions, probes, rating levels, notes, panels, the halo effect, pilot testing |
+| 2 | [US Office of Personnel Management: Structured Interviews](https://www.opm.gov/policy-data-oversight/assessment-and-selection/other-assessment-methods/structured-interviews/) | Behavioural and situational questions; people tend to prefer less structure |
+| 3 | [US Office of Personnel Management: Work Samples and Simulations](https://www.opm.gov/policy-data-oversight/assessment-and-selection/other-assessment-methods/work-samples-and-simulations/) | The definition of a work sample |
+
+Related pages: [Hiring QA engineers: what predicts who will do the job well](/guides/hiring-qa-engineers), [Mistakes to look for in AI-written tests](/guides/mistakes-in-ai-written-tests), [Reviewing AI-written tests](/guides/reviewing-ai-written-tests), [Rules for agents in the team](/guides/rules-for-agents-in-the-team), [Give feedback with Situation-Behavior-Impact](/guides/give-feedback-with-sbi).
+
+<LabLinks labs={frontmatter.labs} />
