@@ -1,0 +1,226 @@
+---
+title: Resilience testing and chaos engineering
+description: How to test what a service does when something it depends on is slow, down or restarted. Timeouts, retries and idempotency for payments, what makes a chaos experiment different from a test, a small experiment we ran on a payment demo, and three rungs from a test on a pull request to an experiment in production.
+section: foundations
+order: 14
+gateJobs: []
+format: concept
+tldr: "Resilience testing asks what your service does when something it depends on is slow, down or restarted: does it keep working, degrade in a controlled way, and recover? Chaos engineering answers with an experiment. You say what normal looks like in a number, predict that it holds during a fault, cause the fault, and compare. Start small: most teams learn plenty from fault tests on a pull request, long before they touch production. For payments, remember that a timeout doesn't mean the payment failed. Check the records after the fault, not only the answer. In our experiment on a demo service, a transfer was decided twice after a restart, and the answer looked exactly right."
+author: Katarzyna Vaňous
+reviewed: 2026-12-30
+tags: [resilience testing, chaos engineering, fault injection, timeouts, retries, idempotency, payments, reliability]
+labs:
+  - lab: quality-golden-path
+    label: idempotent-transfers.md · a repeated transfer is sent once
+    path: requirements/idempotent-transfers.md
+  - lab: quality-golden-path
+    label: idempotency-keys.ts · the keys, kept in memory
+    path: src/idempotency-keys.ts
+  - lab: quality-golden-path
+    label: transfer-api.test.ts · the tests for a repeated transfer
+    path: tests/transfer-api.test.ts
+status: draft
+---
+import LabSnippet from '../../components/code/LabSnippet.astro';
+import LabLinks from '../../components/LabLinks.astro';
+
+## Why it matters
+
+A customer sends 100 euros. The app waits ten seconds, shows "Something went wrong", and offers a "Try again" button. The customer presses it. The first payment had gone through. Only the answer was lost. Now 200 euros are gone.
+
+*(This story is made up.)*
+
+Every test was green. The tests checked a payment that works and a payment that is refused. Nobody tested the third case: the payment works and the answer never arrives.
+
+Most tests assume that everything around the service is healthy. In production, a dependency is sometimes slow, sometimes down, and sometimes restarted in the middle of your request. **Resilience testing** checks what your service does then.
+
+**Two meanings of one word.** The EU's Digital Operational Resilience Act (DORA) asks financial firms for a digital operational resilience testing programme. That is a legal duty, and it covers much more than this page: security tests and end-to-end tests are part of it too. For that, read [DORA for testers](/guides/dora-for-testers). This page is about one technique: cause a fault on purpose, and look at what happens.
+
+## How it works
+
+### Three questions
+
+When something a service depends on fails, ask:
+
+1. **Does it keep working?** If the exchange-rate service is down, can a customer still send euros to a euro account?
+2. **Does it degrade in a controlled way?** If it can't do the job, does it say so quickly and clearly, without a wrong answer?
+3. **Does it recover?** When the dependency comes back, does the service return to normal without help, with its records correct?
+
+Teams often test the second question and forget the third. *(Author's view.)*
+
+### The faults worth testing first
+
+| Fault | What to look for |
+|---|---|
+| **A dependency is down** | A quick, clear error or a fallback. Other features still work. |
+| **A dependency is slow** | A timeout ends the wait. One slow call doesn't use up everything the service has. |
+| **A dependency answers with errors** | Errors that a retry can fix are retried, a few times. The others are not. |
+| **The answer gets lost** | The caller doesn't know if the work was done. A repeat must not do it twice. |
+| **A restart in the middle of work** | Nothing is lost, and nothing is done twice. |
+
+*(The table is the author's selection.)*
+
+Slow is often worse than down. Google's book on site reliability engineering says it in its advice on noncritical dependencies: besides the case where one is unavailable, "test how the frontend behaves if the noncritical backend never responds" [2].
+
+### Timeouts, retries and circuit breakers
+
+These three protect a service from its dependencies. Each can also cause harm, so each needs a test.
+
+- **A timeout** is "the maximum amount of time that a client waits for a request to complete" [3]. Amazon's practice is to set one "on any remote call" [3]. Test it with a dependency that never answers.
+- **A retry** hides a short failure. It also adds load at the worst moment. "Retries can amplify the load on a dependent system" [3]. Google's advice is "Don't retry a given request indefinitely" and "Always use randomized exponential backoff" [2]. That means: wait longer after each try, and add some randomness, so that clients don't all come back at the same second. Test how many calls the dependency really gets.
+- **A circuit breaker** stops calling a dependency that keeps failing. After a number of failures it "trips", and further calls fail at once, "without the protected call being made at all" [4]. Later it lets one trial call through to see if the problem is fixed [4]. Test both directions: that it opens, and that it closes again.
+
+The sources don't fully agree on circuit breakers. Martin Fowler calls them valuable [4]. The Amazon author warns that they can be "difficult to test" and can add time to recovery, and prefers to limit retries [3].
+
+### Payments: a timeout doesn't mean it failed
+
+Some calls have side effects: they move money, send an email, create an order. For these, "a timeout or failure doesn't necessarily mean that side effects haven't happened" [3].
+
+So a payment that timed out has three possible states: done, not done, or still on its way. The caller can't tell which. A plain retry may pay twice.
+
+The usual answer is **idempotency**: a repeat of the same request has the same effect as one request. The client sends a unique key with each payment and uses the same key when it repeats it. The Amazon article is direct: "APIs with side effects aren't safe to retry unless they provide idempotency" [3].
+
+After any fault on a payment, check two things. *(Author's advice.)*
+
+1. **Money moved once,** or not at all.
+2. **The records agree:** what the customer was told, what the service stored, and what the bank or provider has.
+
+### What makes it chaos engineering
+
+The name suggests breaking things at random. The people who defined it describe the opposite: "the discipline of experimenting on a system in order to build confidence in the system's capability to withstand turbulent conditions in production" [1].
+
+An experiment has four steps [1]:
+
+1. **Define the steady state:** "some measurable output of a system that indicates normal behavior". For example, 99.9% of payments get an answer within two seconds. *(The number is an example.)*
+2. **Make a hypothesis:** the steady state continues, with the fault and without it.
+3. **Cause the fault:** a server that crashes, a connection that is cut.
+4. **Try to disprove the hypothesis.** Compare the two groups, and look for a difference.
+
+| | Resilience test | Chaos experiment |
+|---|---|---|
+| You know the answer | Yes, from the requirement | You have a prediction, and you may be wrong |
+| Where | Usually a test environment | At its best in production, says the definition [1] |
+| Result | Pass or fail | You learn a weakness, or you gain confidence |
+| Afterwards | It runs on every change | A weakness you found becomes a test |
+
+*(The comparison is the author's. Teams draw this line in different places.)*
+
+Your [service level indicators](/guides/slis-slos-and-error-budgets) are a good steady state. You already measure them, and they say what users notice. *(Author's advice.)*
+
+### An experiment we ran
+
+The [quality-golden-path](https://github.com/ksycz/quality-golden-path) lab is a demo of a payment service. It moves no real money: a "sent" transfer is added to the customer's total for the day. Its requirement REQ-TL-9 says that a transfer with an idempotency key "is decided at most once per key". The lab tests a repeated request:
+
+<LabSnippet lab="quality-golden-path" path="tests/transfer-api.test.ts" lines="173-179" />
+
+No test restarts the service between the two requests. So we chose a restart as the fault.
+
+- **Steady state:** one key, one transfer. The customer's total for the day goes up once.
+- **Hypothesis:** this is still true when the service restarts between the request and its repeat.
+- **Fault:** stop the server and start it again.
+
+We sent 1,000.00 euros with the key `k1`, and then the same request again. The daily limit is 5,000.00. We did it twice: once without the restart, and once with it.
+
+| | Answer to the repeat | Left today |
+|---|---|---|
+| No restart | `approved`, €4,000.00 left | €4,000.00 |
+| Restart | `approved`, €4,000.00 left | €4,000.00 |
+
+The two rows are the same. If we had stopped here, we would have said that the hypothesis holds.
+
+It doesn't. The service forgot the key, and it decided the transfer a second time. The answer looks right only because the day's total was lost in the same restart. Both are kept in memory:
+
+<LabSnippet lab="quality-golden-path" path="src/idempotency-keys.ts" lines="1-2" />
+
+To see the double transfer, we ran it again with a total that survives, as it would in a database. This time we called the lab's request handler directly from a small script, and gave the new handler the old total:
+
+| | Answer to the repeat | Total sent today |
+|---|---|---|
+| No restart | `approved`, €4,000.00 left | €1,000.00 |
+| Restart, the total survives | `approved`, €3,000.00 left | **€2,000.00** |
+
+One key, two transfers. **The hypothesis is false.**
+
+This is a known limit of a demo, not a hidden bug. The requirement puts it out of scope: the demo "keeps keys in memory for the life of the server". The code comment says what a real service would do: keep the keys in its database, next to the transfer.
+
+Three lessons for a real service *(author's reasoning)*:
+
+- **Check the records, not only the answer.** The answer was `approved` every time.
+- **One fault can hide another.** Losing the total covered up the loss of the keys.
+- **The key and the transfer belong together.** Amazon's article on idempotent APIs says that saving the key and doing the work must be one "all or nothing" step [5]. If the two can be saved apart, a crash between them leaves one without the other.
+
+*We ran this on 2026-12-30 at commit `ebdbc868`, on a laptop with Node 22. The lab was not changed, and it has no test for a restart. A test where a dependency is down is on the lab's roadmap and isn't built.*
+
+### Three rungs, and where to start
+
+| Rung | What you do | What you need first |
+|---|---|---|
+| **1. A test on every pull request** | A fake or a proxy plays the broken dependency: slow, down, or answering with errors. | A requirement that says what should happen |
+| **2. An experiment in a test environment** | Restart a service or cut a connection while test traffic runs. | Monitoring you can read, and traffic to compare |
+| **3. An experiment in production** | The same, for a small share of real traffic. | Rungs 1 and 2, a stop condition, an owner, and people who know it is happening |
+
+*(The rungs are the author's.)*
+
+**Start at rung 1.** It is cheap, it repeats exactly, and it finds the missing timeout before a customer does. An [integration test](/guides/integration-testing) with a fake that never answers is enough for the first one. A tool such as Toxiproxy sits between your service and a real dependency and simulates network conditions. It is "made specifically to work in testing, CI and development environments" [6]. It can add delay, stop the data, or reset the connection [6].
+
+**Rung 3 is not for every team.** The definition of chaos engineering "strongly prefers to experiment directly on production traffic" [1], because only production has the real traffic. The same text makes it the engineer's "responsibility and obligation" to keep the damage "minimized and contained" [1]. If you have never tried the fault in a test environment, you are not ready to try it on customers. *(Author's view.)*
+
+Before an experiment on rung 2 or 3, write down:
+
+```text
+Steady state:    which number, and its normal range
+Hypothesis:      it stays in that range when ...
+Fault:           what we cause, where, for how long
+Blast radius:    who or what can be affected at most
+Stop condition:  we stop at once when ...
+How we undo it:  the exact step, tried before
+Owner:           one person, watching the whole time
+Afterwards:      which records we compare
+```
+
+*(The template is the author's.)*
+
+## What changes with AI
+
+*This section is the author's reasoning. We did not measure how often agents do this.*
+
+- **An agent writes the test you ask for.** If the requirement doesn't say what happens when the provider is slow, expect neither the code nor the test to cover it. Put the faults in the requirement.
+- **"Make it more reliable" can add a retry that pays twice.** In review, ask three questions about any new retry. How many times? How long does it wait? Is the call safe to repeat?
+- **A fake written by an agent may be too friendly.** It answers at once and never fails. Ask for the slow one and the one that never answers.
+- **An agent can help you prepare.** Let it list a service's dependencies and suggest faults and hypotheses. A person picks.
+- **An agent doesn't start an experiment in production.** A person starts it, watches it and stops it. Put that in [the team's rules for agents](/guides/rules-for-agents-in-the-team).
+
+## Pitfalls
+
+- **Breaking things without a hypothesis.** You get an outage, and nothing to compare it with.
+- **Looking only at the answer.** In our experiment it was the same with the fault and without it.
+- **Testing the failure and not the recovery.** The dependency comes back, all clients retry at once, and it goes down again.
+- **Testing "down" and never "slow".** "Down" fails fast. "Slow" holds on to connections and memory until none are left [3].
+- **Treating a random run as proof.** Google's book notes that random tools such as Chaos Monkey "aren't necessarily repeatable tests", and that a clean rerun doesn't prove the fault is fixed [7]. Turn what you find into a test that causes the same fault every time.
+- **Real customer data or real payments in a test environment.** Use made-up data and test accounts there.
+
+## Remember
+
+- Ask three questions: does it keep working, does it degrade in a controlled way, does it recover?
+- A timeout doesn't mean the payment failed. A retry needs a key.
+- Chaos engineering is an experiment: a number, a prediction, a fault, a comparison.
+- Check the records after the fault, not only the answer.
+- Start with one fault test on a pull request. Production comes last.
+
+## Sources
+
+All fetched and checked on 2026-12-30. The lab files were read at commit `ebdbc868` of [quality-golden-path](https://github.com/ksycz/quality-golden-path).
+
+| # | Source | What it supports |
+|---|---|---|
+| 1 | [Principles of Chaos Engineering](https://principlesofchaos.org/) (last updated March 2019) | The definition, the four steps, experiments in production, keeping the damage small |
+| 2 | [Google SRE Book: Addressing Cascading Failures](https://sre.google/sre-book/addressing-cascading-failures/) | Limits on retries, backoff, testing a dependency that never answers |
+| 3 | [Amazon Builders' Library: Timeouts, retries, and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) | Timeouts, the cost of retries, side effects and idempotency, the warning about circuit breakers |
+| 4 | [Martin Fowler: Circuit Breaker](https://martinfowler.com/bliki/CircuitBreaker.html) | How a circuit breaker opens and tries again |
+| 5 | [Amazon Builders' Library: Making retries safe with idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/) | Saving the key and doing the work as one step |
+| 6 | [Toxiproxy README](https://github.com/Shopify/toxiproxy) | What the tool is for and which faults it simulates |
+| 7 | [Google SRE Book: Testing for Reliability](https://sre.google/sre-book/testing-reliability/) | Random fault tools and repeatable tests |
+
+Related pages: [DORA for testers](/guides/dora-for-testers), [Prepare for DORA resilience testing](/guides/prepare-for-dora-resilience-testing), [Integration testing](/guides/integration-testing), [Test a payment flow](/guides/test-a-payment-flow), [SLIs, SLOs and error budgets](/guides/slis-slos-and-error-budgets), [Release strategies](/guides/release-strategies), [Shift-left and shift-right](/guides/shift-left-and-shift-right).
+
+<LabLinks labs={frontmatter.labs} />
