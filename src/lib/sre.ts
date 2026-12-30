@@ -29,6 +29,7 @@ export const SRE_AREAS: SreArea[] = [
     topics: [
       { title: 'Synthetic checks', text: 'The same Playwright journey as the e2e test, run against production with a synthetic account.' },
       { title: 'Canary releases and rollback', text: 'Release to a few first, and roll back on its own when the numbers turn red.' },
+      { title: 'Resilience testing and chaos engineering', text: 'What the service does when something it depends on is slow, down or restarted.', href: '/guides/resilience-testing-and-chaos-engineering' },
     ],
   },
   {

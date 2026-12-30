@@ -12,6 +12,7 @@ test('SRE for QA has its own page with the planned areas', async ({ page }) => {
   await expect(topics.first().getByRole('link', { name: 'SLIs, SLOs and error budgets' })).toHaveAttribute('href', '/guides/slis-slos-and-error-budgets');
   await expect(topics.first()).not.toContainText('planned');
   await expect(topics.nth(1)).toContainText('planned');
+  await expect(page.locator('main a[href="/guides/resilience-testing-and-chaos-engineering"]')).toBeVisible();
   await expect(page.locator('main a[href^="/sre/"]')).toHaveCount(0);
 });
 
